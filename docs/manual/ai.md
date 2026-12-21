@@ -50,6 +50,18 @@ Kelvin remembers both choices for each agent in each project. Changing a choice 
 
 Codex lists visible models from its local `models_cache.json`. If the list is empty, sign in and run Codex once, then reopen the menu. Choosing a model shows its reported effort levels and resets any incompatible effort to **Default**. Kelvin still ignores the user's Codex configuration and keeps the same tool restrictions. Claude Code uses model aliases. Availability and effort support depend on your CLI version and account.
 
+### Response times in History
+
+Open **History** in the agent menu to scroll through up to 50 saved requests for the project. Each new response shows the model and effort reported by the agent or the choices in effect when you sent the request. **Default** means the agent chose the setting and did not report it. Older requests without timing data keep their original appearance.
+
+The total runs from submission to completion or cancellation. The breakdown depends on the events available from the agent.
+
+- **Reasoning** and **Messages** measure the intervals Codex marks for reasoning and writing messages.
+- **Tools** measures time with at least one tool call in progress, including waits for results. Nested and parallel calls count once.
+- **Other** includes startup, waiting, and any time the agent did not classify. It can include generating tool inputs. A missing category means no interval was available.
+
+Kelvin checks the matching local Codex session log for the current project and request after Codex exits. It stores only the timing summary and model settings alongside the existing conversation. If the log is unavailable, Kelvin uses the events from the agent's output stream. Claude's stream can report tool calls without separate reasoning intervals.
+
 ### What it needs
 
 The bar contains no model. It runs an agent program already installed on your computer and signed in with your own account:

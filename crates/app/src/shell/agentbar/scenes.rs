@@ -25,7 +25,7 @@ fn opened(s: &mut State, agents: Vec<Agent>) {
 }
 
 fn turn(prompt: &str, steps: &[&str], reply: &str, outcome: Outcome) -> Turn {
-    Turn { agent: "Claude".into(), prompt: prompt.into(), steps: steps.iter().map(|step| (*step).to_owned()).collect(), reply: reply.into(), outcome, scripts: Vec::new() }
+    Turn { timing: None, agent: "Claude".into(), prompt: prompt.into(), steps: steps.iter().map(|step| (*step).to_owned()).collect(), reply: reply.into(), outcome, scripts: Vec::new() }
 }
 
 pub fn empty(s: &mut State) {
@@ -144,7 +144,7 @@ fn working_run(s: &mut State) -> bool {
         ),
         turn("Move U2 3 mm right so its capacitor fits", &["summary", "find  kind part, ref U2", "edit  item.move U2"], "", Outcome::Running),
     ];
-    s.agent_bar.running = Some(Running { process, run: "scene".into(), started: s.ui.now, sessions: vec![1], reader_done: false, key: String::new() });
+    s.agent_bar.running = Some(Running { process, began: std::time::Instant::now(), clock: Default::default(), choice: Default::default(), run: "scene".into(), started: s.ui.now, sessions: vec![1], reader_done: false, key: String::new() });
     true
 }
 
@@ -202,6 +202,16 @@ pub fn mode_menu_read_only(s: &mut State) {
 pub fn history(s: &mut State) {
     bar(s);
     s.agent_bar.menu = Some(Menu::History);
+    for (n, turn) in s.agent_bar.conversation.turns.iter_mut().enumerate() {
+        if n == 1 { turn.agent = "Codex".into(); }
+        turn.timing = Some(super::timing::Timing {
+            choice: super::models::Choice { model: ["sonnet", "gpt-6.3-astra"][n].into(), effort: "high".into() },
+            elapsed_ms: [18200, 6400][n],
+            tools_ms: Some([2500, 900][n]),
+            reasoning_ms: (n == 1).then_some(3200),
+            messages_ms: (n == 1).then_some(800),
+        });
+    }
 }
 
 fn scripted(s: &mut State) {

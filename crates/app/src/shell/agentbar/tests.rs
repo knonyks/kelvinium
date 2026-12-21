@@ -192,6 +192,7 @@ fn a_stand_in_agent_proposes_through_the_bar_and_the_accepted_move_undoes_in_one
     until(&mut s, "the answer", |s| s.agent_bar.running.is_none());
     let turn = s.agent_bar.conversation.turns.last().unwrap().clone();
     assert_eq!(turn.outcome, Outcome::Answered);
+    assert!(turn.timing.as_ref().is_some_and(|t| t.elapsed_ms > 0));
     assert!(turn.reply.starts_with("Moved U1 by 2 mm"), "{turn:?}");
     assert_eq!(turn.steps, vec!["Reading the design", "Finding items in the design: U1", "Move items: U1"]);
     assert_eq!(u1_x(&s), start + 2_000_000);
@@ -234,6 +235,7 @@ fn stop_ends_the_run_and_drops_its_proposal() {
     stop(&mut s);
     assert!(s.agents.pending.is_none() && s.agent_bar.running.is_none());
     assert_eq!(s.agent_bar.conversation.turns.last().unwrap().outcome, Outcome::Stopped);
+    assert!(s.agent_bar.conversation.turns.last().unwrap().timing.is_some());
     assert_eq!(u1_x(&s), start);
     set_mode(&mut s, AgentMode::ApplyThenReview);
     ask(&mut s, "slow: move U1 by 1 mm");

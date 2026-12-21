@@ -19,6 +19,8 @@ pub enum Outcome {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Turn {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timing: Option<super::timing::Timing>,
     pub agent: String,
     pub prompt: String,
     pub steps: Vec<String>,

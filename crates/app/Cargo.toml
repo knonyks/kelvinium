@@ -24,6 +24,7 @@ wgpu.workspace = true
 bytemuck.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["std"] }
 toml = "0.8"
 getrandom.workspace = true
 png.workspace = true

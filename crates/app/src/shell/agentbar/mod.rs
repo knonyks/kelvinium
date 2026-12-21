@@ -13,6 +13,7 @@ pub mod scenes;
 pub mod store;
 #[cfg(test)]
 mod tests;
+mod timing;
 mod view;
 
 use std::collections::HashMap;
@@ -81,6 +82,9 @@ pub struct Running {
     process: Process,
     pub run: String,
     pub started: f64,
+    began: std::time::Instant,
+    clock: timing::Clock,
+    choice: models::Choice,
     pub sessions: Vec<u64>,
     reader_done: bool,
     key: String,
@@ -513,12 +517,14 @@ pub(super) fn send(s: &mut State, prompt: &str, shown: &str, sending: Sending) -
     if fresh {
         end_warm(s);
     }
+    let began = std::time::Instant::now();
+    let choice = s.agent_bar.choice();
     let warmed = (!fresh).then(|| warmed(s, &key, prompt, now)).flatten();
     let started = match warmed {
         Some(running) => Ok(running),
         None => {
-            let launch = agent.launch(&Ask { choice: &s.agent_bar.choice(), prompt, session: session.as_deref(), kelvin: &kelvin, port, token: token.text(), run: &run, work: &work, search }, vars);
-            Process::start(&launch, &work, s.waker.clone()).map(|process| Running { process, run, started: now, sessions: Vec::new(), reader_done: false, key })
+            let launch = agent.launch(&Ask { choice: &choice, prompt, session: session.as_deref(), kelvin: &kelvin, port, token: token.text(), run: &run, work: &work, search }, vars);
+            Process::start(&launch, &work, s.waker.clone()).map(|process| Running { process, began, choice, clock: Default::default(), run, started: now, sessions: Vec::new(), reader_done: false, key })
         }
     };
     let bar = &mut s.agent_bar;
@@ -530,7 +536,7 @@ pub(super) fn send(s: &mut State, prompt: &str, shown: &str, sending: Sending) -
                 crate::ledger::record(crate::ledger::Event::Agent { stage: "first_message".into() });
             }
             bar.expanded_steps.clear();
-            bar.conversation.turns.push(Turn { agent: agent.name.clone(), prompt: shown.to_owned(), steps: Vec::new(), reply: String::new(), outcome: Outcome::Running, scripts: Vec::new() });
+            bar.conversation.turns.push(Turn { timing: None, agent: agent.name.clone(), prompt: shown.to_owned(), steps: Vec::new(), reply: String::new(), outcome: Outcome::Running, scripts: Vec::new() });
             bar.save.clear();
             bar.running = Some(running);
             bar.problem = None;
@@ -546,7 +552,7 @@ fn warmed(s: &mut State, key: &str, prompt: &str, now: f64) -> Option<Running> {
     let joined = warm.sessions.is_empty() || warm.sessions.iter().any(|id| s.agents.sessions.iter().any(|known| known.0 == *id));
     let mut process = warm.process;
     let same = warm.key == key && s.agent_bar.project.as_ref() == Some(&warm.project) && joined && matches!(process.ended(), Ended::Running);
-    (same && process.send(agents::user_line(prompt)).is_ok()).then_some(Running { process, run: warm.run, started: now, sessions: warm.sessions, reader_done: false, key: warm.key })
+    (same && process.send(agents::user_line(prompt)).is_ok()).then_some(Running { process, began: std::time::Instant::now(), choice: s.agent_bar.choice(), clock: Default::default(), run: warm.run, started: now, sessions: warm.sessions, reader_done: false, key: warm.key })
 }
 
 fn dismiss(s: &mut State, run: &str, sessions: &[u64]) {
@@ -575,6 +581,7 @@ pub fn stop(s: &mut State) {
     running.process.stop();
     let bar = &mut s.agent_bar;
     if let Some(turn) = bar.turn() {
+        turn.timing = Some(running.clock.finish(running.choice, running.began));
         turn.outcome = Outcome::Stopped;
     }
     bar.save();
@@ -622,6 +629,18 @@ pub fn poll(s: &mut State) -> bool {
                     turn.reply = text.trim().to_owned();
                 }
             }
+            Said::EndTime(at) => {
+                if let Some(run) = &mut bar.running { run.clock.ended.get_or_insert(at); }
+            }
+            Said::Tool(id, start, at) => {
+                if let Some(run) = &mut bar.running { run.clock.tool(id, start, at); }
+            }
+            Said::Model(model) => {
+                if let Some(run) = &mut bar.running { run.choice.model = model; }
+            }
+            Said::Recorded(timing) => {
+                if let Some(run) = &mut bar.running { run.clock.recorded(timing); }
+            }
             Said::Done => {}
         }
     }
@@ -629,6 +648,7 @@ pub fn poll(s: &mut State) -> bool {
         let running = bar.running.take().expect("a run is running");
         let like = bar.agent().map(|agent| agent.like);
         if let Some(turn) = bar.turn() {
+            turn.timing = Some(running.clock.finish(running.choice, running.began));
             turn.outcome = match (&ended, turn.reply.is_empty()) {
                 (None, _) | (Some((true, _)), _) | (Some((false, _)), false) => Outcome::Answered,
                 (Some((false, last_error)), true) => {

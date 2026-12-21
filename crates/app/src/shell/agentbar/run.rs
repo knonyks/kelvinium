@@ -21,6 +21,10 @@ pub enum Said {
     Session(String),
     Reply(String),
     Note(String),
+    EndTime(Instant),
+    Tool(String, bool, Instant),
+    Model(String),
+    Recorded(super::timing::Timing),
     Done,
 }
 
@@ -39,6 +43,26 @@ pub fn read_line(line: &str) -> Vec<Said> {
     }
     let kind = event.get("type").and_then(Value::as_str).unwrap_or_default();
     let item = event.get("item").unwrap_or(&Value::Null);
+    if let Some(model) = event.pointer("/message/model").or_else(|| event.get("model")).and_then(Value::as_str)
+        && matches!(kind, "assistant" | "system") && !model.starts_with('<') {
+        said.push(Said::Model(model.to_owned()));
+    }
+    let at = Instant::now();
+    if matches!(kind, "item.started" | "item.completed")
+        && matches!(item["type"].as_str(), Some("tool_call" | "mcp_tool_call" | "command_execution" | "web_search"))
+        && let Some(id) = item["id"].as_str() {
+        said.push(Said::Tool(id.to_owned(), kind == "item.started", at));
+    }
+    if matches!(kind, "assistant" | "user") {
+        for block in event.pointer("/message/content").and_then(Value::as_array).into_iter().flatten() {
+            let key = match block["type"].as_str() {
+                Some("tool_use") => "id",
+                Some("tool_result") => "tool_use_id",
+                _ => continue,
+            };
+            if let Some(id) = block[key].as_str() { said.push(Said::Tool(id.to_owned(), key == "id", at)); }
+        }
+    }
     match kind {
         "result" => {
             if let Some(text) = event.get("result").and_then(Value::as_str) {
@@ -132,20 +156,25 @@ pub enum Ended {
     Finished { ok: bool, last_error: Option<String> },
 }
 
-fn spawn_reader(stream: impl std::io::Read + Send + 'static, send: Option<Sender<Said>>, errors: Arc<Mutex<VecDeque<String>>>, waker: Option<Waker>, turns: Option<Arc<Turns>>) -> std::io::Result<()> {
+fn spawn_reader(stream: impl std::io::Read + Send + 'static, send: Option<Sender<Said>>, errors: Arc<Mutex<VecDeque<String>>>, waker: Option<Waker>, turns: Option<Arc<Turns>>, log: Option<super::timing::Log>) -> std::io::Result<()> {
     std::thread::Builder::new().name("kelvin-agent-output".into()).spawn(move || {
+        let mut session = None;
         for line in BufReader::new(stream).lines() {
             let Ok(line) = line else { break };
             match &send {
                 Some(send) => {
                     let heard = read_line(&line);
-                    if heard.contains(&Said::Done)
-                        && let Some(turns) = &turns
-                    {
-                        *turns.since.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
-                        turns.busy.store(false, Ordering::SeqCst);
+                    if heard.contains(&Said::Done) {
+                        let _ = send.send(Said::EndTime(Instant::now()));
+                        if let Some(turns) = &turns {
+                            *turns.since.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
+                            turns.busy.store(false, Ordering::SeqCst);
+                        }
                     }
                     for said in heard {
+                        if let Said::Session(id) = &said {
+                            session = Some(id.clone());
+                        }
                         if send.send(said).is_err() {
                             return;
                         }
@@ -165,7 +194,14 @@ fn spawn_reader(stream: impl std::io::Read + Send + 'static, send: Option<Sender
                 wake();
             }
         }
-        drop(send);
+        if let Some(send) = &send {
+            let _ = send.send(Said::EndTime(Instant::now()));
+        }
+        if let (Some(send), Some(log), Some(id)) = (send, log, session)
+            && let Some(timing) = log.read(&id)
+        {
+            let _ = send.send(Said::Recorded(timing));
+        }
         if let Some(wake) = &waker {
             wake();
         }
@@ -182,6 +218,8 @@ impl Process {
             }
             std::fs::write(file, text)?;
         }
+        let log = launch.args.starts_with(&["exec".into(), "--json".into(), "--ignore-user-config".into()])
+            .then(|| super::timing::Log::new(&launch.env, work)).flatten();
         let mut command = Command::new(&launch.program);
         command.args(&launch.args).current_dir(work).env_clear().envs(launch.env.iter().cloned()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         #[cfg(unix)]
@@ -218,11 +256,11 @@ impl Process {
         }
         let (send, said) = channel();
         let errors = Arc::new(Mutex::new(VecDeque::new()));
-        if let Err(error) = spawn_reader(child.stdout.take().expect("stdout is piped"), Some(send), errors.clone(), waker.clone(), turns.as_ref().map(|(_, turns)| turns.clone())) {
+        if let Err(error) = spawn_reader(child.stdout.take().expect("stdout is piped"), Some(send), errors.clone(), waker.clone(), turns.as_ref().map(|(_, turns)| turns.clone()), log) {
             let _ = child.kill();
             return Err(error);
         }
-        if let Err(error) = spawn_reader(child.stderr.take().expect("stderr is piped"), None, errors.clone(), waker, None) {
+        if let Err(error) = spawn_reader(child.stderr.take().expect("stderr is piped"), None, errors.clone(), waker, None, None) {
             let _ = child.kill();
             return Err(error);
         }
