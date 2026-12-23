@@ -60,12 +60,25 @@ pub fn load_board_with(
     pcb.layer_mapping = std::mem::take(layer_mapping);
     pcb.map_schematic_net_names(schematics);
     let result = pcb.parse(&mut file, mapping);
+    let records = std::mem::take(&mut pcb.records);
+    let mut layers = std::collections::HashMap::new();
+    for altium in 1..=32u32 {
+        let layer = pcb.get_kicad_layer(altium);
+        if layer.is_copper() {
+            layers.entry(layer).or_insert(altium as u8);
+        }
+    }
+    let nets = pcb.altium_to_kicad_netcodes.clone();
+    let components = pcb.components.clone();
+    let shift = pcb.shift;
     *layer_mapping = std::mem::take(&mut pcb.layer_mapping);
     reporter.messages.append(&mut pcb.reporter.messages);
     let loaded_net_settings = pcb.net_classes_loaded.then(|| pcb.net_settings.loaded());
     result?;
     board.legacy.loaded_net_settings = loaded_net_settings;
     fill_render_caches(&mut board);
+    let bytes = std::fs::read(path).map_err(|error| AltiumError(error.to_string()))?;
+    board.altium = Some(std::sync::Arc::new(super::native::Origin::new(bytes, &board, records, &components, layers, nets, shift)));
     Ok(board)
 }
 

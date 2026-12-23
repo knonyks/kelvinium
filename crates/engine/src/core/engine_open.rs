@@ -66,7 +66,8 @@ impl Engine {
         let seen_at_start = DiskStamps::default();
         seen_at_start.note([path.as_path(), &path.with_extension("kicad_pro"), &path.with_extension("kicad_pcb"), &path.with_extension("kicad_sch")]);
         let extension = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_string();
-        if !["kicad_pro", "kicad_sch", "kicad_pcb", "kicad_wks"].contains(&extension.as_str()) {
+        let altium = extension.eq_ignore_ascii_case("pcbdoc");
+        if !altium && !["kicad_pro", "kicad_sch", "kicad_pcb", "kicad_wks"].contains(&extension.as_str()) {
             return Err(OpenError::Unsupported(path));
         }
         if extension == "kicad_wks" {
@@ -83,7 +84,7 @@ impl Engine {
             load_board(file.clone(), Some((file, bytes.clone())))
         };
         let project_file = path.with_extension("kicad_pro");
-        let (project, schematic, board) = if project_file.is_file() {
+        let (project, schematic, board) = if project_file.is_file() && !altium {
             match Project::open(&project_file) {
                 Ok(project) => {
                     let guess = project_file.with_extension("kicad_pcb");
@@ -131,6 +132,8 @@ impl Engine {
             }
         } else if !path.is_file() {
             return Err(OpenError::Io { path, error: std::io::Error::from(std::io::ErrorKind::NotFound) });
+        } else if altium {
+            (None, None, Some(load_altium_board(path)?))
         } else if extension == "kicad_sch" {
             (None, Some(sheets_from(&path).map_err(OpenError::Schematic)?), None)
         } else if extension == "kicad_pcb" {
@@ -439,6 +442,14 @@ pub(crate) fn board_item_map(board: &Board) -> BoardItems {
         }
     }
     found
+}
+
+fn load_altium_board(path: PathBuf) -> Result<(PathBuf, Board), OpenError> {
+    let mut reporter = Default::default();
+    match crate::import::altium::designer::load_board(&path, &mut reporter) {
+        Ok(board) => Ok((path, board)),
+        Err(error) => Err(OpenError::Io { path, error: std::io::Error::other(error.0) }),
+    }
 }
 
 pub(super) fn load_board(path: PathBuf, prefetched: Option<(PathBuf, Vec<u8>)>) -> Result<(PathBuf, Board), OpenError> {

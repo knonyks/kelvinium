@@ -413,6 +413,13 @@ impl LaterWrites {
 
     pub fn write_noting(&self, mut note: impl FnMut(&std::path::Path, &str)) -> Result<(), SaveError> {
         for (_, path, write) in &self.writes {
+            if let LaterWrite::Board(board) = write
+                && let Some(origin) = &board.altium
+            {
+                crate::import::altium::native::save(board, origin, path).map_err(|error| SaveError { path: path.clone(), error: std::io::Error::other(error) })?;
+                self.stamps.note([path.as_path()]);
+                continue;
+            }
             let text = match write {
                 LaterWrite::Board(board) => crate::pcb::write_board(board),
                 LaterWrite::Screen(screen, context) => sch::write_screen(screen, context),

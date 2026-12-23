@@ -20,7 +20,7 @@ pub enum OpenError {
 impl fmt::Display for OpenError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            OpenError::Unsupported(path) => write!(f, "{}: open takes a .kicad_pro, .kicad_sch, .kicad_pcb, or .kicad_wks file", path.display()),
+            OpenError::Unsupported(path) => write!(f, "{}: open takes a .kicad_pro, .kicad_sch, .kicad_pcb, .kicad_wks, or .PcbDoc file", path.display()),
             OpenError::Io { path, error } => write!(f, "{}: {error}", path.display()),
             OpenError::Project(error) => error.fmt(f),
             OpenError::Schematic(error) => error.fmt(f),

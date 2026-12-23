@@ -398,6 +398,7 @@ impl AltiumPcb<'_> {
     }
 
     pub(super) fn parse_vias6_data(&mut self, reader: &mut AltiumBinaryParser) -> Result<(), AltiumError> {
+        let mut index = 0;
         while reader.get_remaining_bytes() >= 4 {
             let elem = AVia6::read(reader)?;
             let component = elem.component as usize;
@@ -408,8 +409,11 @@ impl AltiumPcb<'_> {
             {
                 self.pending_component_vias.push((self.components[component], elem));
             } else {
+                self.record = Some((super::native::Kind::Via, index));
                 self.convert_vias6_to_board_item(&elem)?;
+                self.record = None;
             }
+            index += 1;
         }
         if reader.get_remaining_bytes() != 0 {
             return Err(AltiumError("Vias6 stream is not fully parsed".into()));
@@ -471,6 +475,7 @@ impl AltiumPcb<'_> {
             elem.soldermask_expansion_back,
             via.padstack.copper_layer(B_CU).shape.size.x,
         ));
+        self.note(via.uuid);
         self.board.tracks.push(BoardTrack::Via(via));
         Ok(())
     }

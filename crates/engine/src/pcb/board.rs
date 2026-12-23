@@ -63,6 +63,7 @@ pub struct Board {
     pub project: Option<super::text_vars::BoardProject>,
     pub zone_triangulations: super::connectivity::algo::ZoneTriangulations,
     pub kicad11: Option<std::sync::Arc<crate::kicad11::Origin>>,
+    pub altium: Option<std::sync::Arc<crate::import::altium::native::Origin>>,
 }
 
 impl Default for Board {
@@ -115,6 +116,7 @@ impl Default for Board {
             project: None,
             zone_triangulations: Default::default(),
             kicad11: None,
+            altium: None,
         }
     }
 }

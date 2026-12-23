@@ -235,7 +235,9 @@ impl AltiumPcb<'_> {
         while reader.get_remaining_bytes() >= 4 {
             let elem = AArc6::read(reader)?;
             if elem.component == ALTIUM_COMPONENT_NONE {
+                self.record = Some((super::native::Kind::Arc, primitive_index as u32));
                 self.convert_arcs6_to_board_item(&elem, primitive_index)?;
+                self.record = None;
             } else {
                 let footprint = self.helper_get_footprint(elem.component)?;
                 self.convert_arcs6_to_footprint_item(footprint, &elem, primitive_index, true)?;
@@ -336,6 +338,7 @@ impl AltiumPcb<'_> {
             if elem.unionindex != 0 {
                 pcb.union_to_board_items.entry(elem.unionindex as i32).or_default().push(pcb.board.tracks.len());
             }
+            pcb.note(track.uuid);
             pcb.board.tracks.push(BoardTrack::Track(track));
         };
         if sweep_degrees.abs() >= 359.999 {
@@ -356,7 +359,9 @@ impl AltiumPcb<'_> {
         while reader.get_remaining_bytes() >= 4 {
             let elem = ATrack6::read(reader)?;
             if elem.component == ALTIUM_COMPONENT_NONE {
+                self.record = Some((super::native::Kind::Track, primitive_index as u32));
                 self.convert_tracks6_to_board_item(&elem, primitive_index)?;
+                self.record = None;
             } else {
                 let footprint = self.helper_get_footprint(elem.component)?;
                 self.convert_tracks6_to_footprint_item(footprint, &elem, primitive_index, true)?;
@@ -445,6 +450,7 @@ impl AltiumPcb<'_> {
             if elem.unionindex != 0 {
                 self.union_to_board_items.entry(elem.unionindex as i32).or_default().push(self.board.tracks.len());
             }
+            self.note(track.uuid);
             self.board.tracks.push(BoardTrack::Track(track));
         } else {
             self.board.drawings.push(Drawing::Shape(with_layer(track_shape(elem, elem.width as i32), layer)));

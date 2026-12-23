@@ -269,6 +269,9 @@ pub struct AltiumPcb<'a> {
     pub(super) footprint_name: String,
     pub(super) highest_pour_index: i32,
     pub(super) polygon_fills: BTreeMap<(usize, PcbLayerId), ShapePolySet>,
+    pub(super) record: Option<(super::native::Kind, u32)>,
+    pub records: std::collections::HashMap<crate::kiid::Kiid, (super::native::Kind, u32)>,
+    pub shift: V2,
 }
 
 const PARSER_ORDER: [(bool, AltiumPcbDir); 23] = [
@@ -330,6 +333,9 @@ impl<'a> AltiumPcb<'a> {
             footprint_name: footprint_name.to_string(),
             highest_pour_index: 0,
             polygon_fills: BTreeMap::new(),
+            record: None,
+            records: Default::default(),
+            shift: V2::ZERO,
         }
     }
 
@@ -342,6 +348,12 @@ impl<'a> AltiumPcb<'a> {
     pub(super) fn drain_log(&mut self) {
         for message in std::mem::take(&mut self.log) {
             self.reporter.report(message, Severity::Error);
+        }
+    }
+
+    pub(super) fn note(&mut self, uuid: crate::kiid::Kiid) {
+        if let Some(record) = self.record {
+            self.records.insert(uuid, record);
         }
     }
 
@@ -561,6 +573,7 @@ impl<'a> AltiumPcb<'a> {
         let desired_x = ((w - bbox.width()) / 2) as i32;
         let desired_y = ((h - bbox.height()) / 2) as i32;
         let delta = V2 { x: desired_x - bbox.x(), y: desired_y - bbox.y() };
+        self.shift = delta;
         let board = &mut *self.board;
         for footprint in &mut board.footprints {
             move_footprint(footprint, delta);
