@@ -1,4 +1,5 @@
-// Port of KiCad 10.0.8 eeschema/tools/sch_edit_tool.cpp (Rotate, Mirror, AutoplaceFields), with
+// Port of KiCad 10.0.8 eeschema/tools/sch_edit_tool.cpp (Rotate, Mirror, AutoplaceFields), with KiCad 11.0.0-rc1
+// SCH_ITEM::IsLocked and the locked filter of SCH_SELECTION_TOOL::RequestSelection, with
 // AUTOPLACER::getDrawableArea and getPossibleCollisions (eeschema/autoplace_fields.cpp), with EDA_DRAW_FRAME::GetNearestHalfGridPosition
 // (common/eda_draw_frame.cpp), SELECTION::GetCenter and GetBoundingBox (common/tool/selection.cpp), SCH_GROUP::Rotate,
 // MirrorHorizontally, MirrorVertically, Move and GetBoundingBox (eeschema/sch_group.cpp), SCH_TABLE::GetCenter and Move
@@ -107,6 +108,7 @@ pub(super) fn selection(commit: &Commit, ids: &[Kiid]) -> Result<(DocId, Vec<Tar
 }
 
 pub(super) fn selection_in(design: &Design, ids: &[Kiid]) -> Result<(DocId, Vec<Target>), CommandError> {
+    refuse_locked(design, ids)?;
     let mut doc = None;
     let mut targets: Vec<Target> = Vec::new();
     for &id in ids {
@@ -146,6 +148,29 @@ pub(super) fn selection_in(design: &Design, ids: &[Kiid]) -> Result<(DocId, Vec<
     };
     let kept = targets.iter().copied().filter(|target| !matches!(target, Target::Item(id) if in_selected_group(*id))).collect();
     Ok((doc, kept))
+}
+
+pub(super) fn refuse_locked(design: &Design, ids: &[Kiid]) -> Result<(), CommandError> {
+    for &id in ids {
+        let owner = match design.find_one(id) {
+            Err(CommandError::InsideItem { parent, .. }) => parent,
+            _ => id,
+        };
+        let Ok((doc @ DocId::Screen(_), _)) = design.find_one(owner) else { continue };
+        let screen = design.screen(doc);
+        let Some(origin) = screen.kicad11.as_deref() else { continue };
+        fn holds(screen: &Screen, origin: &crate::kicad11::Origin, id: Kiid) -> bool {
+            origin.is_locked(id) || matches!(screen_item(screen, id), Some(SchItem::Group(group)) if group.members.iter().any(|member| holds(screen, origin, *member)))
+        }
+        let mut chain = vec![id, owner];
+        while let Some(group) = design.parent_group(doc, *chain.last().expect("the chain starts with the item")) {
+            chain.push(group);
+        }
+        if chain.iter().any(|&item| origin.is_locked(item)) || holds(screen, origin, owner) {
+            return Err(CommandError::Refused(format!("{id} is locked or holds a locked item, so nothing changes. Unlock it in KiCad 11 first.")));
+        }
+    }
+    Ok(())
 }
 
 fn screen_item(screen: &Screen, id: Kiid) -> Option<&SchItem> {

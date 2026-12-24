@@ -88,7 +88,7 @@ impl Gap {
             Gap::Generator => "via generators",
             Gap::CustomProperty => "custom properties",
             Gap::SimulationExclusion => "exclude-from-simulation marks",
-            Gap::Locked => "locked marks",
+            Gap::Locked => "locks (Kelvin refuses to move, turn or delete a locked item, but does not show the lock)",
             Gap::GridItem => "grid items",
         }
     }

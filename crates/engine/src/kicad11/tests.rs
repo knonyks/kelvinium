@@ -322,3 +322,38 @@ fn line_end_shapes_plot_as_kicad_11_draws_them_and_save_unchanged() {
     assert!(written.contains("(start_shape square (stroke (width 0.05) (type solid))) (end_shape arrow (length 1.5) (width 1))"), "{written}");
     assert!(written.contains("(end_shape circle (length 1.2) (width 0.8))"), "{written}");
 }
+
+#[test]
+fn a_locked_schematic_item_and_a_group_that_holds_one_are_not_moved_or_deleted() {
+    let dir = folder("locked");
+    let file = dir.join("s.kicad_sch");
+    let source = r#"(kicad_sch (version 20261130) (generator "eeschema") (generator_version "11.0") (uuid "55555555-5555-5555-5555-555555555555") (paper "A4")
+(lib_symbols)
+(text "L" (exclude_from_sim no) (at 10 10 0) (effects (font (size 1.27 1.27))) (locked yes) (uuid "77777777-7777-7777-7777-777777777777"))
+(text "F" (exclude_from_sim no) (at 20 10 0) (effects (font (size 1.27 1.27))) (uuid "88888888-8888-8888-8888-888888888888"))
+(group "G" (uuid "99999999-9999-9999-9999-999999999999") (members "77777777-7777-7777-7777-777777777777"))
+(sheet_instances (path "/" (page "1")))
+)
+"#;
+    std::fs::write(&file, source).expect("the schematic is written");
+    let mut engine = Engine::open(&file).expect("the schematic opens");
+    let mut reply = |command: &str, id: &str| {
+        let mut args = serde_json::json!({ "ids": [id] });
+        if command == "item.move" {
+            args["dx"] = 12700.into();
+        }
+        let call = Call { command: command.to_owned(), args };
+        format!("{:?}", engine.apply_batch(&[call]).map(|_| ()))
+    };
+    let replies = [
+        reply("item.move", "77777777-7777-7777-7777-777777777777"),
+        reply("item.delete", "77777777-7777-7777-7777-777777777777"),
+        reply("item.rotate", "99999999-9999-9999-9999-999999999999"),
+        reply("item.move", "88888888-8888-8888-8888-888888888888"),
+    ];
+    std::fs::remove_dir_all(&dir).ok();
+    for refused in &replies[..3] {
+        assert!(refused.contains("is locked"), "{refused}");
+    }
+    assert!(replies[3].starts_with("Ok"), "{}", replies[3]);
+}

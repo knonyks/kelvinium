@@ -25,23 +25,32 @@ pub struct Origin {
     base: String,
     bold: bool,
     unseen: Vec<Unseen>,
-    custom: Custom,
+    marks: Marks,
 }
 
 type Custom = std::collections::HashMap<crate::kiid::Kiid, Vec<(String, String)>>;
 
-fn custom_properties(list: &crate::sexpr::List, found: &mut Custom) {
-    let pairs: Vec<_> = list
-        .children()
-        .filter(|child| child.name() == "custom_property")
-        .filter_map(|child| Some((child.atom(0)?.text().into_owned(), child.atom(1)?.text().into_owned())))
-        .collect();
-    if let Some(uuid) = list.child("uuid").and_then(|uuid| uuid.atom(0)).and_then(|uuid| crate::kiid::Kiid::parse(&uuid.text()))
-        && !pairs.is_empty()
-    {
-        found.insert(uuid, pairs);
+#[derive(Debug, Clone, PartialEq, Default)]
+struct Marks {
+    custom: Custom,
+    locked: std::collections::HashSet<crate::kiid::Kiid>,
+}
+
+fn read_marks(list: &crate::sexpr::List, marks: &mut Marks) {
+    if let Some(uuid) = list.child("uuid").and_then(|uuid| uuid.atom(0)).and_then(|uuid| crate::kiid::Kiid::parse(&uuid.text())) {
+        let pairs: Vec<_> = list
+            .children()
+            .filter(|child| child.name() == "custom_property")
+            .filter_map(|child| Some((child.atom(0)?.text().into_owned(), child.atom(1)?.text().into_owned())))
+            .collect();
+        if !pairs.is_empty() {
+            marks.custom.insert(uuid, pairs);
+        }
+        if list.child("locked").is_some_and(|locked| locked.atom(0).is_none_or(|atom| atom.raw == "yes")) {
+            marks.locked.insert(uuid);
+        }
     }
-    list.children().for_each(|child| custom_properties(child, found));
+    list.children().for_each(|child| read_marks(child, marks));
 }
 
 // Forced by KiCad: on Windows it writes CRLF, and Kelvin's text writer turns each newline of its own output into CRLF.
@@ -55,7 +64,7 @@ pub(crate) struct View {
     renamed: String,
     bold: bool,
     unseen: Vec<Unseen>,
-    custom: Custom,
+    marks: Marks,
 }
 
 impl View {
@@ -73,13 +82,13 @@ impl View {
         }
         let tree = view::tree(&renamed)?;
         let unseen = unseen::collect(&tree, kind, version);
-        let mut custom = Custom::new();
-        custom_properties(&tree, &mut custom);
-        Ok(Some(View { text, kind, renamed, bold, unseen, custom }))
+        let mut marks = Marks::default();
+        read_marks(&tree, &mut marks);
+        Ok(Some(View { text, kind, renamed, bold, unseen, marks }))
     }
 
     pub(crate) fn origin(self, source: &str, base: String) -> Origin {
-        Origin { kind: self.kind, original: lf(source), renamed: self.renamed, base, bold: self.bold, unseen: self.unseen, custom: self.custom }
+        Origin { kind: self.kind, original: lf(source), renamed: self.renamed, base, bold: self.bold, unseen: self.unseen, marks: self.marks }
     }
 }
 
@@ -88,8 +97,12 @@ impl Origin {
         &self.unseen
     }
 
+    pub fn is_locked(&self, uuid: crate::kiid::Kiid) -> bool {
+        self.marks.locked.contains(&uuid)
+    }
+
     pub fn custom_property(&self, uuid: crate::kiid::Kiid, key: &str) -> Option<&str> {
-        self.custom.get(&uuid)?.iter().find(|(name, _)| name == key).map(|(_, value)| value.as_str())
+        self.marks.custom.get(&uuid)?.iter().find(|(name, _)| name == key).map(|(_, value)| value.as_str())
     }
 
     pub(crate) fn save(&self, written: String, mode: FormatMode) -> String {

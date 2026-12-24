@@ -780,6 +780,7 @@ fn item_add(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
 }
 
 fn item_delete(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
+    super::sch_edit::refuse_locked(commit.design(), args.ids("ids"))?;
     let (ids, fields) = super::sch_field_items::split(commit.design(), args.ids("ids"));
     super::sch_field_items::hide(commit, &fields)?;
     let board_ids = sch_delete::delete_schematic_items(commit, &ids)?;
@@ -810,6 +811,7 @@ fn item_delete(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
 }
 
 fn item_move(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
+    super::sch_edit::refuse_locked(commit.design(), args.ids("ids"))?;
     let (ids, texts) = super::pcb_footprint_children::split_texts(commit, args.ids("ids"));
     let (ids, fields) = super::sch_field_items::split(commit.design(), &ids);
     if let Some(first) = fields.first() {
