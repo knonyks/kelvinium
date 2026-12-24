@@ -1,4 +1,4 @@
-// Port of KiCad 10.0.8 pcbnew/pcbexpr_functions.cpp. The results that KiCad defers with SetDeferredEval are computed
+// Port of KiCad 10.0.8 pcbnew/pcbexpr_functions.cpp, with customProperty and hasCustomProperty of KiCad 11.0.0-rc1. The results that KiCad defers with SetDeferredEval are computed
 // when the function runs.
 
 use std::sync::Arc;
@@ -57,6 +57,8 @@ const FUNCTIONS: &[(&str, Func, bool)] = &[
     ("hasnetclass", has_netclass, false),
     ("hasexactnetclass", has_exact_netclass, false),
     ("hascomponentclass", has_component_class, false),
+    ("customproperty", custom_property, false),
+    ("hascustomproperty", has_custom_property, false),
 ];
 
 pub const SIGNATURES: &[&str] = &[
@@ -88,6 +90,8 @@ pub const SIGNATURES: &[&str] = &[
     "hasNetclass('x')",
     "hasExactNetclass('x')",
     "hasComponentClass('x')",
+    "customProperty('x')",
+    "hasCustomProperty('x')",
 ];
 
 pub fn get(lower_name: &str) -> Option<FuncCall<PcbExpr>> {
@@ -726,4 +730,26 @@ fn has_component_class(ctx: &mut PcbContext, vref: Option<&dyn VarRef<PcbExpr>>)
     let result = board_and_item(ctx, vref)
         .is_some_and(|(board, item)| footprint_of(item).is_some_and(|fp| board.component_class(fp).contains_class_name(&name)));
     push_number(ctx, result);
+}
+
+fn custom_value(ctx: &PcbContext, vref: Option<&dyn VarRef<PcbExpr>>, key: &str) -> Option<String> {
+    let (board, item) = board_and_item(ctx, vref)?;
+    let origin = board.board.kicad11.as_deref()?;
+    let parent = item.parent_footprint().map(|fp| board.board.footprints[fp].uuid);
+    std::iter::once(item.uuid(board.board)).chain(parent).find_map(|uuid| origin.custom_property(uuid, key)).map(str::to_owned)
+}
+
+fn custom_property(ctx: &mut PcbContext, vref: Option<&dyn VarRef<PcbExpr>>) {
+    let key = ctx.pop().as_string();
+    if key.is_empty() && ctx.has_error_callback() {
+        ctx.report_error("Missing property name argument to customProperty().");
+    }
+    let value = custom_value(ctx, vref, &key).unwrap_or_default();
+    ctx.push(Arc::new(Value::from_string(&value, false)));
+}
+
+fn has_custom_property(ctx: &mut PcbContext, vref: Option<&dyn VarRef<PcbExpr>>) {
+    let Some(key) = string_argument(ctx, "Missing property name argument to hasCustomProperty().") else { return };
+    let found = custom_value(ctx, vref, &key).is_some();
+    push_number(ctx, found);
 }

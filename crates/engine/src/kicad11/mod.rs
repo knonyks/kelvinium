@@ -25,6 +25,23 @@ pub struct Origin {
     base: String,
     bold: bool,
     unseen: Vec<Unseen>,
+    custom: Custom,
+}
+
+type Custom = std::collections::HashMap<crate::kiid::Kiid, Vec<(String, String)>>;
+
+fn custom_properties(list: &crate::sexpr::List, found: &mut Custom) {
+    let pairs: Vec<_> = list
+        .children()
+        .filter(|child| child.name() == "custom_property")
+        .filter_map(|child| Some((child.atom(0)?.text().into_owned(), child.atom(1)?.text().into_owned())))
+        .collect();
+    if let Some(uuid) = list.child("uuid").and_then(|uuid| uuid.atom(0)).and_then(|uuid| crate::kiid::Kiid::parse(&uuid.text()))
+        && !pairs.is_empty()
+    {
+        found.insert(uuid, pairs);
+    }
+    list.children().for_each(|child| custom_properties(child, found));
 }
 
 // Forced by KiCad: on Windows it writes CRLF, and Kelvin's text writer turns each newline of its own output into CRLF.
@@ -38,6 +55,7 @@ pub(crate) struct View {
     renamed: String,
     bold: bool,
     unseen: Vec<Unseen>,
+    custom: Custom,
 }
 
 impl View {
@@ -53,18 +71,25 @@ impl View {
         if bold {
             text = bold::bake(&text, kind);
         }
-        let unseen = unseen::collect(&view::tree(&renamed)?, kind, version);
-        Ok(Some(View { text, kind, renamed, bold, unseen }))
+        let tree = view::tree(&renamed)?;
+        let unseen = unseen::collect(&tree, kind, version);
+        let mut custom = Custom::new();
+        custom_properties(&tree, &mut custom);
+        Ok(Some(View { text, kind, renamed, bold, unseen, custom }))
     }
 
     pub(crate) fn origin(self, source: &str, base: String) -> Origin {
-        Origin { kind: self.kind, original: lf(source), renamed: self.renamed, base, bold: self.bold, unseen: self.unseen }
+        Origin { kind: self.kind, original: lf(source), renamed: self.renamed, base, bold: self.bold, unseen: self.unseen, custom: self.custom }
     }
 }
 
 impl Origin {
     pub fn unseen(&self) -> &[Unseen] {
         &self.unseen
+    }
+
+    pub fn custom_property(&self, uuid: crate::kiid::Kiid, key: &str) -> Option<&str> {
+        self.custom.get(&uuid)?.iter().find(|(name, _)| name == key).map(|(_, value)| value.as_str())
     }
 
     pub(crate) fn save(&self, written: String, mode: FormatMode) -> String {

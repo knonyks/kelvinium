@@ -124,7 +124,7 @@ fn the_signatures_of_the_functions_name_exactly_the_registered_functions() {
     for name in &names {
         assert!(get(name).is_some(), "{name}");
     }
-    assert_eq!(names.len(), 28);
+    assert_eq!(names.len(), 30);
     assert!(SIGNATURES.contains(&"intersectsArea('x')"));
 }
 
@@ -148,5 +148,21 @@ fn pins_a_bug_the_parent_of_an_item_is_its_footprint_reference_or_the_board() {
         check(board, "A.Parent == B.Parent", Expect::Number(1.0), pad, pad);
         check(board, "A.Parent != B.Parent", Expect::Number(1.0), pad, track);
         check(board, "B.Parent == ''", Expect::Number(0.0), pad, track);
+    });
+}
+
+#[test]
+fn custom_properties_of_a_kicad_11_item_and_of_its_footprint_reach_the_rule_functions() {
+    let board = r#"(kicad_pcb (version 20261217) (generator "pcbnew") (generator_version "11.0") (layers (0 "F.Cu" signal) (2 "B.Cu" signal)) (net 0 "")
+(footprint "T:P" (layer "F.Cu") (uuid "00000000-0000-0000-0000-0000000000f1") (at 0 0) (custom_property "AURA" "2") (custom_property "AREA" "fp")
+(pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (uuid "00000000-0000-0000-0000-0000000000f2") (custom_property "AREA" "pad")))
+(segment (start 1 2) (end 3 4) (width 0.254) (layer "F.Cu") (net 0) (uuid "00000000-0000-0000-0000-00000000000a")))"#;
+    with_board_text(board, |board| {
+        let (pad, track) = (Some(ItemId::Pad { footprint: 0, pad: 0 }), Some(ItemId::Track(0)));
+        check(board, "A.customProperty('AREA')", Expect::Text("pad"), pad, None);
+        check(board, "A.customProperty('AURA') == '2'", Expect::Number(1.0), pad, None);
+        check(board, "A.hasCustomProperty('AURA')", Expect::Number(1.0), pad, None);
+        check(board, "A.hasCustomProperty('AURA')", Expect::Number(0.0), track, None);
+        check(board, "A.customProperty('AURA')", Expect::Text(""), track, None);
     });
 }
