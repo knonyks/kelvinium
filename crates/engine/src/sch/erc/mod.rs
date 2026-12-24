@@ -84,10 +84,6 @@ pub fn run(netlist: &mut Netlist, settings: &ErcSettings) -> Vec<Marker> {
     run_tests_and_exclusions(erc, None, None)
 }
 
-pub fn run_dialog(netlist: &mut Netlist, settings: &ErcSettings, progress: Option<&ProgressReporter>, show_all_errors: bool) -> Vec<Marker> {
-    run_dialog_cached(netlist, settings, progress, show_all_errors, None)
-}
-
 pub(crate) fn run_dialog_cached(netlist: &mut Netlist, settings: &ErcSettings, progress: Option<&ProgressReporter>, show_all_errors: bool, cache: Option<library::SymbolCache>) -> Vec<Marker> {
     let markers = annotation::annotation_markers(netlist, &annotation::project_annotation_settings(netlist));
     let mut erc = Erc::new(netlist, settings);

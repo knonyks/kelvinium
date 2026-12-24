@@ -168,7 +168,7 @@ fn the_dialog_run_marks_the_first_unannotated_symbol_and_each_pair_of_equal_refe
         .expect("issue25086_unannotated_pins loads")
     };
     let (cli_unannotated, cli_duplicates, cli_markers) = annotation(super::run);
-    let (dialog_unannotated, dialog_duplicates, dialog_markers) = annotation(|netlist, settings| super::run_dialog(netlist, settings, None, false));
+    let (dialog_unannotated, dialog_duplicates, dialog_markers) = annotation(|netlist, settings| super::run_dialog_cached(netlist, settings, None, false, None));
     assert_eq!((cli_unannotated, cli_duplicates), (0, 0));
     assert_eq!((dialog_unannotated, dialog_duplicates), (1, 3));
     assert_eq!(dialog_markers, cli_markers + 4);

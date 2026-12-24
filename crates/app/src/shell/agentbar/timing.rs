@@ -52,7 +52,6 @@ impl Timing {
     }
 }
 
-// Measure the union of open tool calls, including parallel and nested calls.
 #[derive(Default)]
 pub struct Clock {
     open: HashSet<String>,
@@ -94,8 +93,6 @@ impl Clock {
     }
 }
 
-// Codex exec omits reasoning timings from stdout. Only look up the exact
-// UUIDv7 session for this launch, allowing for the local calendar date.
 pub struct Log {
     root: PathBuf,
     work: PathBuf,
@@ -128,7 +125,6 @@ impl Log {
     }
 }
 
-// Deserialize only metadata, never tool arguments, reasoning text or replies.
 #[derive(Deserialize)]
 struct Record {
     timestamp: String,
@@ -212,7 +208,6 @@ fn parse(reader: impl BufRead, work: &Path, after: u64) -> Option<Timing> {
     None
 }
 
-// Assign overlapping intervals once, preferring tools over reasoning and messages.
 fn totals(spans: &[(u64, u64, usize)]) -> [u64; 3] {
     let mut edges = Vec::new();
     for &(a, b, kind) in spans {
