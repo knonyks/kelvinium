@@ -81,21 +81,25 @@ pub fn report_file(file: &Path, severities: i32, units: Units, json: bool, overr
 pub fn run(netlist: &mut Netlist, settings: &ErcSettings) -> Vec<Marker> {
     let erc = Erc::new(netlist, settings);
     crate::trace::mark("erc: new");
-    run_tests_and_exclusions(erc, None)
+    run_tests_and_exclusions(erc, None, None)
 }
 
 pub fn run_dialog(netlist: &mut Netlist, settings: &ErcSettings, progress: Option<&ProgressReporter>, show_all_errors: bool) -> Vec<Marker> {
+    run_dialog_cached(netlist, settings, progress, show_all_errors, None)
+}
+
+pub(crate) fn run_dialog_cached(netlist: &mut Netlist, settings: &ErcSettings, progress: Option<&ProgressReporter>, show_all_errors: bool, cache: Option<library::SymbolCache>) -> Vec<Marker> {
     let markers = annotation::annotation_markers(netlist, &annotation::project_annotation_settings(netlist));
     let mut erc = Erc::new(netlist, settings);
     erc.show_all_errors = show_all_errors;
     for marker in markers {
         erc.screens.add(marker);
     }
-    run_tests_and_exclusions(erc, progress)
+    run_tests_and_exclusions(erc, progress, cache)
 }
 
-fn run_tests_and_exclusions(mut erc: Erc, progress: Option<&ProgressReporter>) -> Vec<Marker> {
-    erc.run_tests(&|message| {
+fn run_tests_and_exclusions(mut erc: Erc, progress: Option<&ProgressReporter>, cache: Option<library::SymbolCache>) -> Vec<Marker> {
+    erc.run_tests(cache, &|message| {
         progress.is_none_or(|progress| {
             progress.advance_phase(message);
             progress.keep_refreshing()
@@ -174,7 +178,7 @@ impl Erc<'_, '_> {
         self.netlist.design.sheets[sheet].screen
     }
 
-    fn run_tests(&mut self, phase: &dyn Fn(&str) -> bool) -> Option<()> {
+    fn run_tests(&mut self, cache: Option<library::SymbolCache>, phase: &dyn Fn(&str) -> bool) -> Option<()> {
         let advance = |message: &str| {
             crate::trace::mark(message);
             phase(message).then_some(())
@@ -191,6 +195,7 @@ impl Erc<'_, '_> {
         }
         let loaded = self.netlist.loaded;
         let mut libraries = Libraries::new(&loaded.project_dir, loaded.project.is_some());
+        libraries.cache = cache;
         if starts(self, &ErcCode::PIN_MAPS, "Checking pin maps...")? {
             self.test_pin_map(&mut libraries);
         }

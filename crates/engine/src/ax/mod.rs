@@ -66,6 +66,7 @@ struct Slots {
     committed: Verdicts,
     drafted: Verdicts,
     scenes: scene::Scenes,
+    symbols: crate::sch::erc::library::SymbolCache,
 }
 
 #[derive(Debug, Default)]

@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::core::{BoardItems, Engine};
 use super::sought::Sought;
-use crate::core::checks::{DrcInput, drc_lists_json, erc_input, erc_lists_json, run_erc};
+use crate::core::checks::{DrcInput, drc_lists_json, erc_input, erc_lists_json, run_erc_cached};
 use crate::geom::V2;
 use crate::geom::box2::Box2I;
 use crate::jobs::{RPT_SEVERITY_ERROR, RPT_SEVERITY_WARNING};
@@ -546,7 +546,7 @@ impl CheckJob {
                 (Checked::Drc, found, HashSet::new(), None)
             }
             Run::Erc(loaded) => {
-                let (found, lists) = erc_run(&loaded, listing, progress.as_deref());
+                let (found, lists) = erc_run(&loaded, listing, progress.as_deref(), &slots);
                 (Checked::Erc, found, HashSet::new(), lists)
             }
         };
@@ -710,8 +710,8 @@ fn spot_frame(board: &Board, names: &Names, at: V2, items: &[ItemId]) -> Box2I {
     frame.intersect(&Box2I::by_corners(V2::new(at.x - FRAME_REACH_NM, at.y - FRAME_REACH_NM), V2::new(at.x + FRAME_REACH_NM, at.y + FRAME_REACH_NM)))
 }
 
-fn erc_run(loaded: &LoadedSchematic, listing: bool, progress: Option<&ProgressReporter>) -> (Vec<Found>, Option<Value>) {
-    let found = run_erc(loaded, progress, false, |netlist, settings, markers| {
+fn erc_run(loaded: &LoadedSchematic, listing: bool, progress: Option<&ProgressReporter>, slots: &Slots) -> (Vec<Found>, Option<Value>) {
+    let found = run_erc_cached(loaded, progress, false, Some(slots.symbols.clone()), |netlist, settings, markers| {
         let listed = ErcMarkers::new(netlist, settings, markers, Units::Mm);
         let lists = listing.then(|| erc_lists_json(&listed.lists(RPT_SEVERITY_ERROR | RPT_SEVERITY_WARNING)));
         let schematic = &netlist.loaded.schematic;
