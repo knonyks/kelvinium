@@ -99,3 +99,36 @@ fn a_moved_and_rotated_component_takes_its_pads_along() {
         assert!((a.pos - b.pos).euclidean_norm() <= 13, "pad {}: {:?} vs {:?}", a.number, a.pos, b.pos);
     }
 }
+
+#[test]
+fn a_kicad_board_saved_as_altium_comes_back_with_its_copper() {
+    let kicad = crate::pcb::parse_board(&std::fs::read_to_string(reference("qa/data/pcbnew/tracks_arcs_vias.kicad_pcb")).unwrap()).unwrap();
+    let out = scratch("altium-native").join("from_kicad.PcbDoc");
+    super::native_new::save_new(&kicad, &out, true).unwrap();
+    let altium = load_board(&out, &mut Default::default()).unwrap();
+    let kinds = |b: &crate::pcb::board::Board| {
+        let mut k: Vec<_> = b.tracks.iter().filter(|t| matches!(t, BoardTrack::Via(_)) || t.net() > 0).map(|t| matches!(t, BoardTrack::Via(_)) as u8 * 2 + matches!(t, BoardTrack::Track(t) if t.mid.is_some()) as u8).collect();
+        k.sort();
+        k
+    };
+    assert_eq!(kinds(&altium), kinds(&kicad));
+    let pads = |b: &crate::pcb::board::Board| {
+        let mut p: Vec<_> = b.footprints.iter().flat_map(|f| f.pads.iter().map(|p| (p.pos.x, p.pos.y))).collect();
+        let (x, y) = (p.iter().map(|p| p.0).min().unwrap(), p.iter().map(|p| p.1).min().unwrap());
+        p.iter_mut().for_each(|q| *q = ((q.0 - x + 2) / 5, (q.1 - y + 2) / 5));
+        p.sort();
+        p
+    };
+    assert_eq!(pads(&altium), pads(&kicad));
+    let context = crate::core::pcb_transform::FlipContext::new(&kicad);
+    let library: Vec<_> = kicad.footprints.iter().map(|f| crate::core::pcb_transform::footprint_for_library(f, &context)).collect();
+    let lib = out.with_extension("PcbLib");
+    super::native_new::save_pcblib(&library, &lib, true).unwrap();
+    assert!(altium_format::PcbLib::open(&lib).unwrap().footprints.iter().all(|f| f.pads.len() + f.tracks.len() + f.arcs.len() > 0));
+    for f in &library {
+        assert!(super::designer::footprint_enumerate(&lib).unwrap().contains(&f.fpid.item));
+        let back = super::designer::footprint_load(&lib, &f.fpid.item, &mut Default::default()).unwrap().unwrap();
+        let at = |f: &crate::pcb::footprint::Footprint| f.pads.iter().map(|p| (p.number.clone(), (p.pos.x + 2) / 5, (p.pos.y + 2) / 5)).collect::<Vec<_>>();
+        assert_eq!(at(&back), at(f), "{}", f.fpid.item);
+    }
+}

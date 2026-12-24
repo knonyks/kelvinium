@@ -18,6 +18,7 @@ skrifa.workspace = true
 miniz_oxide.workspace = true
 regex.workspace = true
 flate2 = "1"
+cfb = "0.10"
 altium-format = { path = "../../../rustium/crates/altium-format" }
 same-file = "1.0.6"
 self_cell = "1.2"

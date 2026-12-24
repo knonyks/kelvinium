@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use kelvin_engine::core::DocId;
+use kelvin_engine::import::altium::native_new::SaveNewError;
 use rune::{FileDialogOptions, Tx};
 
 use super::{State, View, workspace};
@@ -39,6 +40,7 @@ impl State {
             ..FileDialogOptions::default()
         }
         .filter(kind, &[extension]);
+        let options = if schematic { options } else { options.filter("Altium PCB documents", &["PcbDoc"]) };
         tx.save_file(options, move |s: &mut State, result: rune::FileDialogResult, _: &mut Tx| {
             if let Ok(Some(path)) = result {
                 if schematic {
@@ -165,7 +167,33 @@ impl State {
         !self.unsaved_beside_the_board()
     }
 
+    fn write_altium_board(&mut self, path: &Path, copy: bool, accept_losses: bool) {
+        let Some(engine) = self.engine.as_ref() else { return };
+        let board = match engine.save_board_as_altium(path, accept_losses) {
+            Ok(board) => board,
+            Err(SaveNewError::Failed(error)) => return self.show_save_failed(&error),
+            Err(SaveNewError::Losses(lost)) => {
+                let path = path.to_path_buf();
+                let message = format!("An Altium document cannot hold all of this board yet. Saving leaves out: {}.", lost.join(", "));
+                return super::confirm::confirm_altium_losses(self, &message, move |s, ok| {
+                    if ok {
+                        s.write_altium_board(&path, copy, true);
+                    }
+                });
+            }
+        };
+        if copy {
+            return self.say(Kind::Info, "Saved a copy", board.display().to_string());
+        }
+        self.keep_view = Some(View::Board);
+        self.switch_project(Some(board.clone()));
+        self.say(Kind::Saved, "Saved", board.display().to_string());
+    }
+
     fn write_board_to(&mut self, path: &Path, copy: bool) {
+        if path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("pcbdoc")) {
+            return self.write_altium_board(path, copy, false);
+        }
         let Some(engine) = self.engine.as_ref() else { return };
         let written = match engine.save_board_copy(path, engine.project.is_some()) {
             Ok(written) => written,

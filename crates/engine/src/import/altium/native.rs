@@ -78,28 +78,58 @@ fn unfilled(zone: &Zone) -> Zone {
     zone
 }
 
-fn alt(v: i32) -> i32 {
+pub(super) fn alt(v: i32) -> i32 {
     (v as f64 / 2.54).round() as i32
 }
 
-fn point(p: V2) -> Point {
+pub(super) fn point(p: V2) -> Point {
     Point { x: alt(p.x), y: alt(-p.y) }
 }
 
-fn unique_id() -> String {
+pub(super) fn unique_id() -> String {
     Kiid::random().0.iter().take(8).map(|b| (b'A' + b % 26) as char).collect()
 }
 
-struct Writer<'a> {
-    origin: &'a Origin,
-    board: &'a Board,
-    doc: &'a PcbDoc,
-    edits: Edits,
-    new_nets: Vec<i32>,
-    errors: Vec<String>,
+pub(super) fn arc_record(start: V2, mid: V2, end: V2, width: i32, common: Common) -> ap::Arc {
+    let [s, m, e] = [start, mid, end].map(|p| (p.x as f64, -(p.y as f64)));
+    let d = 2.0 * (s.0 * (m.1 - e.1) + m.0 * (e.1 - s.1) + e.0 * (s.1 - m.1));
+    let q = |p: (f64, f64)| p.0 * p.0 + p.1 * p.1;
+    let cx = (q(s) * (m.1 - e.1) + q(m) * (e.1 - s.1) + q(e) * (s.1 - m.1)) / d;
+    let cy = (q(s) * (e.0 - m.0) + q(m) * (s.0 - e.0) + q(e) * (m.0 - s.0)) / d;
+    let angle = |p: (f64, f64)| (p.1 - cy).atan2(p.0 - cx).to_degrees().rem_euclid(360.0);
+    let (a0, am, a1) = (angle(s), angle(m), angle(e));
+    let ccw = (am - a0).rem_euclid(360.0) < (a1 - a0).rem_euclid(360.0);
+    let (start_angle, end_angle) = if ccw { (a0, a1) } else { (a1, a0) };
+    let center = Point { x: (cx / 2.54).round() as i32, y: (cy / 2.54).round() as i32 };
+    let radius = ((s.0 - cx).hypot(s.1 - cy) / 2.54).round() as i32;
+    ap::Arc { common, center, radius, start_angle, end_angle, width: alt(width) }
 }
 
-impl Writer<'_> {
+pub(super) struct Writer<'a> {
+    pub(super) origin: &'a Origin,
+    pub(super) board: &'a Board,
+    pub(super) doc: &'a PcbDoc,
+    pub(super) edits: Edits,
+    new_nets: Vec<i32>,
+    pub(super) errors: Vec<String>,
+}
+
+impl<'a> Writer<'a> {
+    pub(super) fn new(board: &'a Board, origin: &'a Origin, doc: &'a PcbDoc) -> Writer<'a> {
+        Writer { origin, board, doc, edits: Edits::default(), new_nets: Vec::new(), errors: Vec::new() }
+    }
+
+    pub(super) fn finish(mut self) -> Result<Edits, String> {
+        if !self.new_nets.is_empty() {
+            self.edits.net_names = self.doc.nets.iter().map(|n| n.name.clone()).collect();
+            self.edits.new_nets = self.new_nets.iter().map(|&code| (self.board.nets.get(code as usize).cloned().unwrap_or_default(), unique_id())).collect();
+        }
+        match self.errors.is_empty() {
+            true => Ok(self.edits),
+            false => Err(self.errors.join("\n")),
+        }
+    }
+
     fn point(&self, p: V2) -> Point {
         point(p - self.origin.shift)
     }
@@ -111,7 +141,7 @@ impl Writer<'_> {
         })
     }
 
-    fn net(&mut self, code: i32) -> u16 {
+    pub(super) fn net(&mut self, code: i32) -> u16 {
         if code <= 0 {
             return NO_INDEX;
         }
@@ -139,18 +169,8 @@ impl Writer<'_> {
     fn arc(&mut self, index: Option<u32>, t: &Track, mid: V2) {
         let base = index.and_then(|i| self.doc.arcs.get(i as usize));
         let common = self.common(base.map(|b| b.common), t.layer, t.net, t.locked);
-        let [s, m, e] = [t.start, mid, t.end].map(|p| p - self.origin.shift).map(|p| (p.x as f64, -(p.y as f64)));
-        let d = 2.0 * (s.0 * (m.1 - e.1) + m.0 * (e.1 - s.1) + e.0 * (s.1 - m.1));
-        let q = |p: (f64, f64)| p.0 * p.0 + p.1 * p.1;
-        let cx = (q(s) * (m.1 - e.1) + q(m) * (e.1 - s.1) + q(e) * (s.1 - m.1)) / d;
-        let cy = (q(s) * (e.0 - m.0) + q(m) * (s.0 - e.0) + q(e) * (m.0 - s.0)) / d;
-        let angle = |p: (f64, f64)| (p.1 - cy).atan2(p.0 - cx).to_degrees().rem_euclid(360.0);
-        let (a0, am, a1) = (angle(s), angle(m), angle(e));
-        let ccw = (am - a0).rem_euclid(360.0) < (a1 - a0).rem_euclid(360.0);
-        let (start_angle, end_angle) = if ccw { (a0, a1) } else { (a1, a0) };
-        let center = Point { x: (cx / 2.54).round() as i32, y: (cy / 2.54).round() as i32 };
-        let radius = ((s.0 - cx).hypot(s.1 - cy) / 2.54).round() as i32;
-        self.edits.arcs.items.push((index, ap::Arc { common, center, radius, start_angle, end_angle, width: alt(t.width) }));
+        let shift = self.origin.shift;
+        self.edits.arcs.items.push((index, arc_record(t.start - shift, mid - shift, t.end - shift, t.width, common)));
     }
 
     fn via(&mut self, index: Option<u32>, v: &Via) {
@@ -172,7 +192,7 @@ impl Writer<'_> {
         self.edits.vias.items.push((index, via));
     }
 
-    fn put(&mut self, index: Option<u32>, track: &BoardTrack) {
+    pub(super) fn put(&mut self, index: Option<u32>, track: &BoardTrack) {
         match track {
             BoardTrack::Track(t) => match t.mid {
                 Some(mid) => self.arc(index, t, mid),
@@ -340,7 +360,7 @@ fn kind_of(track: &BoardTrack) -> Kind {
 }
 
 pub fn edits(board: &Board, origin: &Origin, doc: &PcbDoc) -> Result<Edits, String> {
-    let mut writer = Writer { origin, board, doc, edits: Edits::default(), new_nets: Vec::new(), errors: Vec::new() };
+    let mut writer = Writer::new(board, origin, doc);
     let current: HashMap<Kiid, &BoardTrack> = board.tracks.iter().map(|t| (uuid(t), t)).collect();
     for (id, base) in &origin.base {
         let now = current.get(id).copied();
@@ -365,15 +385,7 @@ pub fn edits(board: &Board, origin: &Origin, doc: &PcbDoc) -> Result<Edits, Stri
     if origin.graphics_changed(board) {
         writer.errors.push("changes to board graphics and zones are not written to Altium yet".to_string());
     }
-    if !writer.new_nets.is_empty() {
-        writer.edits.net_names = doc.nets.iter().map(|n| n.name.clone()).collect();
-        let names: Vec<(String, String)> = writer.new_nets.iter().map(|&code| (writer.board.nets.get(code as usize).cloned().unwrap_or_default(), unique_id())).collect();
-        writer.edits.new_nets = names;
-    }
-    match writer.errors.is_empty() {
-        true => Ok(writer.edits),
-        false => Err(writer.errors.join("\n")),
-    }
+    writer.finish()
 }
 
 pub fn save(board: &Board, origin: &Origin, out: &Path) -> Result<(), String> {

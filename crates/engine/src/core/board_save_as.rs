@@ -6,6 +6,8 @@ use serde_json::json;
 
 use super::{Engine, SaveError};
 use crate::project::local_settings::LocalSettings;
+use crate::import::altium::native;
+use crate::import::altium::native_new::{self, SaveNewError};
 
 pub fn ensure_extension(path: &Path, extension: &str) -> PathBuf {
     let name = path.to_string_lossy();
@@ -60,6 +62,21 @@ impl Engine {
             written.push(rules);
         }
         Ok(written)
+    }
+
+    pub fn save_board_as_altium(&self, path: &Path, accept_losses: bool) -> Result<PathBuf, SaveNewError> {
+        let target = ensure_extension(path, "pcbdoc");
+        let board = self.design.board.as_ref().map(|(_, board)| board).ok_or_else(|| SaveNewError::Failed("no board is open".to_string()))?;
+        match &board.altium {
+            Some(origin) => native::save(board, origin, &target).map_err(SaveNewError::Failed)?,
+            None => {
+                native_new::save_new(board, &target, accept_losses)?;
+                let context = super::pcb_transform::FlipContext::new(board);
+                let footprints: Vec<_> = board.footprints.iter().filter(|f| !f.fpid.item.is_empty()).map(|f| super::pcb_transform::footprint_for_library(f, &context)).collect();
+                native_new::save_pcblib(&footprints, &target.with_extension("PcbLib"), accept_losses)?;
+            }
+        }
+        Ok(target)
     }
 
     pub(super) fn write_project_copy(&self, project_file: &Path) -> Result<Vec<PathBuf>, SaveError> {

@@ -433,6 +433,16 @@ pub fn ask_override_lock(s: &mut State, message: &str, then: impl FnOnce(&mut St
     );
 }
 
+pub fn confirm_altium_losses(s: &mut State, message: &str, then: impl FnOnce(&mut State, bool) + 'static) {
+    show(
+        s,
+        Dialog::new("Save as Altium", message, move |s, a| then(s, a.reply == Reply::Ok))
+            .icon(Icon::Warning)
+            .buttons(&[(Reply::Cancel, "Cancel"), (Reply::Ok, "Save Anyway")], Some(Reply::Cancel))
+            .destructive(Reply::Ok),
+    );
+}
+
 pub fn confirm_revert(s: &mut State, message: &str, then: impl FnOnce(&mut State, bool) + 'static) {
     show(
         s,
