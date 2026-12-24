@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 
+use crate::sch::connectivity::design::Design;
 use crate::sch::connectivity::graph::wx_less;
 use crate::kicad11::{PinMapMode, PinMapOverride, PinMaps};
 use crate::sch::connectivity::items::{ItemType, expand_stacked_pin_notation, symbol_pins};
@@ -176,19 +177,26 @@ impl<'a> Netlist<'a> {
     }
 
     pub fn pad_numbers(&self, screen: usize, index: usize, sheet: usize, pin: &str, variant: &str) -> Vec<String> {
-        let Some((maps, found)) = self.pin_map_override(screen, index, sheet, variant) else {
-            return expand_stacked_pin_notation(pin).0;
-        };
-        let symbol = self.design.symbol(screen, index);
-        let footprint = self.design.symbol_text(screen, symbol, field_text(symbol, FieldId::Footprint), sheet, 0);
-        expand_stacked_pin_notation(&maps.pad_number(&symbol.sch_symbol_library_name(), &found, &footprint, pin)).0
+        expand_stacked_pin_notation(&self.design.pad_number(screen, index, sheet, pin, variant).unwrap_or_else(|| pin.to_owned())).0
     }
 
     pub fn pin_map_override(&self, screen: usize, index: usize, sheet: usize, variant: &str) -> Option<(&'a PinMaps, PinMapOverride)> {
-        let d = self.design;
-        let maps = d.screen(screen).kicad11.as_deref().map(|origin| origin.pin_maps()).filter(|maps| !maps.is_empty())?;
-        let symbol = d.symbol(screen, index);
-        let mut found = maps.override_of(symbol.uuid, &d.sheets[sheet].path, variant);
+        self.design.pin_map_override(screen, index, sheet, variant)
+    }
+}
+
+impl Design<'_> {
+    pub fn pad_number(&self, screen: usize, index: usize, sheet: usize, pin: &str, variant: &str) -> Option<String> {
+        let (maps, found) = self.pin_map_override(screen, index, sheet, variant)?;
+        let symbol = self.symbol(screen, index);
+        let footprint = self.symbol_text(screen, symbol, field_text(symbol, FieldId::Footprint), sheet, 0);
+        Some(maps.pad_number(&symbol.sch_symbol_library_name(), &found, &footprint, pin))
+    }
+
+    pub fn pin_map_override(&self, screen: usize, index: usize, sheet: usize, variant: &str) -> Option<(&PinMaps, PinMapOverride)> {
+        let maps = self.screen(screen).kicad11.as_deref().map(|origin| origin.pin_maps()).filter(|maps| !maps.is_empty())?;
+        let symbol = self.symbol(screen, index);
+        let mut found = maps.override_of(symbol.uuid, &self.sheets[sheet].path, variant);
         if found.mode == PinMapMode::Delegate {
             found = self.unit_one_override(symbol, sheet, variant);
         }
@@ -196,7 +204,7 @@ impl<'a> Netlist<'a> {
     }
 
     fn unit_one_override(&self, symbol: &Symbol, sheet: usize, variant: &str) -> PinMapOverride {
-        let d = self.design;
+        let d = self;
         let reference = symbol.instance(&d.sheets[sheet].path).map(|instance| instance.reference.to_lowercase()).unwrap_or_default();
         for (other_sheet, info) in d.sheets.iter().enumerate() {
             for item in &d.screen(info.screen).items {

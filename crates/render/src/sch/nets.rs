@@ -29,6 +29,7 @@ pub struct SheetNets {
     pub on_bus: HashSet<Kiid>,
     pub label_nets: HashMap<Kiid, LabelNet>,
     pub intersheet_refs: HashMap<Kiid, String>,
+    pub pad_numbers: HashMap<Kiid, String>,
 }
 
 impl SheetNets {
@@ -37,6 +38,7 @@ impl SheetNets {
         connectivity.on_bus = self.on_bus.clone();
         connectivity.label_nets = self.label_nets.clone();
         connectivity.intersheet_refs = self.intersheet_refs.clone();
+        connectivity.pad_numbers = self.pad_numbers.clone();
     }
 }
 
@@ -144,9 +146,18 @@ fn graph_nets(schematic: &Schematic, project: Option<&ProjectFile>, settings: &S
     for (id, item) in graph.table.items.iter().enumerate() {
         ids_of_screen[item.screen].push(id);
     }
+    let variant = schematic.variants.get_current_variant();
     for (sheet, nets) in out.iter_mut().enumerate() {
         let screen_index = design.sheets[sheet].screen;
         let screen = &schematic.screens[screen_index].screen;
+        for (index, item) in screen.items.iter().enumerate() {
+            let SchItem::Symbol(symbol) = item else { continue };
+            for pin in &symbol.pins {
+                if let Some(pad) = design.pad_number(screen_index, index, sheet, &pin.number, variant).filter(|pad| *pad != pin.number) {
+                    nets.pad_numbers.insert(pin.uuid, pad);
+                }
+            }
+        }
         for &id in &ids_of_screen[screen_index] {
             let item = &graph.table.items[id];
             let uuid = match (item.ty, &screen.items[item.index]) {
@@ -189,5 +200,18 @@ fn effective_style(names: &str, settings: &NetSettings, default: &NetStyle) -> N
         wire_width: classes.iter().find_map(|c| c.wire_width).map_or(default.wire_width, mils),
         bus_width: classes.iter().find_map(|c| c.bus_width).map_or(default.bus_width, mils),
         line_style: classes.iter().find_map(|c| c.line_style).map_or(default.line_style, LineStyle::from_value),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn pins_show_the_pad_their_kicad_11_pin_map_gives_where_it_differs_from_the_pin_number() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/tests/data/kicad11/pin_erc/pin_erc.kicad_sch");
+        let loaded = kelvin_engine::sch::eeschema_helpers::load_schematic(&file).unwrap();
+        let nets = super::sheet_nets(&loaded.schematic, None, &super::SchematicSettings::default());
+        let mut pads: Vec<_> = nets[0].pad_numbers.iter().map(|(uuid, pad)| (uuid.to_string()[34..].to_owned(), pad.clone())).collect();
+        pads.sort();
+        assert_eq!(pads, [("b1", "3"), ("b2", "[4,6]")].map(|(a, b)| (a.to_owned(), b.to_owned())));
     }
 }

@@ -213,6 +213,14 @@ impl PinLayout<'_> {
         !self.pin.pin.name.is_empty() && self.parent.show_pin_names && self.parent.pin_name_offset == 0
     }
 
+    fn number_box(&self) -> Box2I {
+        let extents = text_extents(&self.number_text, self.pin.pin.number_text_size, self.face);
+        let flip = self.number_text.contains('\n') && self.pin.flip_stacked;
+        let offset = extents.y / 2 + Self::pin_text_offset();
+        let shift = if self.show_both_name_and_number() || flip { offset } else { -offset };
+        self.transform_box(Box2I::by_center(V2::new(self.pin.pin.length / 2, 0), extents.to_v2l()).with_offset(V2::new(0, shift)))
+    }
+
     fn number_info(&self) -> Option<TextInfo> {
         if self.pin.pin.number.is_empty() || !self.parent.show_pin_numbers {
             return None;
@@ -337,6 +345,11 @@ impl Painter<'_> {
         if self.settings.is_printing && (shadows || drawing_dangling) {
             return;
         }
+        let remapped = self.conn.pad_numbers.get(&placed.uuid).map(|pad| {
+            let pin = Pin { number: pad.clone(), ..placed.pin.clone() };
+            (PlacedPin { pin, uuid: placed.uuid, kind: placed.kind, shape: placed.shape, dangling: placed.dangling, flip_stacked: placed.flip_stacked }, placed.pin.number.clone())
+        });
+        let placed = remapped.as_ref().map_or(placed, |(pin, _)| pin);
         let pin = &placed.pin;
         let state = self.state(placed.uuid);
         let is_dangling = is_pin_dangling(placed.kind, placed.dangling);
@@ -467,8 +480,33 @@ impl Painter<'_> {
             let layer = if pin.visible { drawn } else { LAYER_HIDDEN };
             self.render_color(&ColorKey::Plain, layer, state, shadows, dimmed, false)
         };
-        if let Some(info) = layout.number_info() {
-            self.draw_pin_text(out, item, layer, &face, &info, &text_color(LAYER_PINNUM), shadow_width);
+        if let Some(mut info) = layout.number_info() {
+            let color = text_color(LAYER_PINNUM);
+            let label = remapped.as_ref().map(|(_, number)| {
+                let size = (info.size * 4 / 5).max(1);
+                let text = format!("/{number}");
+                let extents = face.string_boundary_limits(&text, V2::new(size, size), info.thickness, false, false, &Metrics::DEFAULT);
+                let number_box = layout.number_box();
+                let mut label = TextInfo { text, size, thickness: info.thickness, position: info.position, halign: font::HAlign::Left, angle_vertical: info.angle_vertical };
+                if info.angle_vertical {
+                    let shift = if dir.y > 0.0 { extents.x } else { 0 };
+                    info.position.y += shift;
+                    label.position.y = number_box.top() + shift;
+                } else {
+                    let shift = if dir.x < 0.0 { extents.x } else { 0 };
+                    info.position.x -= shift;
+                    label.position.x = number_box.right() - shift;
+                }
+                label
+            });
+            self.draw_pin_text(out, item, layer, &face, &info, &color, shadow_width);
+            if let Some(label) = label {
+                let mut dimmed = color.clone();
+                if !shadows {
+                    dimmed.a *= 0.5;
+                }
+                self.draw_pin_text(out, item, layer, &face, &label, &dimmed, shadow_width);
+            }
         }
         if let Some(info) = layout.name_info(shadow_width) {
             let color = text_color(LAYER_PINNAM);
@@ -670,14 +708,6 @@ mod tests {
         }
     }
 
-    fn number_box(layout: &PinLayout) -> Box2I {
-        let extents = text_extents(&layout.number_text, layout.pin.pin.number_text_size, layout.face);
-        let flip = layout.number_text.contains('\n') && layout.pin.flip_stacked;
-        let offset = extents.y / 2 + PinLayout::pin_text_offset();
-        let shift = if layout.show_both_name_and_number() || flip { offset } else { -offset };
-        layout.transform_box(Box2I::by_center(V2::new(layout.pin.pin.length / 2, 0), extents.to_v2l()).with_offset(V2::new(0, shift)))
-    }
-
     fn near_edge_clearance(pin: &Pin, transform: &Transform, bounds: &Box2I) -> i32 {
         let at = pin.position;
         match pin_draw_orient(pin.orientation, transform) {
@@ -759,7 +789,7 @@ mod tests {
                         assert!(name.y < pin.position.y, "the_name_and_the_number_keep_their_sides_of_the_pin_at_every_rotation: name of {} not above the horizontal pin at {transform:?}", pin.number);
                     }
                 }
-                let number_clearance = near_edge_clearance(&pin, transform, &number_box(&layout));
+                let number_clearance = near_edge_clearance(&pin, transform, &layout.number_box());
                 let name_clearance = near_edge_clearance(&pin, transform, &layout.transform_box(layout.untransformed_name_box()));
                 let (number_ref, name_ref) = (*number_ref.get_or_insert(number_clearance), *name_ref.get_or_insert(name_clearance));
                 assert!((number_clearance - number_ref).abs() <= 100, "name_and_number_keep_one_clearance_from_the_pin_for_every_pin_and_rotation: number clearance {number_clearance} of {} at {transform:?} differs from {number_ref}", pin.number);
