@@ -183,6 +183,8 @@ mod fields_table_tests;
 #[cfg(test)]
 mod footprint_iterate_tests;
 #[cfg(test)]
+mod footprint_layers_tests;
+#[cfg(test)]
 mod layer_presets_tests;
 #[cfg(test)]
 mod net_inspector_tests;
@@ -1106,19 +1108,6 @@ impl State {
 
     pub(crate) fn tuning(&self) -> bool {
         tools::tuning(self)
-    }
-
-    fn copper(&self) -> Vec<LayerId> {
-        self.doc.layers.iter().map(|l| l.id).filter(|id| id.is_copper()).collect()
-    }
-
-    fn step_layer(&mut self, delta: isize) {
-        let copper = self.copper();
-        if copper.is_empty() {
-            return;
-        }
-        let i = copper.iter().position(|&l| l == self.doc.active_layer).unwrap_or(0) as isize;
-        self.doc.active_layer = copper[(i + delta).rem_euclid(copper.len() as isize) as usize];
     }
 
     fn travel_to_component(&mut self, index: usize, animate: bool) {

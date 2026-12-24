@@ -3,6 +3,7 @@
 // tree under its filter).
 
 use crate::shell::feedback::Kind;
+use crate::shell::model::{LayerId, LayerRow};
 
 pub mod scenes;
 
@@ -12,7 +13,7 @@ use kelvin_engine::library::LibraryKind;
 use kelvin_engine::pcb::board::Board;
 use kelvin_engine::pcb::footprint::Footprint;
 use kelvin_engine::pcb::footprint_editor::holder_board;
-use kelvin_render::pcb::ViewOptions;
+use kelvin_render::pcb::{ViewOptions, Visibility};
 use rune::{FileDialogOptions, El, Key, TextEdit, Tx, edit_access, el};
 use serde_json::json;
 
@@ -20,7 +21,7 @@ use super::chrome::{hovered, icon_button};
 use super::icons;
 use super::keymap::Action;
 use super::palette::menubar;
-use super::pcb::Pcb;
+use super::pcb::{Pcb, visible_layers};
 use super::stage::notice;
 use super::{FOOTPRINT, List, State, View};
 use crate::library_tree::{self, Marks, Parts, Tree, TreeRow};
@@ -28,6 +29,7 @@ use crate::theme::LayerPalette;
 use crate::theme::space;
 
 mod card;
+pub mod layers;
 mod libraries;
 mod view3d;
 
@@ -52,6 +54,8 @@ pub struct FootprintEditor {
     pub grid_origin: kelvin_engine::geom::V2,
     pub arc_edit_mode: i32,
     pub show_3d: bool,
+    pub layers: Vec<LayerRow>,
+    pub active_layer: LayerId,
 }
 
 impl State {
@@ -407,6 +411,10 @@ impl State {
         self.ui.footprint_theme.clone().filter(|_| self.footprint_theme_name() == crate::shell::layers_panel::colors::USER_FOOTPRINTS)
     }
 
+    fn footprint_board_theme(&self) -> Option<std::sync::Arc<std::collections::HashMap<i32, kelvin_engine::settings::color4d::Color4d>>> {
+        self.footprint_theme_chosen().or_else(|| self.board_theme().filter(|_| self.footprint_palette() == self.ui.layer_colors))
+    }
+
     pub fn redraw_footprint(&mut self) {
         if self.footprint_editor.open.is_some() {
             self.rebuild_footprint(false);
@@ -430,19 +438,25 @@ impl State {
         let (Some(doc), Some(engine)) = (doc, &self.engine) else {
             let fe = &mut self.footprint_editor;
             (fe.open, fe.board, fe.pcb) = (None, None, None);
+            fe.layers.clear();
             return;
         };
         let design = engine.design();
         let original = design.library_footprint(doc).on_disk.as_ref().map(|(_, saved)| saved);
         let mut board = holder_board(design.footprint(doc), original, &design.footprint_editor.settings);
         board.design.grid_origin = self.footprint_editor.grid_origin;
-        let view = ViewOptions { palette: self.footprint_palette().board(self.theme.c.appearance), theme: self.footprint_theme_chosen().or_else(|| self.board_theme().filter(|_| self.footprint_palette() == self.ui.layer_colors)), display: self.footprint_display_options(), hi_contrast_factor: 1.0 - self.ui.common.appearance_hicontrast_dimming_factor, ..ViewOptions::default() };
+        let rows = layers::rows(&board, &self.footprint_editor.layers);
+        let visibility = Visibility { layers: visible_layers(&rows), ..Visibility::all() };
+        let active_layer = i32::from(self.footprint_editor.active_layer.0);
+        let stepped_alphas = self.footprint_editor.pcb.as_ref().map(|pcb| pcb.stepped_alphas()).unwrap_or_default();
+        let view = ViewOptions { visibility, active_layer, stepped_alphas, palette: self.footprint_palette().board(self.theme.c.appearance), theme: self.footprint_board_theme(), display: self.footprint_display_options(), hi_contrast_factor: 1.0 - self.ui.common.appearance_hicontrast_dimming_factor, ..ViewOptions::default() };
         let canvas = &mut self.canvases[FOOTPRINT];
         let (pcb, scene) = Pcb::new(&std::sync::Arc::new(board.clone()), view, canvas.viewport());
         canvas.scene = scene;
         let fe = &mut self.footprint_editor;
         fe.board = Some(board);
         fe.pcb = Some(pcb);
+        fe.layers = rows;
         if fit {
             self.fit(View::Footprint, false);
         }

@@ -16,7 +16,7 @@ use rune_kit::{Checkbox, glyphs};
 use super::chrome::{RowState, caps, disabled_with, face, glide, hovered, icon_button, panel, row_state, swap, weighted};
 use super::keymap::Action;
 use super::model::{LayerId, LayerRow};
-use super::{List, State, icons};
+use super::{List, State, View, icons};
 use crate::theme::{Colors, motion, radius, space, text as ty};
 use appearance::Tab;
 use objects::{OBJECT_SETTINGS, SPACER_H, object_row};
@@ -37,7 +37,7 @@ fn swatch(color: Color, copper: bool, visible: bool) -> El {
 }
 
 fn core(s: &State) -> std::ops::RangeInclusive<usize> {
-    let stackup = &s.doc.layers[..s.doc.stackup];
+    let stackup = &s.shown_layers()[..s.shown_stackup()];
     let first = stackup.iter().position(|l| l.id.is_copper()).unwrap_or(0);
     let last = stackup.iter().rposition(|l| l.id.is_copper()).unwrap_or(0);
     first..=last
@@ -58,7 +58,7 @@ fn section(c: &Colors, color: Color, index: usize, core: &std::ops::RangeInclusi
 fn layer_row(s: &State, l: &LayerRow, index: usize) -> El {
     let c = &s.theme.c;
     let id = l.id;
-    let active = s.doc.active_layer == id;
+    let active = s.active_layer() == id;
     let ink = if l.visible { c.ink } else { c.ink_muted };
     let eye = el().key(format!("eye{}", id.0))
         .size(space::FIELD_H, space::FIELD_H)
@@ -70,12 +70,29 @@ fn layer_row(s: &State, l: &LayerRow, index: usize) -> El {
         .role("button")
         .label(format!("{} {}", if l.visible { "Hide" } else { "Show" }, l.name))
         .on_press(move |s: &mut State| {
-            if let Some(l) = s.doc.layers.iter_mut().find(|l| l.id == id) {
+            if let Some(l) = s.shown_layers_mut().iter_mut().find(|l| l.id == id) {
                 l.visible = !l.visible;
             }
-            s.show_layers();
+            s.redraw_layers();
         })
         .child(swap(&glyphs::EYE, &glyphs::EYE_OFF, !l.visible, 16.0, if l.visible { c.ink_muted } else { c.ink_muted.alpha(0.7) }));
+    let color_mark = if index < s.shown_stackup() && id != LayerId::EDGE_CUTS {
+        section(c, s.layer_color(id), index, &core(s), id.is_copper(), l.visible)
+    } else {
+        el().size(SECTION_W, space::ROW_H).center().child(swatch(s.layer_color(id), false, l.visible))
+    }
+    .key(colors::swatch_key(i32::from(id.0)))
+    .role("button")
+    .label(format!("Color of {}", l.name))
+    .on_press(move |s: &mut State| activate(s, id));
+    let color_mark = if s.ui.view == View::Board {
+        color_mark
+            .help("Double click or middle click for color change")
+            .on_double_press(move |s: &mut State| s.press_swatch(i32::from(id.0)))
+            .on_middle_press(move |s: &mut State, _| s.press_swatch(i32::from(id.0)))
+    } else {
+        color_mark
+    };
     row().key(format!("layer{}", id.0))
         .h(space::ROW_H)
         .pl(8.0)
@@ -90,20 +107,7 @@ fn layer_row(s: &State, l: &LayerRow, index: usize) -> El {
         .role("button")
         .label(format!("Make {} the active layer", l.name))
         .on_press(move |s: &mut State| activate(s, id))
-        .child(
-            if index < s.doc.stackup && id != LayerId::EDGE_CUTS {
-                section(c, s.layer_color(id), index, &core(s), id.is_copper(), l.visible)
-            } else {
-                el().size(SECTION_W, space::ROW_H).center().child(swatch(s.layer_color(id), false, l.visible))
-            }
-            .key(colors::swatch_key(i32::from(id.0)))
-            .help("Double click or middle click for color change")
-            .role("button")
-            .label(format!("Color of {}", l.name))
-            .on_press(move |s: &mut State| activate(s, id))
-            .on_double_press(move |s: &mut State| s.press_swatch(i32::from(id.0)))
-            .on_middle_press(move |s: &mut State, _| s.press_swatch(i32::from(id.0))),
-        )
+        .child(color_mark)
         .child(weighted(&l.name, ty::LABEL, ty::LABEL_STRONG, active, ink))
         .child(spacer())
         .children((l.opacity != 100).then(|| {
@@ -113,8 +117,8 @@ fn layer_row(s: &State, l: &LayerRow, index: usize) -> El {
 }
 
 fn activate(s: &mut State, id: LayerId) {
-    s.doc.active_layer = id;
-    s.show_layers();
+    s.set_active_layer(id);
+    s.redraw_layers();
 }
 
 pub fn disclosure(s: &State, key: &str, title: &str, count: Option<usize>, open: bool, toggle: fn(&mut State)) -> El {
@@ -305,17 +309,21 @@ fn header(s: &State) -> El {
 
 fn layer_rows(s: &State, hover: Option<usize>) -> El {
     let c = &s.theme.c;
-    let stackup = s.doc.stackup;
-    let mut rows: Vec<El> = s.doc.layers[..stackup].iter().enumerate().map(|(i, l)| layer_row(s, l, i)).collect();
-    if stackup < s.doc.layers.len() {
-        let count = s.doc.layers.len() - stackup;
+    let stackup = s.shown_stackup();
+    let mut rows: Vec<El> = s.shown_layers()[..stackup].iter().enumerate().map(|(i, l)| layer_row(s, l, i)).collect();
+    if stackup < s.shown_layers().len() {
+        let count = s.shown_layers().len() - stackup;
         rows.push(disclosure(s, "technical", "Technical", Some(count), s.ui.technical_open, |s| s.ui.technical_open = !s.ui.technical_open));
     }
     if s.ui.technical_open {
-        rows.extend(s.doc.layers[stackup..].iter().enumerate().map(|(i, l)| layer_row(s, l, stackup + i)));
+        rows.extend(s.shown_layers()[stackup..].iter().enumerate().map(|(i, l)| layer_row(s, l, stackup + i)));
     }
     let count = rows.len();
     col().child(glide(List::Layers, hover, space::ROW_H, count, rows, c))
+}
+
+pub fn flat_rows(s: &State) -> El {
+    col().children(s.shown_layers().iter().enumerate().map(|(i, l)| layer_row(s, l, i)))
 }
 
 fn object_rows(s: &State) -> El {
@@ -375,7 +383,7 @@ pub fn view(s: &State, room: f32) -> El {
     let hover = hovered(s, List::Layers);
     let (body, rows_h) = match s.appearance.tab {
         Tab::Layers => {
-            let shown = s.doc.stackup + usize::from(s.doc.stackup < s.doc.layers.len()) + if s.ui.technical_open { s.doc.layers.len() - s.doc.stackup } else { 0 };
+            let shown = s.shown_stackup() + usize::from(s.shown_stackup() < s.shown_layers().len()) + if s.ui.technical_open { s.shown_layers().len() - s.shown_stackup() } else { 0 };
             (layer_rows(s, hover), (shown + 1) as f32 * space::ROW_H)
         }
         Tab::Objects => {
