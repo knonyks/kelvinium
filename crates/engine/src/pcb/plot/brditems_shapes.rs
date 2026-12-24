@@ -13,12 +13,14 @@ use crate::pcb::dimension::Dimension;
 use crate::pcb::dimension_geom::{dimension_shapes, DimShape};
 use crate::pcb::item::Drawing;
 use crate::pcb::layer::*;
+use crate::pcb::line_ending::EndingStyle;
 use crate::pcb::polyline::file_poly;
 use crate::pcb::shape::{FillType, LineStyle, Shape, ShapeType, Stroke};
+use crate::pcb::shape_geom::geom_angle;
 use crate::pcb::shape_hatch::shape_hatching;
 use crate::pcb::target::Target;
 use crate::plot::gerber_metadata::{GbrApertureAttrib, GbrMetadata, GBR_NETINFO_CMP, GBR_NETINFO_NET};
-use crate::plot::{FillT, PlotTextMode};
+use crate::plot::{FillT, PlotFormat, PlotTextMode};
 
 use super::brditems::{metadata, BrdItemsPlotter};
 use super::brditems_text::poly_set;
@@ -207,7 +209,11 @@ impl BrdItemsPlotter<'_> {
         let md = metadata(format, &gbr_metadata);
         if matches!(line_style, LineStyle::Default | LineStyle::Solid) {
             match eda.shape {
-                ShapeType::Segment => self.out.p().thick_segment(eda.start, eda.end, thickness, md),
+                ShapeType::Segment => {
+                    if let Some((start, end)) = eda.shortened_segment(thickness) {
+                        self.out.p().thick_segment(start, end, thickness, md);
+                    }
+                }
                 ShapeType::Circle => {
                     if is_solid_fill {
                         let mut diameter = eda.radius() * 2 + thickness;
@@ -223,9 +229,24 @@ impl BrdItemsPlotter<'_> {
                 ShapeType::Arc => {
                     if eda.arc_angle().0.abs() == 360.0 {
                         self.out.p().thick_circle(eda.arc_center, eda.radius() * 2, thickness, md);
+                    } else if eda.has_line_ending() {
+                        if let Some((start, angle)) = eda.shortened_arc(thickness) {
+                            self.out.p().thick_arc(eda.arc_center.to_v2d(), geom_angle(start), geom_angle(angle), eda.radius() as f64, thickness, md);
+                        }
                     } else {
                         let d = |p: V2| p.to_v2d();
                         self.out.p().thick_arc_shape(d(eda.arc_center), d(eda.arc_mid()), d(eda.start), d(eda.end), md, thickness);
+                    }
+                }
+                ShapeType::Bezier if eda.has_line_ending() => {
+                    if let Some((curve, points)) = eda.shortened_bezier_points(thickness, board.design.max_error) {
+                        if format == PlotFormat::Svg {
+                            self.out.p().bezier_curve(curve[0], curve[1], curve[2], curve[3], board.design.max_error, thickness);
+                        } else {
+                            for pair in points.windows(2) {
+                                self.out.p().thick_segment(pair[0], pair[1], thickness, md);
+                            }
+                        }
                     }
                 }
                 ShapeType::Bezier => self.out.p().bezier_curve(eda.start, eda.bezier_c1, eda.bezier_c2, eda.end, 0, thickness),
@@ -294,7 +315,9 @@ impl BrdItemsPlotter<'_> {
                 }
             }
         } else {
-            let shapes = if eda.shape == ShapeType::Bezier {
+            let shapes = if let Some(shapes) = eda.stroking_shapes(thickness, board.design.max_error) {
+                shapes
+            } else if eda.shape == ShapeType::Bezier {
                 vec![GeomShape::LineChain(Box::new(ShapeLineChain::from_points(&eda.bezier_points(board.design.max_error), false)))]
             } else {
                 eda.make_effective_shapes(true, false, board.design.max_error)
@@ -304,6 +327,15 @@ impl BrdItemsPlotter<'_> {
             let out = &mut *self.out;
             for geom in &shapes {
                 stroke(geom, line_style, width, &settings, &mut |a, b| out.p().thick_segment(a, b, thickness, md));
+            }
+        }
+        if eda.has_line_ending() {
+            for (ending, polygon) in eda.line_ending_polygons(thickness, board.design.max_error) {
+                let (fill, width) = match (ending.style, ending.stroke.width) {
+                    (EndingStyle::ArrowOpen, stroke) => (FillT::NoFill, if stroke > 0 { stroke } else { thickness }),
+                    (_, stroke) => (FillT::FilledShape, stroke.max(0)),
+                };
+                self.out.p().plot_poly(&polygon, fill, width, md);
             }
         }
         if is_hatched_fill {

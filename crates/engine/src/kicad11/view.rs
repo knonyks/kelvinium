@@ -33,7 +33,7 @@ impl Kind {
 
 pub(super) fn is_hidden(kind: Kind, parent: &str, child: &List) -> bool {
     let name = child.name();
-    if matches!(name, "custom_property" | "start_shape" | "end_shape") {
+    if name == "custom_property" || matches!(name, "start_shape" | "end_shape") && !kind.has_footprint_transforms() {
         return true;
     }
     let first = child.atom(0).map_or("", |atom| atom.raw);

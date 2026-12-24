@@ -125,15 +125,15 @@ fn a_footprint_with_a_hidden_drawn_item_is_not_added_to_a_board() {
     std::fs::write(&file, "(kicad_pcb (version 20260206) (generator \"pcbnew\") (generator_version \"10.0\") (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal)))\n").expect("the board is written");
     std::fs::write(dir.join("b.kicad_pro"), "{}").expect("the project is written");
     std::fs::write(dir.join("fp-lib-table"), "(fp_lib_table (version 7) (lib (name \"t\") (type \"KiCad\") (uri \"${KIPRJMOD}/t.pretty\") (options \"\") (descr \"\")))\n").expect("the table is written");
-    std::fs::write(dir.join("t.pretty/E.kicad_mod"), "(footprint \"E\" (version 20261031) (generator \"pcbnew\") (layer \"F.Cu\") (fp_line (start 0 0) (end 1 0) (start_shape arrow) (stroke (width 0.1) (type solid)) (layer \"F.Cu\") (uuid \"77777777-7777-7777-7777-777777777777\")))\n").expect("the footprint is written");
+    std::fs::write(dir.join("t.pretty/E.kicad_mod"), "(footprint \"E\" (version 20261031) (generator \"pcbnew\") (layer \"F.Cu\") (zone (net 0) (layer \"F.Cu\") (uuid \"77777777-7777-7777-7777-777777777777\") (hatch edge 0.5) (connect_pads (clearance 0)) (min_thickness 0.25) (fill (thermal_gap 0.5) (thermal_bridge_width 0.5) (thieving (mode dots))) (polygon (pts (xy 0 0) (xy 1 0) (xy 1 1)))))\n").expect("the footprint is written");
     let mut engine = Engine::open(&file).expect("the board opens");
     let call = Call { command: "board.place_footprint".to_owned(), args: serde_json::json!({ "footprint": "t:E", "at": [0, 0] }) };
     let placed = engine.apply_batch(&[call]).map(|_| ());
     let footprints = engine.design().board.as_ref().map_or(0, |(_, board)| board.footprints.len());
     std::fs::remove_dir_all(&dir).ok();
-    let refused = placed.expect_err("the arrow would be lost");
+    let refused = placed.expect_err("the thieving fill would be lost");
     let refused = format!("{refused:?}");
-    assert!(refused.contains("line end shapes on F.Cu"), "{refused}");
+    assert!(refused.contains("copper thieving zone fills on F.Cu"), "{refused}");
     assert_eq!(footprints, 0);
 }
 
@@ -281,27 +281,44 @@ fn a_file_with_crlf_lines_is_written_with_plain_newlines_for_the_text_writer_to_
     assert!(!edited.contains('\r') && edited.contains("drill_map"), "{edited:?}");
 }
 
-#[test]
-fn board_and_footprint_ellipses_plot_as_kicad_11_draws_them_and_save_as_ellipses() {
+fn front_copper_gerber_matches_kicad_11(name: &str) {
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let dir = folder("ellipse");
+    let dir = folder(name);
     let mut job = ExportPcbGerbers::default();
-    job.plot.filename = data.join("ellipses.kicad_pcb").to_string_lossy().into_owned();
+    job.plot.filename = data.join(format!("{name}.kicad_pcb")).to_string_lossy().into_owned();
     job.plot.arg_layers = Some("F.Cu".to_owned());
     job.gerber.use_x2_format = false;
     job.gerber.precision = 6;
     job.create_jobs_file = false;
     job.base.output_path = format!("{}/", dir.display());
     let outcome = crate::pcb::plot::jobs::run(&Job::ExportPcbGerbers(job)).expect("a plot job");
-    let plotted = std::fs::read_to_string(dir.join("ellipses-F_Cu.gtl")).unwrap_or_default();
+    let plotted = std::fs::read_to_string(dir.join(format!("{name}-F_Cu.gtl"))).unwrap_or_default();
     std::fs::remove_dir_all(&dir).ok();
     assert_eq!(outcome.code, 0, "{:?}", outcome.reporter.messages);
     let drawn: String = plotted.lines().filter(|line| !line.starts_with("G04")).map(|line| format!("{line}\n")).collect();
-    assert_eq!(drawn, std::fs::read_to_string(data.join("ellipses-F_Cu.gtl")).expect("the KiCad 11 plot"));
+    assert_eq!(drawn, std::fs::read_to_string(data.join(format!("{name}-F_Cu.gtl"))).expect("the KiCad 11 plot"));
+}
+
+#[test]
+fn board_and_footprint_ellipses_plot_as_kicad_11_draws_them_and_save_as_ellipses() {
+    front_copper_gerber_matches_kicad_11("ellipses");
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
     let source = std::fs::read_to_string(data.join("ellipses.kicad_pcb")).expect("the board");
     let mut board = crate::pcb::parse_board(&source).expect("the board parses");
     assert!(crate::pcb::footprint_rotate::rotate_footprint(&mut board.footprints[0], crate::pcb::trigo::EdaAngle(90.0), board.design.max_error));
     let written = crate::pcb::write_board(&board).split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(written.contains("(fp_ellipse (center 2 0) (major_radius 1.5) (minor_radius 0.5) (rotation_angle 15)"), "{written}");
     assert!(written.contains("(gr_ellipse_arc (center 10 20) (major_radius 4) (minor_radius 2) (rotation_angle 0) (start_angle 30) (end_angle 250)"), "{written}");
+}
+
+#[test]
+fn line_end_shapes_plot_as_kicad_11_draws_them_and_save_unchanged() {
+    front_copper_gerber_matches_kicad_11("line_endings");
+    let source = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/line_endings.kicad_pcb")).expect("the board");
+    let mut board = crate::pcb::parse_board(&source).expect("the board parses");
+    let crate::pcb::item::Drawing::Shape(arc) = &mut board.drawings[2] else { panic!("an arc") };
+    crate::pcb::footprint_flip::flip_eda_shape(&mut arc.base, crate::geom::V2::default());
+    let written = crate::pcb::write_board(&board).split_whitespace().collect::<Vec<_>>().join(" ").replace(" )", ")");
+    assert!(written.contains("(start_shape square (stroke (width 0.05) (type solid))) (end_shape arrow (length 1.5) (width 1))"), "{written}");
+    assert!(written.contains("(end_shape circle (length 1.2) (width 0.8))"), "{written}");
 }

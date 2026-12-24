@@ -5,12 +5,13 @@ use kelvin_engine::font::bezier::flatten;
 use kelvin_engine::font::V2D;
 use kelvin_engine::geom::convert_basic_shapes_to_polygon::{transform_arc_to_polygon, transform_circle_to_polygon, transform_oval_to_polygon};
 use kelvin_engine::geom::corner_strategy::CornerStrategy;
-use kelvin_engine::geom::shape::ErrorLoc;
+use kelvin_engine::geom::shape::{ErrorLoc, Shape as GeomShape};
 use kelvin_engine::geom::shape_line_chain::ShapeLineChain;
 use kelvin_engine::geom::shape_poly_set::ShapePolySet;
 use kelvin_engine::geom::V2;
 use kelvin_engine::pcb::footprint::Footprint;
 use kelvin_engine::pcb::layer::{B_CU, F_CU};
+use kelvin_engine::pcb::line_ending::EndingStyle;
 use kelvin_engine::pcb::shape::{EdaShape, FillType, LineStyle, Shape as PcbShape, ShapeType};
 use kelvin_engine::pcb::trigo::EdaAngle;
 use kelvin_engine::settings::layer_ids::*;
@@ -357,7 +358,12 @@ impl Painter<'_> {
         }
         let t = f64::from(thickness);
         let fill_mode = |p: &mut Self| p.set_fill(true, false);
-        if style == LineStyle::Solid || solid {
+        if base.has_line_ending() {
+            if !outline_mode {
+                fill_mode(self);
+            }
+            self.draw_line_endings(base, style, thickness);
+        } else if style == LineStyle::Solid || solid {
             match base.shape {
                 ShapeType::Segment => {
                     if outline_mode {
@@ -445,7 +451,7 @@ impl Painter<'_> {
                 }
             }
         }
-        if style != LineStyle::Solid {
+        if style != LineStyle::Solid && !base.has_line_ending() {
             if !outline_mode {
                 fill_mode(self);
             }
@@ -458,6 +464,48 @@ impl Painter<'_> {
             self.gal.line_width = f64::from(hatch_line_width(base));
             for (a, b) in super::zone::shape_hatch_lines(base, self.max_error) {
                 self.gal.draw_line(a, b);
+            }
+        }
+    }
+
+    fn draw_line_endings(&mut self, base: &EdaShape, style: LineStyle, thickness: i32) {
+        let t = f64::from(thickness);
+        let body = base.stroking_shapes(thickness, self.max_error).unwrap_or_else(|| base.make_effective_shapes(true, false, self.max_error));
+        let pattern = stroke_pattern(style, thickness);
+        let mut dashes = Vec::new();
+        for part in &body {
+            match part {
+                GeomShape::Segment(seg) if style == LineStyle::Solid => self.gal.draw_segment(seg.get_start(), seg.get_end(), t),
+                GeomShape::Segment(seg) => stroke_segment(seg.get_start(), seg.get_end(), &pattern, &mut dashes),
+                GeomShape::Arc(arc) => {
+                    let (start, sweep) = arc_sweep(arc.center(), arc.p0(), arc.arc_mid(), arc.p1());
+                    if style == LineStyle::Solid {
+                        self.gal.draw_arc_segment(arc.center(), arc.radius(), start, sweep, t);
+                    } else {
+                        stroke_arc(arc.center(), arc.radius(), start, sweep, &pattern, true, &mut dashes);
+                    }
+                }
+                GeomShape::LineChain(chain) if style == LineStyle::Solid => self.gal.draw_segment_chain(chain.cpoints(), false, t),
+                GeomShape::LineChain(chain) => {
+                    for pair in chain.cpoints().windows(2) {
+                        stroke_segment(pair[0], pair[1], &pattern, &mut dashes);
+                    }
+                }
+                _ => {}
+            }
+        }
+        for (a, b) in dashes {
+            self.gal.draw_segment(a, b, t);
+        }
+        for (ending, polygon) in base.line_ending_polygons(thickness, self.max_error) {
+            let stroke = ending.stroke.width;
+            if ending.style == EndingStyle::ArrowOpen {
+                self.gal.draw_segment_chain(&polygon, false, f64::from(if stroke > 0 { stroke } else { thickness }));
+            } else {
+                self.gal.draw_polygon_points(&polygon);
+                if stroke > 0 {
+                    self.gal.draw_segment_chain(&polygon, true, f64::from(stroke));
+                }
             }
         }
     }

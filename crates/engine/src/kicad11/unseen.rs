@@ -9,6 +9,7 @@ const IMAGE_SCALE_VERSION: i32 = 20260623;
 pub enum Gap {
     Ellipse,
     LineEnding,
+    BoardLineEnding,
     Thieving,
     Knockout,
     DrillChart,
@@ -63,6 +64,7 @@ impl Gap {
         match self {
             Gap::Ellipse => "ellipses",
             Gap::LineEnding => "line end shapes",
+            Gap::BoardLineEnding => "line end shapes (IPC-2581, ODB++ and 3D exports do not draw them yet)",
             Gap::Thieving => "copper thieving zone fills",
             Gap::Knockout => "knockout table cells",
             Gap::DrillChart => "drill charts and drill maps",
@@ -123,8 +125,8 @@ impl Unseen {
         let gap = self.gap;
         match output {
             Output::Plot(layers) => gap.is_drawn() && self.on_any(layers) || gap == Gap::NonComponentPad && layers.iter().any(|layer| layer.is_external_copper()),
-            Output::Fabrication => gap.is_drawn() || matches!(gap, Gap::FootprintHeight | Gap::NonComponentPad | Gap::DrillTolerance),
-            Output::Model3d => gap == Gap::ExtrudedModel || gap.is_drawn() && self.is_on_board_body(),
+            Output::Fabrication => gap.is_drawn() || matches!(gap, Gap::FootprintHeight | Gap::NonComponentPad | Gap::DrillTolerance | Gap::BoardLineEnding),
+            Output::Model3d => matches!(gap, Gap::ExtrudedModel | Gap::BoardLineEnding) || gap.is_drawn() && self.is_on_board_body(),
             Output::DrillFiles => false,
             Output::DrillMap => gap == Gap::DrillSymbol || gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
             Output::BoardOutline => gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
@@ -147,7 +149,8 @@ fn describe<'a>(items: impl Iterator<Item = &'a Unseen>) -> String {
 }
 
 pub fn notice(unseen: &[Unseen]) -> Option<String> {
-    (!unseen.is_empty()).then(|| format!("Kelvin does not show everything in this KiCad 11 file. It does not read: {}. These stay in the file when you save. The file stays a KiCad 11 file: Kelvin cannot save it as KiCad 10.", describe(unseen.iter())))
+    let unread: Vec<&Unseen> = unseen.iter().filter(|item| item.gap != Gap::BoardLineEnding).collect();
+    (!unread.is_empty()).then(|| format!("Kelvin does not show everything in this KiCad 11 file. It does not read: {}. These stay in the file when you save. The file stays a KiCad 11 file: Kelvin cannot save it as KiCad 10.", describe(unread.into_iter())))
 }
 
 pub fn refusal(unseen: &[Unseen], output: Output) -> Option<String> {
@@ -266,6 +269,7 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
         });
     }
     match name {
+        "start_shape" | "end_shape" => Some(Gap::BoardLineEnding),
         "tolerance" if parent == "drill_symbol_profile" => Some(Gap::DrillTolerance),
         "image" if version >= IMAGE_SCALE_VERSION => Some(Gap::Image),
         "number" if parent == "pin" && list.atom(0).is_some_and(|atom| atom.raw.starts_with('[') && atom.raw.contains('\\')) => Some(Gap::StackedPinEscape),

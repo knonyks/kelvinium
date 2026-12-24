@@ -101,7 +101,7 @@ impl Filler<'_> {
             ItemRef::PcbText(text) => text,
             ItemRef::PcbField(field) => &field.text,
             ItemRef::PcbShape(shape) => {
-                shape_to_polygon(&shape.base, holes, gap, max_error, ErrorLoc::Outside, ignore_line_width);
+                shape.base.transform_with_endings_to_polygon(holes, gap, max_error, ErrorLoc::Outside, ignore_line_width);
                 return;
             }
             ItemRef::PcbTextBox(text_box) => {

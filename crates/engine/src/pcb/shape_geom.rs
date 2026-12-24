@@ -386,6 +386,6 @@ impl Shape {
     }
 
     pub fn effective_shape(&self, max_error: i32) -> ShapeCompound {
-        ShapeCompound::from_shapes(self.base.make_effective_shapes(false, false, max_error))
+        ShapeCompound::from_shapes(self.base.effective_shapes_with_endings(max_error))
     }
 }

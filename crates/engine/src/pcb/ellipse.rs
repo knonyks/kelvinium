@@ -59,9 +59,12 @@ impl Ellipse {
         Ellipse { center: self.center + offset, ..self }
     }
 
-    pub fn flipped_y(self, centre_y: i32) -> Ellipse {
-        let arc = self.arc.map(|(start, end)| (-end, -start));
-        Ellipse { center: V2::new(self.center.x, 2 * centre_y - self.center.y), rotation: -self.rotation, arc, ..self }
+    pub fn flipped(self, centre: V2, left_right: bool) -> Ellipse {
+        let (center, arc) = match left_right {
+            true => (V2::new(2 * centre.x - self.center.x, self.center.y), self.arc.map(|(start, end)| (180.0 - end, 180.0 - start))),
+            false => (V2::new(self.center.x, 2 * centre.y - self.center.y), self.arc.map(|(start, end)| (-end, -start))),
+        };
+        Ellipse { center, rotation: -self.rotation, arc, ..self }
     }
 
     pub fn rotated(self, centre: V2, angle: EdaAngle) -> Ellipse {
