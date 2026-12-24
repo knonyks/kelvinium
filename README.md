@@ -190,6 +190,16 @@ Kelvin ports KiCad 10.0.8 to Rust and uses wgpu for the canvas. The CLI accepts 
 
 [Report a bug](https://github.com/hridaya423/kelvin/issues/new?template=bug.yml) · [Request a feature](https://github.com/hridaya423/kelvin/issues/new?template=feature.yml)
 
+## Credits
+
+This fork carries changes from other Kelvin forks. Thank you to:
+
+- [ivanroot](https://github.com/ivanroot/kelvin): the footprint editor's bottom toolbar, 3D view, layers panel, Objects tab and properties panel.
+- [pvelesko](https://github.com/pvelesko/kelvin): model, effort and timing for each agent response.
+- [bgodfrey](https://github.com/bgodfrey/kelvin): STEP models with threads and closed spline faces, `${KIPRJMOD}` in board text checks, and fixes to schematic and board drawing, selection in reused sheets and the reload question.
+- [mostlyharmless-ai](https://github.com/mostlyharmless-ai/kelvin): machine paths in a git-ignored `.cargo/local.toml`.
+- [perara](https://github.com/perara/kelvin): a symbol cache for repeated ERC runs, a lighter mesh dependency, and an error for truncated board files.
+
 ## License
 
 Kelvin is [free for personal and commercial use](https://trykelvin.app/pricing/) under the [GPL-3.0-or-later](LICENSE). The screenshots show [KiCad’s PIC programmer demo](https://gitlab.com/kicad/code/kicad/-/tree/10.0.8/demos/pic_programmer) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
