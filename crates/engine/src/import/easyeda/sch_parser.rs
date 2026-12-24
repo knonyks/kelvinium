@@ -602,6 +602,7 @@ impl SchParser {
                             end: seg.b,
                             stroke: Stroke::new(0, LineStyle::Default),
                             uuid: Kiid::random(),
+                            endings: [None; 2],
                         })));
                     }
                 }

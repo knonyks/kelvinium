@@ -1,6 +1,7 @@
 // Port of KiCad 10.0.8 eeschema/sch_painter.cpp: draw( SCH_JUNCTION ), draw( SCH_LINE ), draw( SCH_NO_CONNECT ),
 // draw( SCH_BUS_ENTRY_BASE ), drawDanglingIndicator and drawLine, with the pen widths, colours and line styles of
-// eeschema/sch_line.cpp, eeschema/sch_junction.cpp, eeschema/sch_no_connect.cpp and eeschema/sch_bus_entry.cpp.
+// eeschema/sch_line.cpp, eeschema/sch_junction.cpp, eeschema/sch_no_connect.cpp and eeschema/sch_bus_entry.cpp, with the
+// line endings of graphic lines of KiCad 11.0.0-rc1.
 
 use kelvin_engine::geom::eda_angle::EdaAngle;
 use kelvin_engine::geom::trigo::calc_arc_center_d;
@@ -10,6 +11,7 @@ use kelvin_engine::sch::screen::SchItem;
 use kelvin_engine::sch::common::LineStyle;
 use kelvin_engine::sch::format::mils_to_iu;
 use kelvin_engine::sch::items::{BusEntry, Junction, Line, LineLayer, NoConnect};
+use kelvin_engine::sch::plot::line_ending::{line_shape, shortened_line};
 use kelvin_engine::settings::color4d::Color4d;
 use kelvin_engine::settings::layer_ids::*;
 
@@ -159,6 +161,9 @@ impl Painter<'_> {
                 });
                 build_wire_with_hop_shape(source, lines, f64::from(self.schematic.default_line_width) * hop_over_scale)
             }
+            Some(source) if source.layer == LineLayer::Notes => {
+                shortened_line(source, line.width.round() as i32).map(|(start, end)| HopPiece::Segment { start, end }).into_iter().collect()
+            }
             _ => vec![HopPiece::Segment { start: line.start, end: line.end }],
         };
         for piece in pieces {
@@ -184,6 +189,9 @@ impl Painter<'_> {
                     gal.draw_arc(center, (start - center).euclidean_norm(), start_angle, angle);
                 }
             }
+        }
+        if let Some(source) = line.source.filter(|source| source.layer == LineLayer::Notes && !shadows) {
+            super::shapes::draw_endings(&mut gal, &line_shape(source), line.width, &line.color);
         }
     }
 

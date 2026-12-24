@@ -400,3 +400,28 @@ fn schematic_and_symbol_ellipses_plot_as_kicad_11_draws_them_and_save_as_ellipse
     assert!(saved.contains("(major_radius 10) (minor_radius 5) (rotation_angle -70)"), "{saved}");
     assert!(saved.contains("(ellipse_arc private") || saved.contains("(ellipse_arc (center -1 0)"), "{saved}");
 }
+
+#[test]
+fn schematic_line_end_shapes_plot_as_kicad_11_draws_them_and_stay_with_their_points_after_a_mirror() {
+    use crate::jobs::{ExportSchPlot, SchPlotFormat};
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let dir = folder("sch-endings");
+    let file = dir.join("sch_endings.kicad_sch");
+    std::fs::copy(data.join("sch_endings.kicad_sch"), &file).expect("the schematic is copied");
+    let mut job = ExportSchPlot::new(SchPlotFormat::Svg);
+    job.plot.filename = file.to_string_lossy().into_owned();
+    job.plot.plot_drawing_sheet = false;
+    job.base.output_path = format!("{}/", dir.display());
+    crate::sch::plot::job::run_export(&job).expect("an SVG plot");
+    let svg = std::fs::read_to_string(dir.join("sch_endings.svg")).unwrap_or_default();
+    let points: String = svg.lines().filter(|line| line.starts_with("d=\"") || line.starts_with(|c: char| c == '-' || c == 'Z' || c.is_ascii_digit())).map(|line| format!("{line}\n")).collect();
+    let mut engine = Engine::open(&file).expect("the schematic opens");
+    let call = Call { command: "item.mirror".to_owned(), args: serde_json::json!({ "ids": ["40404040-4040-4040-4040-404040404040"], "flip": "left_right" }) };
+    engine.apply_batch(&[call]).expect("the arc mirrors");
+    engine.save().expect("the schematic saves");
+    let saved = std::fs::read_to_string(&file).unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(points, std::fs::read_to_string(data.join("sch_endings-points.txt")).expect("the KiCad 11 plot"));
+    assert!(saved.contains("(start 60 20) (mid 70 30) (end 80 20) (stroke (width 0.3) (type default) ) (start_shape square) (end_shape arrow)"), "{saved}");
+    assert!(saved.contains("(start_shape square (stroke (width 0.1) (type solid) ) ) (end_shape arrow (length 2) (width 1.2) )"), "{saved}");
+}

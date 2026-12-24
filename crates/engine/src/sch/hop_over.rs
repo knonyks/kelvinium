@@ -91,7 +91,7 @@ mod tests {
     use crate::sch::common::{LineStyle, Stroke};
 
     fn wire(start: V2, end: V2) -> Line {
-        Line { layer: LineLayer::Wire, start, end, stroke: Stroke::new(0, LineStyle::Default), uuid: Kiid::NIL }
+        Line { layer: LineLayer::Wire, start, end, stroke: Stroke::new(0, LineStyle::Default), uuid: Kiid::NIL, endings: [None; 2] }
     }
 
     #[test]

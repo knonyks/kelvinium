@@ -158,7 +158,7 @@ impl GraphicsImporter for SchImporter {
             line.points = vec![pt0, pt1];
             self.items.push(SchGraphic::Shape(line));
         } else {
-            self.items.push(SchGraphic::Line(Line { layer: crate::sch::items::LineLayer::Notes, start: pt0, end: pt1, stroke, uuid: Kiid::random() }));
+            self.items.push(SchGraphic::Line(Line { layer: crate::sch::items::LineLayer::Notes, start: pt0, end: pt1, stroke, uuid: Kiid::random(), endings: [None; 2] }));
         }
     }
 

@@ -123,6 +123,11 @@ pub fn plot_shape(plotter: &mut dyn Plotter, shape: &Shape, background: bool, ct
     }
     plotter.set_current_line_width(pen_size, None);
     plotter.set_dash(pen_size, line_style);
+    if super::line_ending::has_endings(&shape.endings) {
+        super::line_ending::plot_shape_with_endings(plotter, shape, frame, fill, pen_size);
+        plotter.set_dash(pen_size, LineStyle::Solid);
+        return;
+    }
     let start = frame.point(shape.start);
     let end = frame.point(shape.end);
     match shape.kind {

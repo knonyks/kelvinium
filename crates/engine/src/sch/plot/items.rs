@@ -108,9 +108,15 @@ pub fn plot_line(plotter: &mut dyn Plotter, line: &Line, background: bool, ctx: 
     plotter.set_color(&color);
     plotter.set_current_line_width(pen_width, None);
     plotter.set_dash(pen_width, line_style(line, ctx));
-    plotter.move_to(line.start);
-    plotter.finish_to(line.end);
+    let graphic = line.layer == LineLayer::Notes;
+    if let Some((start, end)) = if graphic { super::line_ending::shortened_line(line, pen_width) } else { Some((line.start, line.end)) } {
+        plotter.move_to(start);
+        plotter.finish_to(end);
+    }
     plotter.set_dash(pen_width, LineStyle::Solid);
+    if graphic {
+        super::line_ending::plot_line_endings(plotter, line, pen_width);
+    }
     if !ctx.opts.pdf_property_popups {
         return;
     }

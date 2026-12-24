@@ -11,7 +11,7 @@ use super::field::{FieldId, FieldParent};
 use super::items::{Bitmap, BusAlias, BusEntry, Group, Junction, Line, LineLayer, NoConnect, RuleArea, Table, base64_decode, png_ppi};
 use super::label::{Label, LabelKind, LabelShape, SpinStyle, keep_upright, set_spin_style};
 use super::lib_read::move_rectangle_to;
-use super::read::{new_ellipse, parse_ellipse_param, 
+use super::read::{new_ellipse, parse_ellipse_param, parse_line_ending, 
     R, bool_arg, child_lists, color_args, convert_to_new_overbar_notation, expect_list, f64_arg, int_arg, iu_arg,
     maybe_absent_bool, parse_err, parse_fill, parse_stroke, string_arg, token, xy_arg,
 };
@@ -145,7 +145,9 @@ impl SchReader {
                     fixup_sch_fill_mode(&mut polyline.fill, &polyline.stroke);
                 }
                 "uuid" => polyline.uuid = self.r.kiid(child, 0)?,
-                _ => return Err(parse_err(child.span.start, "Expecting pts, uuid, stroke, or fill")),
+                "start_shape" => polyline.endings[0] = parse_line_ending(child)?,
+                "end_shape" => polyline.endings[1] = parse_line_ending(child)?,
+                _ => return Err(parse_err(child.span.start, "Expecting pts, uuid, stroke, fill, start_shape, or end_shape")),
             }
         }
         Ok(polyline)
@@ -161,6 +163,7 @@ impl SchReader {
                 end: poly.points[1],
                 stroke: poly.stroke,
                 uuid: poly.uuid,
+                endings: poly.endings,
             })),
             _ => Ok(SchItem::Shape(poly)),
         }
@@ -169,7 +172,7 @@ impl SchReader {
     pub(super) fn parse_line(&mut self, list: &List<'_>) -> R<Line> {
         let layer = if list.name() == "bus" { LineLayer::Bus } else { LineLayer::Wire };
         let mut stroke = default_stroke();
-        let mut line = Line { layer, start: V2::ZERO, end: V2::ZERO, stroke: Stroke::new(0, LineStyle::Default), uuid: Kiid::random() };
+        let mut line = Line { layer, start: V2::ZERO, end: V2::ZERO, stroke: Stroke::new(0, LineStyle::Default), uuid: Kiid::random(), endings: [None; 2] };
         for child in child_lists(list) {
             let child = child?;
             match child.name() {
@@ -242,6 +245,9 @@ impl SchReader {
                     fixup_sch_fill_mode(&mut shape.fill, &shape.stroke);
                 }
                 (_, "uuid") => shape.uuid = self.r.plain_kiid(child, 0)?,
+                (ShapeKind::Arc | ShapeKind::Bezier | ShapeKind::Poly, "start_shape" | "end_shape") if list.name() != "ellipse" => {
+                    shape.endings[usize::from(child.name() == "end_shape")] = parse_line_ending(child)?;
+                }
                 _ => return Err(parse_err(child.span.start, format!("Unexpected {} in {}", child.name(), list.name()))),
             }
         }

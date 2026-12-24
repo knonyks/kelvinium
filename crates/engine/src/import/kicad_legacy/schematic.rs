@@ -440,7 +440,7 @@ impl<'a> SchReader<'a> {
             }
         }
         let (start, end) = self.read_points()?;
-        Ok(Line { layer, start, end, stroke, uuid: Kiid::random() })
+        Ok(Line { layer, start, end, stroke, uuid: Kiid::random(), endings: [None; 2] })
     }
 
     fn load_bus_entry(&mut self, line: &'a [u8]) -> R<BusEntry> {

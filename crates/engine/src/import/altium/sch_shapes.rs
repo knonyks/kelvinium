@@ -27,7 +27,7 @@ fn solid(width: i32) -> Stroke {
 }
 
 fn note_line(start: V2, end: V2, stroke: Stroke) -> SchItem {
-    SchItem::Line(Line { layer: LineLayer::Notes, start, end, stroke, uuid: Kiid::random() })
+    SchItem::Line(Line { layer: LineLayer::Notes, start, end, stroke, uuid: Kiid::random(), endings: [None; 2] })
 }
 
 fn poly(points: Vec<V2>) -> Shape {
@@ -450,6 +450,7 @@ impl SchLoader<'_> {
                 end: pair[1] + offset,
                 stroke,
                 uuid: Kiid::random(),
+                endings: [None; 2],
             }));
         }
     }

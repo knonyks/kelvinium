@@ -28,7 +28,7 @@ use super::sch_helpers::set_text_positioning;
 use super::sch_loader::{Harness, HarnessPort, SchLoader, Sev};
 
 fn wire_line(layer: LineLayer, start: V2, end: V2, width: i32) -> SchItem {
-    SchItem::Line(Line { layer, start, end, stroke: Stroke::new(width, LineStyle::Default), uuid: Kiid::random() })
+    SchItem::Line(Line { layer, start, end, stroke: Stroke::new(width, LineStyle::Default), uuid: Kiid::random(), endings: [None; 2] })
 }
 
 fn horizontal_style(style: i32) -> bool {

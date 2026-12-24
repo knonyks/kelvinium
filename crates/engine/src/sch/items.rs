@@ -66,6 +66,7 @@ pub struct Line {
     pub end: V2,
     pub stroke: Stroke,
     pub uuid: Kiid,
+    pub endings: super::shape::Endings,
 }
 
 #[derive(Debug, Clone, PartialEq)]

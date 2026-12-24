@@ -633,6 +633,7 @@ impl SchParser<'_> {
                 end: to_kicad_point(line.end),
                 stroke: get_stroke(line.line_width, line.line_style),
                 uuid: Kiid::random(),
+                endings: [None; 2],
             });
             move_item(&mut item, self.origin_offset);
             screen.items.push(item);
@@ -747,6 +748,7 @@ impl SchParser<'_> {
             end: to_kicad_point(wire.end) + self.origin_offset,
             stroke: Stroke::new(get_line_width(LineWidth::Normal), SchLineStyle::Solid),
             uuid: Kiid::random(),
+            endings: [None; 2],
         }));
     }
 

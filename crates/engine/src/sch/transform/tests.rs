@@ -101,7 +101,7 @@ fn instances() -> Vec<SchItem> {
         SchItem::Junction(Junction { position: V2::ZERO, diameter: 0, color: Default::default(), uuid: Kiid::random() }),
         SchItem::NoConnect(NoConnect { position: V2::ZERO, uuid: Kiid::random() }),
         SchItem::BusEntry(BusEntry::new()),
-        SchItem::Line(Line { layer: LineLayer::Notes, start: V2::ZERO, end: V2::ZERO, stroke: crate::sch::common::Stroke::new(0, crate::sch::common::LineStyle::Default), uuid: Kiid::random() }),
+        SchItem::Line(Line { layer: LineLayer::Notes, start: V2::ZERO, end: V2::ZERO, stroke: crate::sch::common::Stroke::new(0, crate::sch::common::LineStyle::Default), uuid: Kiid::random(), endings: [None; 2] }),
         SchItem::RuleArea(RuleArea { polyline: rule_area, excluded_from_sim: false, excluded_from_bom: false, excluded_from_board: false, dnp: false }),
         SchItem::Shape(Shape::new(ShapeKind::Arc, Kiid::random())),
         SchItem::Text(text),
