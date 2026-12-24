@@ -8,11 +8,12 @@ use crate::kiid::Kiid;
 use crate::sch::common::KiidPath;
 use crate::sexpr::List;
 
-type Entries = Vec<(String, String)>;
+pub type Entries = Vec<(String, String)>;
+pub type Library = (Vec<(String, Entries)>, Vec<(String, String)>);
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PinMaps {
-    libs: HashMap<String, (Vec<(String, Entries)>, Vec<(String, String)>)>,
+    libs: HashMap<String, Library>,
     overrides: HashMap<Kiid, Override>,
     variants: HashMap<(Kiid, String, String), Override>,
 }
@@ -101,7 +102,15 @@ impl PinMaps {
         self.variants.get(&(symbol, path.as_string(), variant.to_owned())).cloned().unwrap_or_else(own)
     }
 
+    pub fn library(&self, lib: &str) -> Option<&Library> {
+        self.libs.get(lib).filter(|(named, footprints)| !named.is_empty() || !footprints.is_empty())
+    }
+
     pub fn pad_number(&self, lib: &str, found: &Override, footprint: &str, pin: &str) -> String {
+        self.mapped_pad(lib, found, footprint, pin).unwrap_or_else(|| pin.to_owned())
+    }
+
+    pub fn mapped_pad(&self, lib: &str, found: &Override, footprint: &str, pin: &str) -> Option<String> {
         let (named, footprints) = self.libs.get(lib).map(|(named, footprints)| (named.as_slice(), footprints.as_slice())).unwrap_or_default();
         let by_name = |name: &str| named.iter().find(|(other, _)| other == name).map(|(_, entries)| entries);
         let mut map = if found.mode == Mode::NamedMap { by_name(&found.map) } else { None };
@@ -111,8 +120,8 @@ impl PinMaps {
         if found.mode != Mode::Identity
             && let Some((_, pad)) = found.edits.iter().find(|(other, _)| other == pin)
         {
-            return pad.clone();
+            return Some(pad.clone());
         }
-        map.and_then(|entries| entries.iter().find(|(other, _)| other == pin)).map_or_else(|| pin.to_owned(), |(_, pad)| pad.clone())
+        map.and_then(|entries| entries.iter().find(|(other, _)| other == pin)).map(|(_, pad)| pad.clone())
     }
 }

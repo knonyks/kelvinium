@@ -1,7 +1,8 @@
 // Port of KiCad 10.0.8 eeschema/erc/erc.cpp (TestLibSymbolIssues, TestFootprintLinkIssues) with CV::testFootprintLink
-// of cvpcb/cvpcb.cpp, for the global and project library tables.
+// of cvpcb/cvpcb.cpp, for the global and project library tables, and getFootprintPadNumbers of KiCad 11.0.0-rc1
+// cvpcb/cvpcb.cpp.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -257,6 +258,18 @@ impl Libraries {
             return FootprintLink::LibraryNotEnabled;
         }
         if dir.join(format!("{}.kicad_mod", id.item_name)).is_file() { FootprintLink::Found } else { FootprintLink::NoFootprint }
+    }
+
+    pub(super) fn footprint_pads(&mut self, text: &str) -> BTreeSet<String> {
+        let id = parse_fixed(text);
+        let rows: Vec<LibraryRow> = self.footprints.iter().filter(|row| id.lib_nickname.is_empty() || row.nickname == id.lib_nickname).cloned().collect();
+        for row in rows {
+            let Some(dir) = self.footprint_lib(&row.nickname, &row.path) else { continue };
+            let Ok(source) = fs::read_to_string(dir.join(format!("{}.kicad_mod", id.item_name))) else { continue };
+            let Ok(footprint) = crate::pcb::parse_footprint(&source) else { continue };
+            return footprint.pads.into_iter().map(|pad| pad.number).filter(|number| !number.is_empty()).collect();
+        }
+        BTreeSet::new()
     }
 }
 

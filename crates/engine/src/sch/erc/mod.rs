@@ -13,6 +13,7 @@ mod labels;
 pub mod marker_list;
 pub(crate) mod library;
 pub mod mismatch;
+mod pin_maps;
 mod pins;
 pub mod report;
 pub mod screens;
@@ -188,6 +189,11 @@ impl Erc<'_, '_> {
         if starts(self, &[DuplicateSheetName], "Checking sheet names...")? {
             self.test_duplicate_sheet_names();
         }
+        let loaded = self.netlist.loaded;
+        let mut libraries = Libraries::new(&loaded.project_dir, loaded.project.is_some());
+        if starts(self, &ErcCode::PIN_MAPS, "Checking pin maps...")? {
+            self.test_pin_map(&mut libraries);
+        }
         advance("Checking conflicts...")?;
         self.run_graph_erc();
         advance("Checking units...")?;
@@ -231,8 +237,6 @@ impl Erc<'_, '_> {
         if starts(self, &[NoconnectConnected], "Checking no connect pins for connections...")? {
             self.test_no_connect_pins();
         }
-        let loaded = self.netlist.loaded;
-        let mut libraries = Libraries::new(&loaded.project_dir, loaded.project.is_some());
         if starts(self, &[LibSymbolIssues, LibSymbolMismatch], "Checking for library symbol issues...")? {
             self.test_lib_symbol_issues(&mut libraries);
         }

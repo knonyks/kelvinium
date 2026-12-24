@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use crate::sch::connectivity::graph::wx_less;
-use crate::kicad11::{PinMapMode, PinMapOverride};
+use crate::kicad11::{PinMapMode, PinMapOverride, PinMaps};
 use crate::sch::connectivity::items::{ItemType, expand_stacked_pin_notation, symbol_pins};
 use crate::sch::field::FieldId;
 use crate::sch::lib_symbol::{LibSymbol, PowerKind, str_num_cmp_ignore_case};
@@ -176,17 +176,23 @@ impl<'a> Netlist<'a> {
     }
 
     pub fn pad_numbers(&self, screen: usize, index: usize, sheet: usize, pin: &str, variant: &str) -> Vec<String> {
-        let d = self.design;
-        let Some(maps) = d.screen(screen).kicad11.as_deref().map(|origin| origin.pin_maps()).filter(|maps| !maps.is_empty()) else {
+        let Some((maps, found)) = self.pin_map_override(screen, index, sheet, variant) else {
             return expand_stacked_pin_notation(pin).0;
         };
+        let symbol = self.design.symbol(screen, index);
+        let footprint = self.design.symbol_text(screen, symbol, field_text(symbol, FieldId::Footprint), sheet, 0);
+        expand_stacked_pin_notation(&maps.pad_number(&symbol.sch_symbol_library_name(), &found, &footprint, pin)).0
+    }
+
+    pub fn pin_map_override(&self, screen: usize, index: usize, sheet: usize, variant: &str) -> Option<(&'a PinMaps, PinMapOverride)> {
+        let d = self.design;
+        let maps = d.screen(screen).kicad11.as_deref().map(|origin| origin.pin_maps()).filter(|maps| !maps.is_empty())?;
         let symbol = d.symbol(screen, index);
         let mut found = maps.override_of(symbol.uuid, &d.sheets[sheet].path, variant);
         if found.mode == PinMapMode::Delegate {
             found = self.unit_one_override(symbol, sheet, variant);
         }
-        let footprint = d.symbol_text(screen, symbol, field_text(symbol, FieldId::Footprint), sheet, 0);
-        expand_stacked_pin_notation(&maps.pad_number(&symbol.sch_symbol_library_name(), &found, &footprint, pin)).0
+        Some((maps, found))
     }
 
     fn unit_one_override(&self, symbol: &Symbol, sheet: usize, variant: &str) -> PinMapOverride {

@@ -83,6 +83,10 @@ erc_codes! {
     PinToPinError = 49, "Conflict problem between pins", "pin_to_pin";
     GenericWarning = 51, "Warning", "generic-warning";
     GenericError = 52, "Error", "generic-error";
+    PinMapBadPad = 53, "Pin map references a pad that does not exist on the footprint", "pin_map_bad_pad";
+    PinMapUnmappedPin = 54, "Connected pin is not mapped to any footprint pad", "pin_map_unmapped_pin";
+    PinMapDuplicatePad = 55, "Two symbol pins are mapped to the same footprint pad", "pin_map_duplicate_pad";
+    PinMapStalePin = 56, "Pin map references a pin number that no longer exists on the symbol", "pin_map_stale_pin";
 }
 
 impl ErcCode {
@@ -136,13 +140,16 @@ impl ErcCode {
         ErcCode::MissingPowerInputPin,
     ];
 
+    pub const PIN_MAPS: [ErcCode; 4] = [ErcCode::PinMapBadPad, ErcCode::PinMapUnmappedPin, ErcCode::PinMapDuplicatePad, ErcCode::PinMapStalePin];
+
     pub fn default_severity(self) -> i32 {
         use ErcCode::*;
         match self {
             EndpointOffGrid | PinToPinWarning | SimilarLabels | SimilarPower | SimilarLabelAndPower | SameLocalGlobalLabel
             | SameLocalGlobalPower | GroundPinNotGround | LabelSinglePin | DriverConflict | BusEntryConflict | LibSymbolIssues
             | LibSymbolMismatch | FootprintLinkIssues | NoconnectConnected | NoconnectNotConnected | MissingUnit | MissingInputPin
-            | MissingBidiPin | LabelMultipleWires | UnconnectedWireEndpoint | StackedPinSyntax | FieldNameWhitespace => {
+            | MissingBidiPin | LabelMultipleWires | UnconnectedWireEndpoint | StackedPinSyntax | FieldNameWhitespace | PinMapUnmappedPin
+            | PinMapStalePin => {
                 RPT_SEVERITY_WARNING
             }
             SingleGlobalLabel | FootprintFilters | SimulationModel | FourWayJunction => RPT_SEVERITY_IGNORE,

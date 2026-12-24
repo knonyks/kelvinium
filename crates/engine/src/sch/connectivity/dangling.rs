@@ -1,5 +1,5 @@
 // Port of KiCad 10.0.8 eeschema/sch_screen.cpp (TestDanglingEnds) with the UpdateDanglingState of eeschema/sch_line.cpp,
-// sch_bus_entry.cpp (SCH_BUS_WIRE_ENTRY) and sch_label.cpp (SCH_LABEL_BASE, also for sheet pins), and the
+// sch_bus_entry.cpp (SCH_BUS_WIRE_ENTRY), sch_symbol.cpp (pins) and sch_label.cpp (SCH_LABEL_BASE, also for sheet pins), and the
 // m_connected_bus_item part of CONNECTION_GRAPH::updateItemConnectivity in eeschema/connection_graph.cpp.
 
 use std::collections::HashMap;
@@ -52,6 +52,7 @@ impl ConnectionGraph<'_> {
         let order = self.item_orders[screen_index].clone();
         let mut ends: Vec<(End, ItemId, V2)> = Vec::new();
         let mut updated: Vec<ItemId> = Vec::new();
+        let mut symbol_pin_groups: Vec<Vec<ItemId>> = Vec::new();
         for index in order {
             let Some(first) = self.table.first[screen_index][index] else { continue };
             let item = &self.table.items[first];
@@ -77,9 +78,11 @@ impl ConnectionGraph<'_> {
                     }
                 }
                 SchItem::Symbol(symbol) => {
-                    for pin in symbol_pins(&self.table, self.design, screen_index, index, symbol, sheet) {
+                    let pins = symbol_pins(&self.table, self.design, screen_index, index, symbol, sheet);
+                    for &pin in &pins {
                         ends.push((End::Pin, pin, self.table.items[pin].start));
                     }
+                    symbol_pin_groups.push(pins);
                 }
                 SchItem::Junction(_) => ends.push((End::Junction, first, item.start)),
                 SchItem::NoConnect(_) => ends.push((End::NoConnect, first, item.start)),
@@ -100,6 +103,13 @@ impl ConnectionGraph<'_> {
         };
         let segment_pairs = |wanted: End| -> Vec<(V2, V2)> { ends.chunks(2).filter(|pair| pair[0].0 == wanted).map(|pair| (pair[0].2, pair[1].2)).collect() };
         let (bus_pairs, wire_pairs) = (segment_pairs(End::Bus), segment_pairs(End::Wire));
+        for pins in &symbol_pin_groups {
+            for &pin in pins {
+                state.start[pin] = !at(self.table.items[pin].start).any(|&(ty, other, _)| {
+                    !pins.contains(&other) && matches!(ty, End::Pin | End::Label | End::SheetLabel | End::Wire | End::NoConnect | End::Junction)
+                });
+            }
+        }
         let bus_grid = SegmentGrid::new(bus_pairs.iter().map(|&(from, to)| (from, to, 1)));
         let wire_grid = SegmentGrid::new(wire_pairs.iter().map(|&(from, to)| (from, to, 1)));
         for id in updated {

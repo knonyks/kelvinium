@@ -439,3 +439,32 @@ fn scaled_footprints_plot_as_kicad_11_draws_them_and_keep_their_scale_when_anoth
     }
     assert!(written.contains("(scale 1 1)") && written.contains("fp_ellipse"), "{written}");
 }
+
+#[test]
+fn erc_checks_pin_maps_as_kicad_11_checks_them() {
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let engine = Engine::open(&data.join("pin_erc/pin_erc.kicad_sch")).expect("the schematic opens");
+    let severities = crate::jobs::RPT_SEVERITY_ERROR | crate::jobs::RPT_SEVERITY_WARNING;
+    let report = erc_report_file(&erc_input(&engine).expect("a schematic"), severities, Units::Mm, true, false, None).expect("a report");
+    let report: serde_json::Value = serde_json::from_str(&report).expect("a JSON report");
+    let mut rows: Vec<String> = Vec::new();
+    for violation in report["sheets"].as_array().into_iter().flatten().flat_map(|sheet| sheet["violations"].as_array().into_iter().flatten()) {
+        let kind = violation["type"].as_str().unwrap_or_default();
+        if !kind.starts_with("pin_map") {
+            continue;
+        }
+        for item in violation["items"].as_array().into_iter().flatten() {
+            let position = |axis: &str| item["pos"][axis].as_f64().unwrap_or_default();
+            rows.push(format!(
+                "{kind} {} {} | {} ({}, {})\n",
+                violation["severity"].as_str().unwrap_or_default(),
+                violation["description"].as_str().unwrap_or_default(),
+                item["description"].as_str().unwrap_or_default(),
+                position("x"),
+                position("y")
+            ));
+        }
+    }
+    rows.sort();
+    assert_eq!(rows.concat(), std::fs::read_to_string(data.join("pin_erc-rc1.txt")).expect("the KiCad 11 report"));
+}

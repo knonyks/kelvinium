@@ -225,7 +225,13 @@ pub fn marker_severity(settings: &ErcSettings, marker: &Marker) -> i32 {
 
 pub fn provider(netlist: &Netlist, settings: &ErcSettings, markers: &[Marker], severities: i32) -> (Vec<usize>, [usize; 3]) {
     let design = netlist.design;
-    let keys: Vec<String> = markers.iter().map(|m| serialize(netlist, m)).collect();
+    let keys: Vec<String> = markers
+        .iter()
+        .map(|m| match &m.item.message {
+            Some(message) if ErcCode::PIN_MAPS.contains(&m.item.code) => format!("{}{message}", serialize(netlist, m)),
+            _ => serialize(netlist, m),
+        })
+        .collect();
     let mut seen_screens = Vec::new();
     let mut filtered = Vec::new();
     let mut counts = [0; 3];

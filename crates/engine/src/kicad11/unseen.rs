@@ -73,7 +73,7 @@ impl Gap {
             Gap::FootprintHeight => "footprint heights",
             Gap::Image => "reference images (size, rotation or opacity may differ)",
             Gap::PinDisplay => "pin number display settings",
-            Gap::PinMap => "pin-to-pad maps (netlists use them; checks and the canvas do not yet)",
+            Gap::PinMap => "pin-to-pad maps (netlists and checks use them; the canvas does not yet)",
             Gap::StackedPinEscape => "stacked pin numbers with escaped characters",
             Gap::VariantOverride => "symbol replacements in variants",
             Gap::RuleAreaVariant => "rule area variants",

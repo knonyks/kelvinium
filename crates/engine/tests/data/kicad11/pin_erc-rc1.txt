@@ -1,0 +1,6 @@
+pin_map_bad_pad error Pin map 'M' references pad '3' not present on footprint 'L:FP' | Symbol U1 [Q] (100, 100)
+pin_map_bad_pad error Pin map 'M' references pad '6' not present on footprint 'L:FP' | Symbol U1 [Q] (100, 100)
+pin_map_duplicate_pad error Symbol pins '3' and '1' both map to pad '3' | Symbol U1 [Q] (100, 100)
+pin_map_stale_pin warning Pin map 'M' references unknown symbol pin '9' | Symbol U1 [Q] (100, 100)
+pin_map_unmapped_pin warning Pin '3' is connected but maps to no pad on footprint 'L:FP' | Symbol U1 Pin 3 [C, Passive, Line] (100, 94.92)
+pin_map_unmapped_pin warning Pin '7' is connected but maps to no pad on footprint 'L:FP' | Symbol U1 Pin 7 [D, Unconnected, Line] (100, 105.08)
