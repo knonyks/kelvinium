@@ -276,5 +276,6 @@ pub fn load_schematic_project(properties: &BTreeMap<String, String>, project_dir
         let variants = parse_altium_project_variants(Path::new(project_file));
         apply_project_variants(&mut schematic, &variants, &symbol_to_uid);
     }
+    super::sch_file::attach_origins(&mut schematic.screens, std::mem::take(&mut loader.altium), |old| new_index.get(&old).copied())?;
     Ok(LoadedSchematic { schematic, min_wire_width, min_bus_width, top_level_sheets })
 }

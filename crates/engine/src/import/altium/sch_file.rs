@@ -370,6 +370,16 @@ pub(super) fn line_widths(screens: &[LoadedScreen]) -> (Option<i32>, Option<i32>
     (wire, bus)
 }
 
+pub(super) fn attach_origins(screens: &mut [LoadedScreen], noted: Vec<(usize, PathBuf, HashMap<Kiid, i32>, crate::geom::V2)>, index: impl Fn(usize) -> Option<usize>) -> std::result::Result<(), String> {
+    for (old, path, records, offset) in noted {
+        let Some(loaded) = index(old).and_then(|at| screens.get_mut(at)) else { continue };
+        let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let origin = super::native_sch::Origin::new(path, bytes, &loaded.screen, records, offset);
+        loaded.screen.altium = Some(std::sync::Arc::new(origin));
+    }
+    Ok(())
+}
+
 pub fn load_schematic_file(path: &Path, project_dir: &Path, project_name: &str, log: &mut WxLog) -> std::result::Result<LoadedSchematic, String> {
     let mut root = Screen::new();
     root.root_page = Some("#".to_string());
@@ -415,11 +425,6 @@ pub fn load_schematic_file(path: &Path, project_dir: &Path, project_name: &str, 
         variants: Default::default(),
     };
     normalize_repeated_sheet_instances(&mut schematic);
-    for (index, path, records, offset) in std::mem::take(&mut loader.altium) {
-        let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
-        let loaded = &mut schematic.screens[index];
-        let origin = super::native_sch::Origin::new(path, bytes, &loaded.screen, records, offset);
-        loaded.screen.altium = Some(std::sync::Arc::new(origin));
-    }
+    attach_origins(&mut schematic.screens, std::mem::take(&mut loader.altium), Some)?;
     Ok(LoadedSchematic { schematic, min_wire_width, min_bus_width, top_level_sheets: Vec::new() })
 }

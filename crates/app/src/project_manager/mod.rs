@@ -505,7 +505,7 @@ pub fn poll(s: &mut State, now: f64, tx: &mut Tx) -> bool {
         Ask::OpenProject | Ask::OpenDemo => {
             let directory = open_directory(ask, project.as_deref(), kelvin_engine::project::env_vars::stock_data_dir());
             let title = if ask == Ask::OpenDemo { "Open Demo Project" } else { "Open Existing Project" };
-            let options = FileDialogOptions { title: title.into(), directory, ..Default::default() }.filter("KiCad Project Files", &["kicad_pro", "pro"]).filter("Altium documents", &["PcbDoc", "pcbdoc", "PCBDOC", "SchDoc", "schdoc", "SCHDOC"]);
+            let options = FileDialogOptions { title: title.into(), directory, ..Default::default() }.filter("KiCad Project Files", &["kicad_pro", "pro"]).filter("Altium documents", &["PrjPcb", "prjpcb", "PcbDoc", "pcbdoc", "SchDoc", "schdoc"]);
             tx.open_file(options, |s: &mut State, result, _| {
                 if let Ok(Some(path)) = result {
                     open(s, &path, false);

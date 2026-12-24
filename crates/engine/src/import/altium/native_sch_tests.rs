@@ -82,3 +82,13 @@ fn a_moved_wire_keeps_its_bends() {
         assert!(again.items.iter().any(|i| matches!(i, SchItem::Line(l) if l.start == want.start && l.end == want.end)), "{want:?}");
     }
 }
+
+#[test]
+fn an_altium_project_opens_its_documents_natively() {
+    let engine = crate::core::Engine::open(&reference("qa/data/pcbnew/plugins/altium/eDP_adapter_dvt1_source/eDP_adapter_dvt1.PrjPcb")).unwrap();
+    let design = engine.design();
+    assert!(design.board.as_ref().unwrap().1.altium.is_some());
+    let native: Vec<_> = design.schematic.as_ref().unwrap().screens.iter().filter(|s| s.screen.altium.is_some()).collect();
+    assert!(!native.is_empty());
+    assert!(native.iter().all(|s| s.file.extension().unwrap().eq_ignore_ascii_case("schdoc")));
+}

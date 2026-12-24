@@ -29,7 +29,7 @@ pub fn reopened(s: &mut State, has_visible_windows: bool, _tx: &mut Tx) -> bool 
 }
 
 pub(crate) fn accepts_drop(path: &Path) -> bool {
-    const DROPPED: [&str; 12] = ["svg", "dxf", "kicad_pcb", "kicad_sch", "png", "jpg", "jpeg", "kicad_mod", "kicad_sym", "kicad_pro", "pcbdoc", "schdoc"];
+    const DROPPED: [&str; 13] = ["svg", "dxf", "kicad_pcb", "kicad_sch", "png", "jpg", "jpeg", "kicad_mod", "kicad_sym", "kicad_pro", "pcbdoc", "schdoc", "prjpcb"];
     path.is_dir() || path.extension().and_then(|extension| extension.to_str()).is_some_and(|extension| DROPPED.iter().any(|known| known.eq_ignore_ascii_case(extension)))
 }
 
@@ -49,7 +49,7 @@ pub(crate) fn classify(path: &Path) -> OsOpen {
     }
     let extension = path.extension().and_then(|extension| extension.to_str()).map(|extension| extension.to_ascii_lowercase());
     match extension.as_deref() {
-        Some("kicad_pro" | "kicad_pcb" | "kicad_sch" | "pcbdoc" | "schdoc") => OsOpen::Open(path.to_path_buf()),
+        Some("kicad_pro" | "kicad_pcb" | "kicad_sch" | "pcbdoc" | "schdoc" | "prjpcb") => OsOpen::Open(path.to_path_buf()),
         _ => OsOpen::CannotOpen,
     }
 }

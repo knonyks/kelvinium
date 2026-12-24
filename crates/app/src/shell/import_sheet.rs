@@ -38,7 +38,7 @@ impl State {
         };
         match (self.ui.view, extension) {
             (_, "kicad_pro") => crate::project_manager::open(self, file, false),
-            (_, extension) if extension.eq_ignore_ascii_case("pcbdoc") || extension.eq_ignore_ascii_case("schdoc") => crate::project_manager::open(self, file, false),
+            (_, extension) if ["pcbdoc", "schdoc", "prjpcb"].iter().any(|known| extension.eq_ignore_ascii_case(known)) => crate::project_manager::open(self, file, false),
             (_, "kicad_pcb" | "kicad_sch") if self.engine.is_none() => crate::project_manager::open(self, file, false),
             (View::Board, "kicad_pcb") => self.ask_open_or_append_board(file),
             (View::Board | View::Footprint | View::Schematic | View::Symbol, "dxf" | "svg") => self.drop_graphics_file(file),
