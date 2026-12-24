@@ -154,6 +154,9 @@ fn forget(s: &mut State) -> Vec<ChangedElsewhere> {
 
 fn save_before_reload(s: &mut State) -> bool {
     let marks = forget(s);
+    if let Some(engine) = &s.engine {
+        engine.accept_disk_changes();
+    }
     let saved = s.save_now() && !s.unsaved_project();
     if !saved {
         let active = s.workspace.active;
