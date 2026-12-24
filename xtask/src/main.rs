@@ -194,7 +194,7 @@ fn main() -> ExitCode {
 }
 
 fn keep_kicad_cli_out_of_the_user_settings() {
-    let private = env::var("KELVIN_KICAD_CONFIG").expect("KELVIN_KICAD_CONFIG is set in .cargo/config.toml");
+    let private = env::var("KELVIN_KICAD_CONFIG").ok().filter(|folder| !folder.is_empty()).unwrap_or_else(|| env::temp_dir().join("kelvin-kicad-config").to_string_lossy().into_owned());
     if env::var_os("KICAD_CACHE_HOME").is_none_or(|folder| folder.is_empty()) {
         unsafe { env::set_var("KICAD_CACHE_HOME", Path::new(&private).with_file_name("kicad-cache")) };
     }

@@ -3,4 +3,5 @@
 *.png.new
 __pycache__/
 /crates/app/D:/
+/.cargo/local.toml
 /assets/brand/film/out/

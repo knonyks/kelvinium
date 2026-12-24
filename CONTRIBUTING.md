@@ -23,7 +23,7 @@ export CARGO_TARGET_DIR="$HOME/kelvin-build/target"
 cargo +stable check --locked --workspace --all-targets
 ```
 
-In PowerShell, set `$env:CARGO_TARGET_DIR = "$HOME\kelvin-build\target"` before running the same Cargo command. See [Build and test Kelvin](docs/development.md) for the desktop app, CLI and stock KiCad libraries.
+In PowerShell, set `$env:CARGO_TARGET_DIR = "$HOME\kelvin-build\target"` before running the same Cargo command. Copy `.cargo/local.toml.example` to `.cargo/local.toml` (git-ignored) to set the build directory and the paths of the KiCad comparison gates. See [Build and test Kelvin](docs/development.md) for the desktop app, CLI and stock KiCad libraries.
 
 Keep the change focused. Follow the surrounding code and the [repository rules](AGENTS.md#code-rules). When porting KiCad, name the KiCad 10.0.8 source file on the first line and preserve its rounding, ordering and file formats. Check [documented deviations](docs/deviations.md) before changing compatibility behavior.
 
