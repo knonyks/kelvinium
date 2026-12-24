@@ -66,7 +66,8 @@ impl Engine {
         let seen_at_start = DiskStamps::default();
         seen_at_start.note([path.as_path(), &path.with_extension("kicad_pro"), &path.with_extension("kicad_pcb"), &path.with_extension("kicad_sch")]);
         let extension = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_string();
-        let altium = extension.eq_ignore_ascii_case("pcbdoc");
+        let altium_sch = extension.eq_ignore_ascii_case("schdoc");
+        let altium = altium_sch || extension.eq_ignore_ascii_case("pcbdoc");
         if !altium && !["kicad_pro", "kicad_sch", "kicad_pcb", "kicad_wks"].contains(&extension.as_str()) {
             return Err(OpenError::Unsupported(path));
         }
@@ -132,6 +133,8 @@ impl Engine {
             }
         } else if !path.is_file() {
             return Err(OpenError::Io { path, error: std::io::Error::from(std::io::ErrorKind::NotFound) });
+        } else if altium_sch {
+            (None, Some(load_altium_schematic(path)?), None)
         } else if altium {
             (None, None, Some(load_altium_board(path)?))
         } else if extension == "kicad_sch" {
@@ -442,6 +445,19 @@ pub(crate) fn board_item_map(board: &Board) -> BoardItems {
         }
     }
     found
+}
+
+fn load_altium_schematic(path: PathBuf) -> Result<sch::Schematic, OpenError> {
+    let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    let name = path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut log = crate::import::common::wx_log::WxLog::default();
+    let mut loaded = crate::import::altium::sch_file::load_schematic_file(&path, &dir, &name, &mut log).map_err(|error| OpenError::Io { path: path.clone(), error: std::io::Error::other(error) })?;
+    for screen in &mut loaded.schematic.screens {
+        if let Some(origin) = screen.screen.altium.clone() {
+            screen.file = origin.path.clone();
+        }
+    }
+    Ok(loaded.schematic)
 }
 
 fn load_altium_board(path: PathBuf) -> Result<(PathBuf, Board), OpenError> {

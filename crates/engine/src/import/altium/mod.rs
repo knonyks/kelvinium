@@ -12,6 +12,7 @@ pub mod parser_sch_items;
 pub mod parser_utils;
 pub mod pcb;
 pub mod native;
+pub mod native_sch;
 pub mod pcb_board;
 pub mod pcb_compound_file;
 pub mod pcb_dimensions;
@@ -36,6 +37,8 @@ pub mod sch_shapes;
 pub mod sch_file;
 pub mod sch_sheet;
 pub mod solidworks;
+#[cfg(test)]
+mod native_sch_tests;
 #[cfg(test)]
 mod native_tests;
 #[cfg(test)]

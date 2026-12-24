@@ -420,6 +420,13 @@ impl LaterWrites {
                 self.stamps.note([path.as_path()]);
                 continue;
             }
+            if let LaterWrite::Screen(screen, _) = write
+                && let Some(origin) = &screen.altium
+            {
+                crate::import::altium::native_sch::save(screen, origin, path).map_err(|error| SaveError { path: path.clone(), error: std::io::Error::other(error) })?;
+                self.stamps.note([path.as_path()]);
+                continue;
+            }
             let text = match write {
                 LaterWrite::Board(board) => crate::pcb::write_board(board),
                 LaterWrite::Screen(screen, context) => sch::write_screen(screen, context),

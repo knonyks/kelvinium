@@ -154,9 +154,12 @@ impl SchLoader<'_> {
         let mut index = 0;
         while reader.get_remaining_bytes() > 0 {
             let properties = reader.read_properties();
+            self.record = Some(index);
             self.parse_record(index, &properties, stream_name)?;
+            self.record = None;
             index += 1;
         }
+        self.noted_offset = self.sheet_offset;
         if reader.has_parsing_error() {
             return Err(AltiumError("stream was not parsed correctly!".to_string()));
         }
@@ -241,6 +244,8 @@ impl SchLoader<'_> {
             let file = AltiumCompoundFile::open(path)?;
             self.parse_storage(&file)?;
             self.parse_file_header(&file)?;
+            let noted = std::mem::take(&mut self.noted);
+            self.altium.push((self.current_screen(), path.to_path_buf(), noted, self.noted_offset));
             self.parse_additional(&file)?;
         } else {
             self.parse_ascii_schematic(path)?;
@@ -410,5 +415,11 @@ pub fn load_schematic_file(path: &Path, project_dir: &Path, project_name: &str, 
         variants: Default::default(),
     };
     normalize_repeated_sheet_instances(&mut schematic);
+    for (index, path, records, offset) in std::mem::take(&mut loader.altium) {
+        let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let loaded = &mut schematic.screens[index];
+        let origin = super::native_sch::Origin::new(path, bytes, &loaded.screen, records, offset);
+        loaded.screen.altium = Some(std::sync::Arc::new(origin));
+    }
     Ok(LoadedSchematic { schematic, min_wire_width, min_bus_width, top_level_sheets: Vec::new() })
 }

@@ -106,6 +106,10 @@ pub struct SchLoader<'a> {
     pub text_vars: BTreeMap<String, String>,
     pub settings: DrawingSettings,
     pub symbol_parts: HashMap<Kiid, LibSymbol>,
+    pub record: Option<i32>,
+    pub noted: HashMap<Kiid, i32>,
+    pub noted_offset: V2,
+    pub altium: Vec<(usize, PathBuf, HashMap<Kiid, i32>, V2)>,
 }
 
 impl<'a> SchLoader<'a> {
@@ -141,6 +145,10 @@ impl<'a> SchLoader<'a> {
             text_vars: BTreeMap::new(),
             settings: DrawingSettings::default(),
             symbol_parts: HashMap::new(),
+            record: None,
+            noted: HashMap::new(),
+            noted_offset: V2::ZERO,
+            altium: Vec::new(),
         }
     }
 
@@ -186,6 +194,9 @@ impl<'a> SchLoader<'a> {
 
     pub fn append(&mut self, item: SchItem) -> usize {
         let screen = self.current_screen();
+        if let Some(record) = self.record {
+            self.noted.insert(item.uuid(), record);
+        }
         let items = &mut self.screens[screen].screen.items;
         items.push(item);
         items.len() - 1

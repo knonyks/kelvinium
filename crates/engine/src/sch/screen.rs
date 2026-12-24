@@ -190,6 +190,7 @@ pub struct Screen {
     pub load_error: Option<LoadFailure>,
     pub removed_sheets: Vec<(usize, SchItem)>,
     pub kicad11: Option<std::sync::Arc<crate::kicad11::Origin>>,
+    pub altium: Option<std::sync::Arc<crate::import::altium::native_sch::Origin>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -226,6 +227,7 @@ impl Screen {
             load_error: None,
             removed_sheets: Vec::new(),
             kicad11: None,
+            altium: None,
         }
     }
 
