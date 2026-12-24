@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use kelvin_app::canvas::{self, Canvas, Insets};
 use kelvin_engine::drawing_sheet::PageInfo;
@@ -12,7 +12,7 @@ use rune::{Align, Cursor, El, PointerEvent, Tx, col, el, text};
 use serde_json::json;
 
 use super::frame::{Frame, fit_margins};
-use super::model::{Selection, SelectionMember};
+use super::model::{ComponentEntry, Selection, SelectionMember};
 use super::open::Opening;
 use super::probe;
 use super::{BOARD, FOOTPRINT, SHEET, SYMBOL, State, View, footprint_editor, gerbview, props, symbol_editor, tools, viewer3d};
@@ -41,13 +41,8 @@ fn title_case(kind: &str) -> String {
 impl State {
     pub fn set_selection(&mut self, mut ids: HashSet<Kiid>) {
         if !super::workspace::split::stored_both(self) || self.split.linked {
-            for component in &self.doc.components {
-                let touched = component.footprint_id.is_some_and(|f| ids.contains(&f)) || component.symbols.iter().any(|r| ids.contains(&r.id));
-                if touched {
-                    ids.extend(component.footprint_id);
-                    ids.extend(component.symbols.iter().map(|r| r.id));
-                }
-            }
+            let linked = self.linked_to(&ids);
+            ids.extend(linked);
         }
         self.selected = std::sync::Arc::new(ids);
         self.selection_order.retain(|id| self.selected.contains(id));
@@ -61,6 +56,25 @@ impl State {
             self.start_stand_in_note(only);
         }
         super::net_navigator::follow(self);
+    }
+
+    fn linked_to(&self, ids: &HashSet<Kiid>) -> Vec<Kiid> {
+        let current = self.sheets.as_ref().map(|sheets| sheets.current);
+        let on_board = |component: &&ComponentEntry| component.footprint_id.is_some_and(|footprint| ids.contains(&footprint));
+        let mut linked: Vec<&ComponentEntry> = self.doc.components.iter().filter(on_board).collect();
+        let claimed: HashSet<Kiid> = linked.iter().flat_map(|component| &component.symbols).map(|symbol| symbol.id).collect();
+        let mut by_symbol: HashMap<Kiid, (bool, &ComponentEntry)> = HashMap::new();
+        for component in &self.doc.components {
+            for symbol in component.symbols.iter().filter(|symbol| ids.contains(&symbol.id) && !claimed.contains(&symbol.id)) {
+                let here = Some(symbol.sheet) == current;
+                let of = by_symbol.entry(symbol.id).or_insert((here, component));
+                if here && !of.0 {
+                    *of = (here, component);
+                }
+            }
+        }
+        linked.extend(by_symbol.into_values().map(|(_, component)| component));
+        linked.iter().flat_map(|component| component.footprint_id.into_iter().chain(component.symbols.iter().map(|symbol| symbol.id))).collect()
     }
 
     pub(super) fn catch_up_sheet_emphasis(&mut self) -> bool {
