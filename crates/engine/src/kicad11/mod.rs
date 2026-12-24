@@ -1,6 +1,7 @@
 mod bold;
 mod merge;
 mod pin_map;
+mod scale;
 #[cfg(test)]
 mod tests;
 mod unseen;
@@ -134,7 +135,7 @@ impl std::fmt::Display for ViewError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ViewError::Syntax(error) => write!(f, "syntax error: {error}"),
-            ViewError::ScaledFootprint => write!(f, "this KiCad 11 file has a scaled footprint, which Kelvin cannot open yet"),
+            ViewError::ScaledFootprint => write!(f, "this KiCad 11 file has a scaled footprint with a text box, dimension, table, barcode, ellipse, trapezoid or custom pad, or padstack, which Kelvin cannot scale yet"),
         }
     }
 }

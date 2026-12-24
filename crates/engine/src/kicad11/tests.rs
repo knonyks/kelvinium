@@ -425,3 +425,17 @@ fn schematic_line_end_shapes_plot_as_kicad_11_draws_them_and_stay_with_their_poi
     assert!(saved.contains("(start 60 20) (mid 70 30) (end 80 20) (stroke (width 0.3) (type default) ) (start_shape square) (end_shape arrow)"), "{saved}");
     assert!(saved.contains("(start_shape square (stroke (width 0.1) (type solid) ) ) (end_shape arrow (length 2) (width 1.2) )"), "{saved}");
 }
+
+#[test]
+fn scaled_footprints_plot_as_kicad_11_draws_them_and_keep_their_scale_when_another_footprint_turns() {
+    front_copper_gerber_matches_kicad_11("scaled");
+    let source = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/scaled.kicad_pcb")).expect("the board");
+    let mut board = crate::pcb::parse_board(&source).expect("the board parses");
+    assert!(crate::pcb::footprint_rotate::rotate_footprint(&mut board.footprints[2], crate::pcb::trigo::EdaAngle(90.0), board.design.max_error));
+    let flat = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ").replace(" )", ")");
+    let written = flat(&crate::pcb::write_board(&board));
+    for kept in source.lines().skip(5).take(21) {
+        assert!(written.contains(&flat(kept).trim_end_matches(')').to_owned()), "{kept} in {written}");
+    }
+    assert!(written.contains("(scale 1 1)") && written.contains("fp_ellipse"), "{written}");
+}
