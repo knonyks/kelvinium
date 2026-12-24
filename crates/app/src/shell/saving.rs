@@ -337,6 +337,9 @@ impl State {
         if self.ui.view == View::Symbol && !self.commit_symbol_field() {
             return;
         }
+        if !self.commit_footprint_text() {
+            return;
+        }
         let symbols = self.ui.view == View::Symbol;
         let Some(engine) = self.engine.as_mut() else { return };
         let copy = engine.design().library(kelvin_engine::core::design::SCHEMATIC_COPY);

@@ -840,7 +840,7 @@ pub fn right(s: &State, frame: &Frame) -> Option<El> {
 fn inspector_body(s: &State) -> El {
     match s.doc.selection.as_ref() {
         Some(selection) => inspector::view(s, selection),
-        None => inspector::empty(s),
+        None => footprint_editor::properties::view(s).unwrap_or_else(|| inspector::empty(s)),
     }
 }
 

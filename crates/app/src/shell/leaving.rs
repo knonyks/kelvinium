@@ -50,7 +50,7 @@ fn a_command_is_not_done(s: &State) -> bool {
 }
 
 pub fn holds(s: &State) -> bool {
-    s.tour_holds() || a_command_is_not_done(s) || !s.palette.exports.is_empty() || s.saving.is_some() || a_dialog_is_open(s) || s.unsaved_work() || s.waits_for_the_backup() || super::workspace::holds(s)
+    s.tour_holds() || a_command_is_not_done(s) || !s.palette.exports.is_empty() || s.saving.is_some() || a_dialog_is_open(s) || s.footprint_editor.draft.is_some() || s.unsaved_work() || s.waits_for_the_backup() || super::workspace::holds(s)
 }
 
 pub fn asked(s: &mut State, _: &mut Tx) {
@@ -178,6 +178,14 @@ fn ask(s: &mut State) {
     if s.confirm.is_open() {
         return;
     }
+    if !s.commit_footprint_text() {
+        bell::ring();
+        return;
+    }
+    if a_command_is_not_done(s) {
+        s.leaving.after_command = true;
+        return;
+    }
     if let Some((title, detail)) = close_settings_dialogs(s) {
         bell::ring();
         s.say(Kind::Refusal { near: None }, title, detail);
@@ -292,6 +300,9 @@ impl State {
             return;
         }
         self.finish_saving();
+        if !self.commit_footprint_text() {
+            return;
+        }
         if self.symbol_editor.schematic_symbol.is_some() && self.symbol_editor.edited {
             return self.can_close_symbol_from_schematic(move |s| s.ask_to_save(doing, save, leave));
         }
