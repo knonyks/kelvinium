@@ -6,7 +6,7 @@ use crate::test_ref::{reference, scratch};
 use super::designer::load_board;
 use super::native::save;
 
-const BOARD: &str = "qa/data/pcbnew/plugins/altium/eDP_adapter_dvt1_source/eDP_adapter_dvt1.PcbDoc";
+const BOARD: &str = "kicad/qa/data/pcbnew/plugins/altium/eDP_adapter_dvt1_source/eDP_adapter_dvt1.PcbDoc";
 
 fn streams(path: &std::path::Path) -> Vec<(String, Vec<u8>)> {
     let mut c = Container::open(path).unwrap();
@@ -102,7 +102,7 @@ fn a_moved_and_rotated_component_takes_its_pads_along() {
 
 #[test]
 fn a_kicad_board_saved_as_altium_comes_back_with_its_copper() {
-    let kicad = crate::pcb::parse_board(&std::fs::read_to_string(reference("qa/data/pcbnew/tracks_arcs_vias.kicad_pcb")).unwrap()).unwrap();
+    let kicad = crate::pcb::parse_board(&std::fs::read_to_string(reference("kicad/qa/data/pcbnew/tracks_arcs_vias.kicad_pcb")).unwrap()).unwrap();
     let out = scratch("altium-native").join("from_kicad.PcbDoc");
     super::native_new::save_new(&kicad, &out, true).unwrap();
     let altium = load_board(&out, &mut Default::default()).unwrap();

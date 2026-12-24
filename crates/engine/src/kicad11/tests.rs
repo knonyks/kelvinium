@@ -9,9 +9,9 @@ use crate::sch::erc::describe::Units;
 
 use super::{Output, refusal};
 
-const ELLIPSE: &str = "22222222-2222-2222-2222-222222222222";
+const HIDDEN: &str = "22222222-2222-2222-2222-222222222222";
 
-fn board_with_an_ellipse() -> String {
+fn board_with_a_drill_map() -> String {
     format!(
         r#"(kicad_pcb (version 20261031) (generator "pcbnew") (generator_version "11.0")
 (general (thickness 1.6)) (paper "A4")
@@ -19,8 +19,8 @@ fn board_with_an_ellipse() -> String {
 (setup (pad_to_mask_clearance 0))
 (gr_line (start 0 0) (end 10 0) (stroke (width 0.1) (type solid)) (layer "F.Cu") (uuid "11111111-1111-1111-1111-111111111111"))
 (gr_line (start 0 5) (end 10 5) (stroke (width 0.1) (type solid)) (layer "F.Cu") (uuid "33333333-3333-3333-3333-333333333333"))
-(gr_ellipse (center 10 10) (radius_x 2) (radius_y 1) (rotation_angle 0) (stroke (width 0.1) (type solid)) (fill no) (layer "F.Cu") (uuid "{ELLIPSE}"))
-(group "G" (uuid "44444444-4444-4444-4444-444444444444") (members "11111111-1111-1111-1111-111111111111" "{ELLIPSE}"))
+(drill_map (uuid "{HIDDEN}") (layer "F.Cu") (offset 0 0) (size 1))
+(group "G" (uuid "44444444-4444-4444-4444-444444444444") (members "11111111-1111-1111-1111-111111111111" "{HIDDEN}"))
 )
 "#
     )
@@ -33,11 +33,11 @@ fn folder(name: &str) -> PathBuf {
 }
 
 #[test]
-fn a_hidden_copper_ellipse_blocks_that_layers_outputs_only() {
-    let board = crate::pcb::parse_board(&board_with_an_ellipse()).expect("the view parses");
+fn a_hidden_copper_item_blocks_that_layers_outputs_only() {
+    let board = crate::pcb::parse_board(&board_with_a_drill_map()).expect("the view parses");
     let found = &board.unread();
-    let front = refusal(found, Output::Plot(&[F_CU])).expect("the front copper plot lacks the ellipse");
-    assert!(front.contains("ellipses on F.Cu (1 on the board)"), "{front}");
+    let front = refusal(found, Output::Plot(&[F_CU])).expect("the front copper plot lacks the drill map");
+    assert!(front.contains("drill charts and drill maps on F.Cu (1 on the board)"), "{front}");
     assert!(refusal(found, Output::Fabrication).is_some());
     assert_eq!(refusal(found, Output::Plot(&[B_CU])), None);
     assert_eq!(refusal(found, Output::DrillFiles), None);
@@ -48,7 +48,7 @@ fn a_hidden_copper_ellipse_blocks_that_layers_outputs_only() {
 fn the_gerber_job_writes_no_file_for_a_board_it_cannot_draw() {
     let dir = folder("gerber");
     let file = dir.join("b.kicad_pcb");
-    std::fs::write(&file, board_with_an_ellipse()).expect("the board is written");
+    std::fs::write(&file, board_with_a_drill_map()).expect("the board is written");
     let mut job = ExportPcbGerbers::default();
     job.plot.filename = file.to_string_lossy().into_owned();
     job.base.output_path = format!("{}/", dir.join("out").display());
@@ -63,7 +63,7 @@ fn the_gerber_job_writes_no_file_for_a_board_it_cannot_draw() {
 fn a_drc_report_of_a_board_with_hidden_items_is_never_clean() {
     let dir = folder("drc");
     let file = dir.join("b.kicad_pcb");
-    std::fs::write(&file, board_with_an_ellipse()).expect("the board is written");
+    std::fs::write(&file, board_with_a_drill_map()).expect("the board is written");
     let engine = Engine::open(&file).expect("the board opens");
     let options = RunOptions { units: crate::libeval::units::EdaUnits::Mm, report_all_track_errors: false, test_footprints: false };
     let report = DrcInput::new(&engine).expect("a board").report(options, crate::jobs::RPT_SEVERITY_ERROR, false, None).expect("a report");
@@ -95,12 +95,12 @@ fn an_erc_report_and_the_netlist_name_what_the_schematic_hides() {
 
 #[test]
 fn a_group_keeps_its_hidden_member_when_its_members_change() {
-    let mut board = crate::pcb::parse_board(&board_with_an_ellipse()).expect("the view parses");
+    let mut board = crate::pcb::parse_board(&board_with_a_drill_map()).expect("the view parses");
     let second = board.drawings.iter().map(|drawing| drawing.uuid()).nth(1).expect("two lines");
     board.groups[0].members.push(second);
     let written = crate::pcb::write_board(&board);
     let group = &written[written.find("(group").expect("a group")..];
-    assert!(group.contains(ELLIPSE), "{group}");
+    assert!(group.contains(HIDDEN), "{group}");
     assert!(group.contains("33333333-3333-3333-3333-333333333333"), "{group}");
 }
 
@@ -125,15 +125,15 @@ fn a_footprint_with_a_hidden_drawn_item_is_not_added_to_a_board() {
     std::fs::write(&file, "(kicad_pcb (version 20260206) (generator \"pcbnew\") (generator_version \"10.0\") (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal)))\n").expect("the board is written");
     std::fs::write(dir.join("b.kicad_pro"), "{}").expect("the project is written");
     std::fs::write(dir.join("fp-lib-table"), "(fp_lib_table (version 7) (lib (name \"t\") (type \"KiCad\") (uri \"${KIPRJMOD}/t.pretty\") (options \"\") (descr \"\")))\n").expect("the table is written");
-    std::fs::write(dir.join("t.pretty/E.kicad_mod"), "(footprint \"E\" (version 20261031) (generator \"pcbnew\") (layer \"F.Cu\") (fp_ellipse (center 0 0) (radius_x 1) (radius_y 1) (rotation_angle 0) (stroke (width 0.1) (type solid)) (fill no) (layer \"F.Cu\") (uuid \"77777777-7777-7777-7777-777777777777\")))\n").expect("the footprint is written");
+    std::fs::write(dir.join("t.pretty/E.kicad_mod"), "(footprint \"E\" (version 20261031) (generator \"pcbnew\") (layer \"F.Cu\") (fp_line (start 0 0) (end 1 0) (start_shape arrow) (stroke (width 0.1) (type solid)) (layer \"F.Cu\") (uuid \"77777777-7777-7777-7777-777777777777\")))\n").expect("the footprint is written");
     let mut engine = Engine::open(&file).expect("the board opens");
     let call = Call { command: "board.place_footprint".to_owned(), args: serde_json::json!({ "footprint": "t:E", "at": [0, 0] }) };
     let placed = engine.apply_batch(&[call]).map(|_| ());
     let footprints = engine.design().board.as_ref().map_or(0, |(_, board)| board.footprints.len());
     std::fs::remove_dir_all(&dir).ok();
-    let refused = placed.expect_err("the ellipse would be lost");
+    let refused = placed.expect_err("the arrow would be lost");
     let refused = format!("{refused:?}");
-    assert!(refused.contains("ellipses on F.Cu"), "{refused}");
+    assert!(refused.contains("line end shapes on F.Cu"), "{refused}");
     assert_eq!(footprints, 0);
 }
 
@@ -147,7 +147,7 @@ fn a_refill_keeps_the_saved_fill_of_a_zone_with_unread_copper_on_its_layer() {
     let front = "88888888-8888-8888-8888-888888888888";
     let back = "99999999-9999-9999-9999-999999999999";
     let edge = "(gr_rect (start -1 -1) (end 21 21) (stroke (width 0.1) (type solid)) (fill no) (layer \"Edge.Cuts\") (uuid \"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\"))\n";
-    let source = board_with_an_ellipse().replace("(group \"G\"", &format!("{edge}{}{}(group \"G\"", zone("F.Cu", front), zone("B.Cu", back)));
+    let source = board_with_a_drill_map().replace("(group \"G\"", &format!("{edge}{}{}(group \"G\"", zone("F.Cu", front), zone("B.Cu", back)));
     let dir = folder("fill");
     let file = dir.join("b.kicad_pcb");
     std::fs::write(&file, &source).expect("the board is written");
@@ -160,14 +160,14 @@ fn a_refill_keeps_the_saved_fill_of_a_zone_with_unread_copper_on_its_layer() {
     assert_eq!(board.zones[0], saved);
     assert_ne!(board.zones[1], other);
     let said = crate::pcb::zone_fill::kept_zone_warning(&board, board.zones[0].uuid);
-    assert!(said.contains("ellipses on F.Cu"), "{said}");
+    assert!(said.contains("drill charts and drill maps on F.Cu"), "{said}");
 }
 
 #[test]
 fn routing_and_stitching_are_refused_around_unread_copper() {
     let dir = folder("route");
     let file = dir.join("b.kicad_pcb");
-    std::fs::write(&file, board_with_an_ellipse()).expect("the board is written");
+    std::fs::write(&file, board_with_a_drill_map()).expect("the board is written");
     let mut engine = Engine::open(&file).expect("the board opens");
     let refused = ["board.autoroute", "board.stitch_vias"].map(|command| {
         let call = Call { command: command.to_owned(), args: serde_json::json!({}) };
@@ -175,7 +175,7 @@ fn routing_and_stitching_are_refused_around_unread_copper() {
     });
     std::fs::remove_dir_all(&dir).ok();
     for reply in refused {
-        assert!(reply.contains("ellipses on F.Cu"), "{reply}");
+        assert!(reply.contains("drill charts and drill maps on F.Cu"), "{reply}");
     }
 }
 
@@ -192,7 +192,7 @@ fn a_non_component_pad_opens_and_stays_non_component_when_its_number_changes() {
 }
 
 #[test]
-fn an_unread_ellipse_on_the_edge_refuses_hyperlynx_and_statistics() {
+fn an_unread_drill_map_on_the_edge_refuses_hyperlynx_and_statistics() {
     let dir = folder("outline");
     let file = dir.join("b.kicad_pcb");
     let ask = |source: &str| {
@@ -200,8 +200,8 @@ fn an_unread_ellipse_on_the_edge_refuses_hyperlynx_and_statistics() {
         let engine = Engine::open(&file).expect("the board opens");
         ["board.export_hyperlynx", "board.statistics"].map(|query| engine.query(query, &serde_json::json!({})).is_ok())
     };
-    let on_copper = ask(&board_with_an_ellipse());
-    let on_edge = ask(&board_with_an_ellipse().replace("(fill no) (layer \"F.Cu\")", "(fill no) (layer \"Edge.Cuts\")"));
+    let on_copper = ask(&board_with_a_drill_map());
+    let on_edge = ask(&board_with_a_drill_map().replace("(layer \"F.Cu\") (offset", "(layer \"Edge.Cuts\") (offset"));
     std::fs::remove_dir_all(&dir).ok();
     assert_eq!(on_copper, [true, true]);
     assert_eq!(on_edge, [false, false]);
@@ -273,10 +273,35 @@ fn a_footprint_zone_and_point_stored_relative_to_the_footprint_are_read_where_ki
 
 #[test]
 fn a_file_with_crlf_lines_is_written_with_plain_newlines_for_the_text_writer_to_convert() {
-    let source = board_with_an_ellipse().replace('\n', "\r\n");
+    let source = board_with_a_drill_map().replace('\n', "\r\n");
     let mut board = crate::pcb::parse_board(&source).expect("the view parses");
-    assert_eq!(crate::pcb::write_board(&board), board_with_an_ellipse());
+    assert_eq!(crate::pcb::write_board(&board), board_with_a_drill_map());
     board.drawings.remove(1);
     let edited = crate::pcb::write_board(&board);
-    assert!(!edited.contains('\r') && edited.contains("gr_ellipse"), "{edited:?}");
+    assert!(!edited.contains('\r') && edited.contains("drill_map"), "{edited:?}");
+}
+
+#[test]
+fn board_and_footprint_ellipses_plot_as_kicad_11_draws_them_and_save_as_ellipses() {
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let dir = folder("ellipse");
+    let mut job = ExportPcbGerbers::default();
+    job.plot.filename = data.join("ellipses.kicad_pcb").to_string_lossy().into_owned();
+    job.plot.arg_layers = Some("F.Cu".to_owned());
+    job.gerber.use_x2_format = false;
+    job.gerber.precision = 6;
+    job.create_jobs_file = false;
+    job.base.output_path = format!("{}/", dir.display());
+    let outcome = crate::pcb::plot::jobs::run(&Job::ExportPcbGerbers(job)).expect("a plot job");
+    let plotted = std::fs::read_to_string(dir.join("ellipses-F_Cu.gtl")).unwrap_or_default();
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(outcome.code, 0, "{:?}", outcome.reporter.messages);
+    let drawn: String = plotted.lines().filter(|line| !line.starts_with("G04")).map(|line| format!("{line}\n")).collect();
+    assert_eq!(drawn, std::fs::read_to_string(data.join("ellipses-F_Cu.gtl")).expect("the KiCad 11 plot"));
+    let source = std::fs::read_to_string(data.join("ellipses.kicad_pcb")).expect("the board");
+    let mut board = crate::pcb::parse_board(&source).expect("the board parses");
+    assert!(crate::pcb::footprint_rotate::rotate_footprint(&mut board.footprints[0], crate::pcb::trigo::EdaAngle(90.0), board.design.max_error));
+    let written = crate::pcb::write_board(&board).split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(written.contains("(fp_ellipse (center 2 0) (major_radius 1.5) (minor_radius 0.5) (rotation_angle 15)"), "{written}");
+    assert!(written.contains("(gr_ellipse_arc (center 10 20) (major_radius 4) (minor_radius 2) (rotation_angle 0) (start_angle 30) (end_angle 250)"), "{written}");
 }

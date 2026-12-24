@@ -4,13 +4,14 @@ use crate::geom::box2::Box2I;
 use crate::geom::V2;
 use crate::kiid::Kiid;
 
+use super::ellipse::Ellipse;
 use super::layer::*;
 use super::lexer::{Result, Tok};
 use super::out::{fp_xy, iu, Out, CTL_OMIT_PAD_NETS};
 use super::parser::{FpFrame, Parser};
 use super::polyline::LineChain;
 use super::trigo::{calc_arc_center, rotate_point_about, EdaAngle, ANGLE_0, ANGLE_360};
-use super::units::{format_double2str, ki_round, mm_to_iu};
+use super::units::{format_angle, format_double2str, ki_round, mm_to_iu};
 
 pub const ARC_HIGH_DEF: i32 = 5000;
 pub const DEFAULT_LINE_WIDTH_MM: f64 = 0.1;
@@ -182,6 +183,7 @@ pub struct ShapeExtra {
     pub poly: PolySet,
     pub fill_color: StrokeColor,
     pub stored_bezier_points: Option<Vec<V2>>,
+    pub ellipse: Option<Ellipse>,
 }
 
 static NO_EXTRA: ShapeExtra = ShapeExtra {
@@ -192,6 +194,7 @@ static NO_EXTRA: ShapeExtra = ShapeExtra {
     poly: Vec::new(),
     fill_color: StrokeColor { r: 0, g: 0, b: 0, a: 0.0 },
     stored_bezier_points: None,
+    ellipse: None,
 };
 
 #[derive(Clone, Default)]
@@ -341,6 +344,20 @@ impl EdaShape {
         }
     }
 
+    pub fn ellipse(&self) -> Option<Ellipse> {
+        let ellipse = self.extra.is_allocated().then(|| self.ellipse).flatten()?;
+        let mut outline = ellipse.polyline();
+        outline.set_closed(true);
+        (self.poly.len() == 1 && self.poly[0].len() == 1 && self.poly[0][0].points == outline.points).then_some(ellipse)
+    }
+
+    pub fn set_ellipse(&mut self, ellipse: Ellipse) {
+        let mut outline = ellipse.polyline();
+        outline.set_closed(true);
+        self.poly = vec![vec![outline]];
+        self.ellipse = Some(ellipse);
+    }
+
     pub fn scale(&mut self, factor: f64) {
         let scale_point = |point: &mut V2| {
             point.x = ki_round(f64::from(point.x) * factor);
@@ -390,7 +407,10 @@ impl EdaShape {
                 self.start = self.start + offset;
                 self.end = self.end + offset;
             }
-            ShapeType::Poly => poly_set_move(&mut self.poly, offset),
+            ShapeType::Poly => match self.ellipse() {
+                Some(ellipse) => self.set_ellipse(ellipse.moved(offset)),
+                None => poly_set_move(&mut self.poly, offset),
+            },
             ShapeType::Bezier => {
                 self.start = self.start + offset;
                 self.end = self.end + offset;
@@ -428,7 +448,10 @@ impl EdaShape {
                     poly_set_rotate(&mut self.poly, angle, centre);
                 }
             }
-            ShapeType::Poly => poly_set_rotate(&mut self.poly, angle, centre),
+            ShapeType::Poly => match self.ellipse() {
+                Some(ellipse) => self.set_ellipse(ellipse.rotated(centre, angle)),
+                None => poly_set_rotate(&mut self.poly, angle, centre),
+            },
             ShapeType::Bezier => {
                 rot(&mut self.start);
                 rot(&mut self.end);
@@ -597,26 +620,38 @@ impl Parser<'_> {
     }
 
     pub fn parse_pcb_shape(&mut self, frame: Option<&FpFrame>) -> Result<Shape> {
-        let shape_type = match self.lx.text().trim_start_matches("fp_").trim_start_matches("gr_") {
+        let kind = self.lx.text().trim_start_matches("fp_").trim_start_matches("gr_");
+        let mut ellipse = kind.starts_with("ellipse").then(|| Ellipse {
+            center: V2::default(),
+            major: 0,
+            minor: 0,
+            rotation: 0.0,
+            arc: (kind == "ellipse_arc").then_some((0.0, 0.0)),
+            max_error: 0,
+        });
+        let shape_type = match kind {
             "arc" => ShapeType::Arc,
             "circle" => ShapeType::Circle,
             "curve" => ShapeType::Bezier,
             "rect" | "bbox" => ShapeType::Rectangle,
             "line" | "vector" => ShapeType::Segment,
-            "poly" => ShapeType::Poly,
+            "poly" | "ellipse" | "ellipse_arc" => ShapeType::Poly,
             _ => return Err(self.lx.expecting("a shape")),
         };
         let mut shape = Shape::new(shape_type);
         let mut stroke = Stroke::new(0, LineStyle::Solid);
-        self.next()?;
-        if self.is("locked") {
-            shape.locked = true;
+        if ellipse.is_none() {
             self.next()?;
-        }
-        if self.lx.cur_tok() != Tok::Left {
-            return Err(self.lx.expecting("("));
+            if self.is("locked") {
+                shape.locked = true;
+                self.next()?;
+            }
+            if self.lx.cur_tok() != Tok::Left {
+                return Err(self.lx.expecting("("));
+            }
         }
         match shape_type {
+            _ if ellipse.is_some() => {}
             ShapeType::Arc => {
                 if self.required_version <= super::LEGACY_ARC_FORMATTING {
                     let (center, start) = self.parse_start_end("start", "end")?;
@@ -747,6 +782,23 @@ impl Parser<'_> {
                         shape.net = code;
                     }
                 }
+                "center" | "major_radius" | "minor_radius" | "rotation_angle" | "start_angle" | "end_angle"
+                    if let Some(ellipse) = ellipse.as_mut() =>
+                {
+                    match token.as_str() {
+                        "center" => ellipse.center = self.parse_xy_values()?,
+                        "major_radius" => ellipse.major = self.parse_board_units("major radius")?,
+                        "minor_radius" => ellipse.minor = self.parse_board_units("minor radius")?,
+                        "rotation_angle" => ellipse.rotation = self.parse_double("rotation angle")?,
+                        angle => {
+                            let value = self.parse_double(angle)?;
+                            if let Some((start, end)) = ellipse.arc.as_mut() {
+                                *if angle == "start_angle" { start } else { end } = value;
+                            }
+                        }
+                    }
+                    self.need_right()?;
+                }
                 _ => return Err(self.lx.expecting("layer, width, fill, tstamp, uuid, locked, net, status, or solder_mask_margin")),
             }
         }
@@ -755,7 +807,7 @@ impl Parser<'_> {
             let st = shape.base.shape;
             if stroke.width == 0 && (st == ShapeType::Rectangle || st == ShapeType::Circle) {
                 shape.base.fill = FillType::FilledShape;
-            } else if st == ShapeType::Poly && shape.layer != EDGE_CUTS {
+            } else if st == ShapeType::Poly && ellipse.is_none() && shape.layer != EDGE_CUTS {
                 shape.base.fill = FillType::FilledShape;
             }
         }
@@ -763,6 +815,9 @@ impl Parser<'_> {
             stroke.width = mm_to_iu(DEFAULT_LINE_WIDTH_MM);
         }
         shape.base.stroke = stroke;
+        if let Some(ellipse) = ellipse {
+            shape.base.set_ellipse(Ellipse { max_error: self.max_error(), ..ellipse });
+        }
         if let Some(frame) = frame {
             let max_error = self.max_error();
             shape.base.rotate(V2::default(), frame.orient, max_error);
@@ -795,6 +850,20 @@ impl Out<'_> {
                 fp_xy(s.arc_mid(), frame),
                 fp_xy(s.end, frame)
             )),
+            ShapeType::Poly if let Some(ellipse) = s.ellipse() => {
+                let rotation = ellipse.rotation + frame.map_or(0.0, |frame| frame.orient.degrees());
+                let kind = if ellipse.arc.is_some() { "ellipse_arc" } else { "ellipse" };
+                self.print(&format!(
+                    "({prefix}_{kind} (center {}) (major_radius {}) (minor_radius {}) (rotation_angle {})",
+                    fp_xy(ellipse.center, frame),
+                    iu(ellipse.major),
+                    iu(ellipse.minor),
+                    format_angle(rotation)
+                ));
+                if let Some((start, end)) = ellipse.arc {
+                    self.print(&format!(" (start_angle {}) (end_angle {})", format_angle(start), format_angle(end)));
+                }
+            }
             ShapeType::Poly => {
                 if !s.is_poly_shape_valid() {
                     return;
@@ -811,7 +880,7 @@ impl Out<'_> {
             )),
         }
         s.stroke.format(self);
-        if matches!(s.shape, ShapeType::Poly | ShapeType::Rectangle | ShapeType::Circle) {
+        if matches!(s.shape, ShapeType::Poly | ShapeType::Rectangle | ShapeType::Circle) && s.ellipse().is_none_or(|ellipse| ellipse.arc.is_none()) {
             match s.fill {
                 FillType::Hatch => self.print("(fill hatch)"),
                 FillType::ReverseHatch => self.print("(fill reverse_hatch)"),

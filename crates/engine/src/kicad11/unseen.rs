@@ -246,7 +246,7 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
             "link" => Gap::LinkedPlacement,
             "grid_item" => Gap::GridItem,
             "net_chains" | "net_chain" | "passthrough" => Gap::NetChain,
-            "gr_ellipse" | "gr_ellipse_arc" | "fp_ellipse" | "fp_ellipse_arc" | "ellipse" | "ellipse_arc" => Gap::Ellipse,
+            "ellipse" | "ellipse_arc" => Gap::Ellipse,
             "height" => Gap::FootprintHeight,
             "sim_electrical_type" => Gap::PadSimulation,
             "knockout" => Gap::Knockout,
