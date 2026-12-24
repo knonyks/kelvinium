@@ -8,8 +8,10 @@ use crate::geom::V2;
 use crate::kiid::Kiid;
 use crate::pcb::board::Board;
 use crate::pcb::footprint::Footprint;
+use crate::pcb::item::Drawing;
 use crate::pcb::layer::PcbLayerId;
 use crate::pcb::track::{BoardTrack, Track, Via};
+use crate::pcb::zone::Zone;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -28,6 +30,8 @@ pub struct Origin {
     pub footprints: Vec<(Kiid, Footprint)>,
     pub base_footprints: HashMap<Kiid, Footprint>,
     pub shift: V2,
+    pub drawings: HashMap<Kiid, Drawing>,
+    pub zones: HashMap<Kiid, Zone>,
 }
 
 fn uuid(track: &BoardTrack) -> Kiid {
@@ -47,7 +51,16 @@ impl Origin {
         let base = board.tracks.iter().map(|t| (uuid(t), t.clone())).collect();
         let footprints = components.iter().map(|&i| (board.footprints[i].uuid, (*board.footprints[i]).clone())).collect();
         let base_footprints = board.footprints.iter().map(|f| (f.uuid, (**f).clone())).collect();
-        Origin { bytes: std::sync::Arc::new(bytes), records, base, layers, nets, footprints, base_footprints, shift }
+        let drawings = board.drawings.iter().map(|d| (d.uuid(), d.clone())).collect();
+        let zones = board.zones.iter().map(|z| (z.uuid, unfilled(z))).collect();
+        Origin { bytes: std::sync::Arc::new(bytes), records, base, layers, nets, footprints, base_footprints, shift, drawings, zones }
+    }
+
+    fn graphics_changed(&self, board: &Board) -> bool {
+        board.drawings.len() != self.drawings.len()
+            || board.drawings.iter().any(|d| self.drawings.get(&d.uuid()) != Some(d))
+            || board.zones.len() != self.zones.len()
+            || board.zones.iter().any(|z| self.zones.get(&z.uuid) != Some(&unfilled(z)))
     }
 
     pub fn unchanged(&self, board: &Board) -> bool {
@@ -55,7 +68,14 @@ impl Origin {
             && board.tracks.iter().all(|t| self.base.get(&uuid(t)) == Some(t))
             && board.footprints.len() == self.base_footprints.len()
             && board.footprints.iter().all(|f| self.base_footprints.get(&f.uuid) == Some(&**f))
+            && !self.graphics_changed(board)
     }
+}
+
+fn unfilled(zone: &Zone) -> Zone {
+    let mut zone = zone.clone();
+    zone.un_fill();
+    zone
 }
 
 fn alt(v: i32) -> i32 {
@@ -342,6 +362,9 @@ pub fn edits(board: &Board, origin: &Origin, doc: &PcbDoc) -> Result<Edits, Stri
         writer.put(None, track);
     }
     writer.components();
+    if origin.graphics_changed(board) {
+        writer.errors.push("changes to board graphics and zones are not written to Altium yet".to_string());
+    }
     if !writer.new_nets.is_empty() {
         writer.edits.net_names = doc.nets.iter().map(|n| n.name.clone()).collect();
         let names: Vec<(String, String)> = writer.new_nets.iter().map(|&code| (writer.board.nets.get(code as usize).cloned().unwrap_or_default(), unique_id())).collect();

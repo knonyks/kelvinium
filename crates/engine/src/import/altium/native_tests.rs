@@ -20,6 +20,9 @@ fn unchanged_board_saves_the_original_bytes() {
     let out = scratch("altium-native").join("same.PcbDoc");
     save(&board, board.altium.as_ref().unwrap(), &out).unwrap();
     assert_eq!(std::fs::read(&out).unwrap(), std::fs::read(&source).unwrap());
+    let mut edited = board.clone();
+    edited.drawings.pop();
+    assert!(save(&edited, board.altium.as_ref().unwrap(), &out).is_err());
 }
 
 #[test]
