@@ -40,7 +40,7 @@ impl State {
             ..FileDialogOptions::default()
         }
         .filter(kind, &[extension]);
-        let options = if schematic { options } else { options.filter("Altium PCB documents", &["PcbDoc"]) };
+        let options = if schematic { options.filter("Altium schematic documents", &["SchDoc"]) } else { options.filter("Altium PCB documents", &["PcbDoc"]) };
         tx.save_file(options, move |s: &mut State, result: rune::FileDialogResult, _: &mut Tx| {
             if let Ok(Some(path)) = result {
                 if schematic {
@@ -54,6 +54,10 @@ impl State {
     }
 
     pub fn save_schematic_to(&mut self, path: &Path, copy: bool) {
+        if path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("schdoc")) {
+            self.finish_saving();
+            return self.write_altium(path, copy, false, true);
+        }
         if copy {
             let Some(engine) = self.engine.as_ref() else { return };
             match engine.save_schematic_copy(path) {
@@ -167,32 +171,34 @@ impl State {
         !self.unsaved_beside_the_board()
     }
 
-    fn write_altium_board(&mut self, path: &Path, copy: bool, accept_losses: bool) {
+    fn write_altium(&mut self, path: &Path, copy: bool, accept_losses: bool, schematic: bool) {
         let Some(engine) = self.engine.as_ref() else { return };
-        let board = match engine.save_board_as_altium(path, accept_losses) {
-            Ok(board) => board,
+        let saved = if schematic { engine.save_schematic_as_altium(path, accept_losses) } else { engine.save_board_as_altium(path, accept_losses) };
+        let file = match saved {
+            Ok(file) => file,
             Err(SaveNewError::Failed(error)) => return self.show_save_failed(&error),
             Err(SaveNewError::Losses(lost)) => {
                 let path = path.to_path_buf();
-                let message = format!("An Altium document cannot hold all of this board yet. Saving leaves out: {}.", lost.join(", "));
+                let what = if schematic { "schematic" } else { "board" };
+                let message = format!("An Altium document cannot hold all of this {what} yet. Saving leaves out: {}.", lost.join(", "));
                 return super::confirm::confirm_altium_losses(self, &message, move |s, ok| {
                     if ok {
-                        s.write_altium_board(&path, copy, true);
+                        s.write_altium(&path, copy, true, schematic);
                     }
                 });
             }
         };
         if copy {
-            return self.say(Kind::Info, "Saved a copy", board.display().to_string());
+            return self.say(Kind::Info, "Saved a copy", file.display().to_string());
         }
-        self.keep_view = Some(View::Board);
-        self.switch_project(Some(board.clone()));
-        self.say(Kind::Saved, "Saved", board.display().to_string());
+        self.keep_view = Some(if schematic { View::Schematic } else { View::Board });
+        self.switch_project(Some(file.clone()));
+        self.say(Kind::Saved, "Saved", file.display().to_string());
     }
 
     fn write_board_to(&mut self, path: &Path, copy: bool) {
         if path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("pcbdoc")) {
-            return self.write_altium_board(path, copy, false);
+            return self.write_altium(path, copy, false, false);
         }
         let Some(engine) = self.engine.as_ref() else { return };
         let written = match engine.save_board_copy(path, engine.project.is_some()) {

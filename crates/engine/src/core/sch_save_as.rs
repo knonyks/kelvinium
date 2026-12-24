@@ -4,6 +4,9 @@ use std::path::{Path, PathBuf};
 
 use super::board_save_as::ensure_extension;
 use super::{DocId, Engine, SaveError};
+use crate::import::altium::native_new::SaveNewError;
+use crate::import::altium::{native_sch, native_sch_new};
+use crate::sch::lib_symbol::{LibSymbol, PowerKind};
 
 fn copied_sheet_destination(source: &Path, old_root: &Path, new_root: &Path) -> Option<PathBuf> {
     let internal = source.to_string_lossy().starts_with(old_root.to_string_lossy().as_ref());
@@ -17,6 +20,21 @@ fn copied_sheet_destination(source: &Path, old_root: &Path, new_root: &Path) -> 
 }
 
 impl Engine {
+    pub fn save_schematic_as_altium(&self, path: &Path, accept_losses: bool) -> Result<PathBuf, SaveNewError> {
+        let target = ensure_extension(path, "schdoc");
+        let sheets = self.design.schematic.as_ref().ok_or_else(|| SaveNewError::Failed("no schematic is open".to_string()))?;
+        let screen = &*sheets.screens[sheets.top_levels[0].screen].screen;
+        match &screen.altium {
+            Some(origin) => native_sch::save(screen, origin, &target).map_err(SaveNewError::Failed)?,
+            None => {
+                native_sch_new::save_new_sheet(screen, &target, accept_losses)?;
+                let symbols: Vec<&LibSymbol> = screen.lib_symbols.values().filter(|lib| lib.power == PowerKind::Normal).collect();
+                native_sch_new::save_schlib(&symbols, &target.with_extension("SchLib"), accept_losses)?;
+            }
+        }
+        Ok(target)
+    }
+
     pub fn save_schematic_copy(&self, path: &Path) -> Result<(Vec<PathBuf>, Vec<String>), SaveError> {
         let Some(schematic) = &self.design.schematic else { return Ok(Default::default()) };
         let target = ensure_extension(path, "kicad_sch");
