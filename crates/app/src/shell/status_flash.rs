@@ -39,7 +39,7 @@ pub fn words(s: &State, field: Field) -> String {
             _ => String::new(),
         },
         Field::Snap if board_like(s) => if s.snap_all_layers() { "Snap: all layers" } else { "Snap: active layer" }.to_owned(),
-        Field::Contrast if board_like(s) => match s.appearance.high_contrast {
+        Field::Contrast if board_like(s) => match s.shown_appearance().high_contrast {
             HighContrastMode::Normal => "Other layers: normal",
             HighContrastMode::Dimmed => "Other layers: dimmed",
             HighContrastMode::Hidden => "Other layers: hidden",

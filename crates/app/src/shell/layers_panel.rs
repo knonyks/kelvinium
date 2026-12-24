@@ -19,7 +19,7 @@ use super::model::{LayerId, LayerRow};
 use super::{List, State, View, icons};
 use crate::theme::{Colors, motion, radius, space, text as ty};
 use appearance::Tab;
-use objects::{OBJECT_SETTINGS, SPACER_H, object_row};
+use objects::{SPACER_H, object_row, shown_settings};
 
 pub use appearance::{Appearance, local_settings, sync_visible_items};
 #[cfg(test)]
@@ -202,7 +202,7 @@ pub fn radio_row(s: &State, key: &str, label: &str, on: bool, right: &str, enabl
 
 fn display_options(s: &State) -> Vec<El> {
     let c = &s.theme.c;
-    let chosen = match s.appearance.high_contrast {
+    let chosen = match s.shown_appearance().high_contrast {
         HighContrastMode::Normal => 0,
         HighContrastMode::Dimmed => 1,
         HighContrastMode::Hidden => 2,
@@ -251,24 +251,25 @@ fn display_options(s: &State) -> Vec<El> {
         .help("Open the folder of the color themes")
         .on_press(State::open_theme_folder)
         .child(text("Open Theme Folder").font(ty::LABEL).color(c.ink));
-    vec![
+    let mut shared = vec![
         label,
         row().px(8.0).pb(4.0).child(choice(s, "inactive", &modes, chosen, |s, i| {
-            s.appearance.high_contrast = appearance::mode_from_index(i as i64);
-            s.show_appearance();
+            s.shown_appearance_mut().high_contrast = appearance::mode_from_index(i as i64);
+            s.show_shown_appearance();
         })),
-        check_row(s, "flip-board", "Flip board view", s.appearance.flipped, s.keymap.caps(Action::FlipBoard), |s| s.run(Action::FlipBoard)),
-        palette,
-    ]
-    .into_iter()
-    .chain(new_theme)
-    .chain(std::iter::once(open_folder))
-    .collect()
+        check_row(s, "flip-board", "Flip board view", s.shown_appearance().flipped, s.keymap.caps(Action::FlipBoard), |s| s.run(Action::FlipBoard)),
+    ];
+    if s.ui.view != View::Footprint {
+        shared.push(palette);
+        shared.extend(new_theme);
+        shared.push(open_folder);
+    }
+    shared
 }
 
-fn tab(s: &State, which: Tab, label: &str) -> El {
+pub fn tab(s: &State, which: Tab, label: &str) -> El {
     let c = &s.theme.c;
-    let on = s.appearance.tab == which;
+    let on = s.shown_appearance().tab == which;
     let face = el().key(format!("tab-{label}"))
         .h(space::ROW_H)
         .px(8.0)
@@ -281,7 +282,7 @@ fn tab(s: &State, which: Tab, label: &str) -> El {
         .label(label.to_owned())
         .on_press_tx(move |s: &mut State, tx| {
             tx.instant();
-            s.appearance.tab = which;
+            s.shown_appearance_mut().tab = which;
         })
         .child(weighted(label, ty::LABEL, ty::LABEL_STRONG, on, if on { c.ink } else { c.ink_muted }));
     row_state(face, c, if on { RowState::SelectedBar } else { RowState::Rest })
@@ -326,8 +327,29 @@ pub fn flat_rows(s: &State) -> El {
     col().children(s.shown_layers().iter().enumerate().map(|(i, l)| layer_row(s, l, i)))
 }
 
-fn object_rows(s: &State) -> El {
-    col().children(OBJECT_SETTINGS.iter().map(|o| match o {
+pub fn object_rows_height(s: &State) -> f32 {
+    shown_settings(s).map(|o| if o.is_some() { space::ROW_H } else { SPACER_H }).sum()
+}
+
+pub fn options_height(s: &State) -> f32 {
+    let open = if s.shown_appearance().options_open { 2.0 * space::ROW_H + 4.0 + CHECK_ROW_H } else { 0.0 };
+    space::ROW_H + open + FOOT_PAD
+}
+
+pub fn options(s: &State) -> El {
+    let c = &s.theme.c;
+    let open = s.shown_appearance().options_open;
+    let header = disclosure(s, "display-options", "Layer Display Options", None, open, |s| {
+        let appearance = s.shown_appearance_mut();
+        appearance.options_open = !appearance.options_open;
+    });
+    col().px(4.0).pt(4.0).pb(4.0).border_sides([0.5, 0.0, 0.0, 0.0], c.rule)
+        .child(header)
+        .children(open.then(|| col().key("display-options-body").transition(motion::fade(motion::FAST, motion::FAST_EXIT)).children(display_options(s))))
+}
+
+pub fn object_rows(s: &State) -> El {
+    col().children(shown_settings(s).map(|o| match o {
         Some(o) => object_row(s, o),
         None => el().h(SPACER_H),
     }))
@@ -386,10 +408,7 @@ pub fn view(s: &State, room: f32) -> El {
             let shown = s.shown_stackup() + usize::from(s.shown_stackup() < s.shown_layers().len()) + if s.ui.technical_open { s.shown_layers().len() - s.shown_stackup() } else { 0 };
             (layer_rows(s, hover), (shown + 1) as f32 * space::ROW_H)
         }
-        Tab::Objects => {
-            let spacers = OBJECT_SETTINGS.iter().filter(|o| o.is_none()).count();
-            (object_rows(s), (OBJECT_SETTINGS.len() - spacers) as f32 * space::ROW_H + spacers as f32 * SPACER_H)
-        }
+        Tab::Objects => (object_rows(s), object_rows_height(s)),
         Tab::Nets => (nets::body(s, room - space::CONTROL), nets::body_height(s, room - space::CONTROL)),
     };
     let room = room - space::CONTROL;
@@ -438,18 +457,18 @@ impl State {
     }
 
     pub fn toggle_high_contrast(&mut self) {
-        let normal = self.appearance.high_contrast == HighContrastMode::Normal;
-        self.appearance.high_contrast = if normal { HighContrastMode::Dimmed } else { HighContrastMode::Normal };
-        self.show_appearance();
+        let normal = self.shown_appearance().high_contrast == HighContrastMode::Normal;
+        self.shown_appearance_mut().high_contrast = if normal { HighContrastMode::Dimmed } else { HighContrastMode::Normal };
+        self.show_shown_appearance();
     }
 
     pub fn cycle_high_contrast(&mut self) {
-        self.appearance.high_contrast = match self.appearance.high_contrast {
+        self.shown_appearance_mut().high_contrast = match self.shown_appearance().high_contrast {
             HighContrastMode::Normal => HighContrastMode::Dimmed,
             HighContrastMode::Dimmed => HighContrastMode::Hidden,
             HighContrastMode::Hidden => HighContrastMode::Normal,
         };
-        self.show_appearance();
+        self.show_shown_appearance();
     }
 
     pub fn flip_board(&mut self) {

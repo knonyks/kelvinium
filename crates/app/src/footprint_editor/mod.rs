@@ -56,6 +56,7 @@ pub struct FootprintEditor {
     pub show_3d: bool,
     pub layers: Vec<LayerRow>,
     pub active_layer: LayerId,
+    pub appearance: crate::shell::layers_panel::Appearance,
 }
 
 impl State {
@@ -446,10 +447,11 @@ impl State {
         let mut board = holder_board(design.footprint(doc), original, &design.footprint_editor.settings);
         board.design.grid_origin = self.footprint_editor.grid_origin;
         let rows = layers::rows(&board, &self.footprint_editor.layers);
-        let visibility = Visibility { layers: visible_layers(&rows), ..Visibility::all() };
+        let appearance = &self.footprint_editor.appearance;
+        let visibility = Visibility { layers: visible_layers(&rows), hidden_elements: appearance.hidden.clone(), ..Visibility::all() };
         let active_layer = i32::from(self.footprint_editor.active_layer.0);
         let stepped_alphas = self.footprint_editor.pcb.as_ref().map(|pcb| pcb.stepped_alphas()).unwrap_or_default();
-        let view = ViewOptions { visibility, active_layer, stepped_alphas, palette: self.footprint_palette().board(self.theme.c.appearance), theme: self.footprint_board_theme(), display: self.footprint_display_options(), hi_contrast_factor: 1.0 - self.ui.common.appearance_hicontrast_dimming_factor, ..ViewOptions::default() };
+        let view = ViewOptions { visibility, active_layer, stepped_alphas, palette: self.footprint_palette().board(self.theme.c.appearance), theme: self.footprint_board_theme(), display: self.footprint_display_options(), hi_contrast_factor: 1.0 - self.ui.common.appearance_hicontrast_dimming_factor, opacity: appearance.opacities(), high_contrast: appearance.high_contrast, flipped: appearance.flipped, ..ViewOptions::default() };
         let canvas = &mut self.canvases[FOOTPRINT];
         let (pcb, scene) = Pcb::new(&std::sync::Arc::new(board.clone()), view, canvas.viewport());
         canvas.scene = scene;

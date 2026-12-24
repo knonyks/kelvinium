@@ -669,7 +669,7 @@ impl State {
             Action::AppearanceDark => self.set_appearance_of_app(crate::theme::Appearance::Cold),
             Action::HighContrastToggle => self.toggle_high_contrast(),
             Action::HighContrastCycle => self.cycle_high_contrast(),
-            Action::FlipBoard => self.flip_board(),
+            Action::FlipBoard => self.flip_shown(),
             Action::SketchPads
             | Action::SketchVias
             | Action::SketchTracks

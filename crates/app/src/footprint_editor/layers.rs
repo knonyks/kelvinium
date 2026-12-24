@@ -1,13 +1,46 @@
 use kelvin_engine::pcb::board::Board;
-use rune::{El, col, row, text};
+use rune::{El, col, row};
 
 use crate::shell::model::{LayerId, LayerRow, stackup_rank};
 use crate::shell::pcb::visible_layers;
 use crate::shell::tools::Active;
+use crate::shell::layers_panel::{self, Appearance, appearance::Tab};
 use crate::shell::{FOOTPRINT, State, View};
-use crate::theme::{space, text as ty};
+use crate::theme::space;
 
 impl State {
+    pub fn shown_appearance(&self) -> &Appearance {
+        if self.ui.view == View::Footprint { &self.footprint_editor.appearance } else { &self.appearance }
+    }
+
+    pub fn shown_appearance_mut(&mut self) -> &mut Appearance {
+        if self.ui.view == View::Footprint { &mut self.footprint_editor.appearance } else { &mut self.appearance }
+    }
+
+    pub fn show_shown_appearance(&mut self) {
+        if self.ui.view != View::Footprint {
+            self.show_appearance();
+            return;
+        }
+        let fe = &mut self.footprint_editor;
+        let a = &fe.appearance;
+        let (Some(pcb), Some(board)) = (fe.pcb.as_mut(), fe.board.as_ref()) else { return };
+        pcb.appear(&mut self.canvases[FOOTPRINT].scene, board, &a.hidden, a.opacities(), a.high_contrast, 1.0 - self.ui.common.appearance_hicontrast_dimming_factor);
+    }
+
+    pub fn flip_shown(&mut self) {
+        if self.ui.view != View::Footprint {
+            self.flip_board();
+            return;
+        }
+        let fe = &mut self.footprint_editor;
+        let (Some(pcb), Some(board)) = (fe.pcb.as_mut(), fe.board.as_ref()) else { return };
+        fe.appearance.flipped = !fe.appearance.flipped;
+        let canvas = &mut self.canvases[FOOTPRINT];
+        pcb.flip(&mut canvas.scene, board, fe.appearance.flipped);
+        canvas.center[0] = -canvas.center[0];
+    }
+
     pub fn shown_layers(&self) -> &[LayerRow] {
         if self.ui.view == View::Footprint { &self.footprint_editor.layers } else { &self.doc.layers }
     }
@@ -96,14 +129,22 @@ pub fn height(s: &State, room: f32) -> f32 {
     if count == 0 {
         return 0.0;
     }
-    (space::CONTROL + count as f32 * space::ROW_H + 4.0).min((room * 0.5).floor())
+    let rows = match s.footprint_editor.appearance.tab {
+        Tab::Objects => layers_panel::object_rows_height(s),
+        Tab::Layers | Tab::Nets => count as f32 * space::ROW_H,
+    };
+    (space::CONTROL + rows + 4.0 + layers_panel::options_height(s)).min((room * 0.6).floor())
 }
 
 pub fn panel(s: &State, height: f32) -> El {
     let c = &s.theme.c;
-    let header = row().h(space::CONTROL).px(12.0).items_center().child(text("Layers").font(ty::LABEL_STRONG).color(c.ink));
-    let list = col().key("fp-layers-list").px(4.0).pb(4.0).preserve_focus_on_press(true).child(crate::shell::layers_panel::flat_rows(s));
-    let list = crate::shell::chrome::scrolled(list.max_h((height - space::CONTROL).max(space::ROW_H)))
-        .on_secondary_press(|s: &mut State, at, _| crate::shell::layers_panel::layer_menu::open(s, [at.x, at.y]));
-    col().key("fp-layers").h(height).min_h(0.0).border_sides([0.5, 0.0, 0.0, 0.0], c.rule).child(header).child(list)
+    let objects = s.footprint_editor.appearance.tab == Tab::Objects;
+    let header = row().h(space::CONTROL).px(4.0).items_center().gap(2.0)
+        .child(layers_panel::tab(s, Tab::Layers, s.tr("Layers")))
+        .child(layers_panel::tab(s, Tab::Objects, s.tr("Objects")));
+    let body = if objects { layers_panel::object_rows(s) } else { layers_panel::flat_rows(s) };
+    let list = col().key(if objects { "fp-objects-list" } else { "fp-layers-list" }).px(4.0).pb(4.0).preserve_focus_on_press(true).child(body);
+    let list = crate::shell::chrome::scrolled(list.max_h((height - space::CONTROL - layers_panel::options_height(s)).max(space::ROW_H)));
+    let list = if objects { list } else { list.on_secondary_press(|s: &mut State, at, _| layers_panel::layer_menu::open(s, [at.x, at.y])) };
+    col().key("fp-layers").h(height).min_h(0.0).border_sides([0.5, 0.0, 0.0, 0.0], c.rule).child(header).child(list).child(layers_panel::options(s))
 }
