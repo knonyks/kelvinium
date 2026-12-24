@@ -1,5 +1,6 @@
 mod bold;
 mod merge;
+mod pin_map;
 #[cfg(test)]
 mod tests;
 mod unseen;
@@ -13,6 +14,7 @@ pub const SEXPR_BOARD_FILE_VERSION_11: i32 = 20261217;
 pub const SEXPR_SCHEMATIC_FILE_VERSION_11: i32 = 20261130;
 pub const SEXPR_SYMBOL_LIB_FILE_VERSION_11: i32 = 20261130;
 
+pub use pin_map::{Mode as PinMapMode, Override as PinMapOverride, PinMaps};
 pub use unseen::{Gap, Output, Unseen, incomplete_check, incomplete_copper, blocks_fill, blocks_route, notice, refusal, unplaceable};
 pub(crate) use bold::base_width;
 pub(crate) use view::Kind;
@@ -34,6 +36,7 @@ type Custom = std::collections::HashMap<crate::kiid::Kiid, Vec<(String, String)>
 struct Marks {
     custom: Custom,
     locked: std::collections::HashSet<crate::kiid::Kiid>,
+    pin_maps: PinMaps,
 }
 
 fn read_marks(list: &crate::sexpr::List, marks: &mut Marks) {
@@ -84,6 +87,7 @@ impl View {
         let unseen = unseen::collect(&tree, kind, version);
         let mut marks = Marks::default();
         read_marks(&tree, &mut marks);
+        marks.pin_maps = PinMaps::read(&tree);
         Ok(Some(View { text, kind, renamed, bold, unseen, marks }))
     }
 
@@ -95,6 +99,10 @@ impl View {
 impl Origin {
     pub fn unseen(&self) -> &[Unseen] {
         &self.unseen
+    }
+
+    pub fn pin_maps(&self) -> &PinMaps {
+        &self.marks.pin_maps
     }
 
     pub fn is_locked(&self, uuid: crate::kiid::Kiid) -> bool {

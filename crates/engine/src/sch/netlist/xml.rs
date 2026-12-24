@@ -613,6 +613,7 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
     }
 
     fn make_list_of_nets(&self, ctl: u32) -> XNode {
+        let variant = if ctl & GNL_OPT_KICAD != 0 { "" } else { self.n.loaded.schematic.variants.get_current_variant() };
         let graph = self.graph();
         let d = self.n.design;
         let mut xnets = XNode::new("nets", "");
@@ -685,8 +686,9 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
                     net.attr("code", &(i + 1).to_string()).attr("name", &record.name).attr("class", &record.class);
                     net
                 });
-                let pin = graph.item(node.0).pin.as_ref().expect("a pin item has pin data");
-                let numbers = expand_stacked_pin_notation(&pin.number).0;
+                let g = graph.item(node.0);
+                let pin = g.pin.as_ref().expect("a pin item has pin data");
+                let numbers = self.n.pad_numbers(g.screen, g.index, node.1, &pin.number, variant);
                 let mut pin_type = pin_type_token(pin.electrical).to_string();
                 if record.has_no_connect && (record.nodes.len() == 1 || all_stacked) {
                     pin_type.push_str("+no_connect");

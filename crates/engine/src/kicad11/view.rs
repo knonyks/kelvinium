@@ -57,6 +57,7 @@ pub(super) fn is_hidden(kind: Kind, parent: &str, child: &List) -> bool {
             "locked" => true,
             "net_chain" => parent == "kicad_sch",
             "pin_maps" | "associated_footprints" => parent == "symbol",
+            "pin_map_override" => matches!(parent, "symbol" | "variant"),
             "passthrough" => parent == "symbol",
             "symbol_override" => parent == "variant",
             "instances" => parent == "rule_area",

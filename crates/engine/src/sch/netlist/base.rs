@@ -1,9 +1,11 @@
-// Port of KiCad 10.0.8 eeschema/netlist_exporters/netlist_exporter_base.cpp.
+// Port of KiCad 10.0.8 eeschema/netlist_exporters/netlist_exporter_base.cpp, with resolvePadNumbers of KiCad 11.0.0-rc1 and
+// SCH_SYMBOL::resolveDelegatedPinMapOverride (eeschema/sch_symbol.cpp).
 
 use std::collections::HashSet;
 
 use crate::sch::connectivity::graph::wx_less;
-use crate::sch::connectivity::items::{ItemType, symbol_pins};
+use crate::kicad11::{PinMapMode, PinMapOverride};
+use crate::sch::connectivity::items::{ItemType, expand_stacked_pin_notation, symbol_pins};
 use crate::sch::field::FieldId;
 use crate::sch::lib_symbol::{LibSymbol, PowerKind, str_num_cmp_ignore_case};
 use crate::sch::screen::SchItem;
@@ -17,6 +19,7 @@ pub type SymbolRef<'a> = (usize, usize, &'a Symbol);
 pub struct PinInfo {
     pub num: String,
     pub net_name: String,
+    src_pin: String,
 }
 
 pub fn field_text(symbol: &Symbol, id: FieldId) -> &str {
@@ -120,8 +123,10 @@ impl<'a> Netlist<'a> {
         for id in symbol_pins(&graph.table, self.design, screen, index, symbol, sheet) {
             let Some(conn) = graph.connection(id, sheet) else { continue };
             let net_name = graph.conns.name(conn, false);
-            for num in graph.item(id).pin.as_ref().expect("a pin item has pin data").stacked_numbers() {
-                pins.push(PinInfo { num, net_name: net_name.to_string() });
+            let number = &graph.item(id).pin.as_ref().expect("a pin item has pin data").number;
+            let src_pin = if self.design.screen(screen).kicad11.is_some() { number.clone() } else { String::new() };
+            for num in self.pad_numbers(screen, index, sheet, number, self.loaded.schematic.variants.get_current_variant()) {
+                pins.push(PinInfo { num, net_name: net_name.to_string(), src_pin: src_pin.clone() });
             }
         }
     }
@@ -141,6 +146,10 @@ fn erase_duplicate_pins(pins: &mut [PinInfo]) {
             if pins[best].num != pins[jj].num {
                 break;
             }
+            let (best_pin, other) = (&pins[best], &pins[jj]);
+            if best_pin.net_name != other.net_name && !best_pin.src_pin.is_empty() && !other.src_pin.is_empty() && best_pin.src_pin != other.src_pin {
+                continue;
+            }
             if is_auto_generated(&pins[best].net_name) && !is_auto_generated(&pins[jj].net_name) {
                 pins[best].num.clear();
                 best = jj;
@@ -148,5 +157,53 @@ fn erase_duplicate_pins(pins: &mut [PinInfo]) {
                 pins[jj].num.clear();
             }
         }
+    }
+}
+
+impl<'a> Netlist<'a> {
+    pub fn pads_by_pin(&self) -> std::collections::HashMap<(String, String), Vec<String>> {
+        let graph = &self.graph;
+        let mut pads = std::collections::HashMap::new();
+        for subgraph in &graph.subgraphs {
+            for &item in &subgraph.items {
+                let g = graph.item(item);
+                let Some(pin) = g.pin.as_ref().filter(|_| g.ty == ItemType::Pin && self.design.screen(g.screen).kicad11.is_some()) else { continue };
+                let reference = self.design.symbol_ref(g.screen, self.design.symbol(g.screen, g.index), subgraph.sheet, false);
+                pads.entry((reference, pin.number.clone())).or_insert_with(|| self.pad_numbers(g.screen, g.index, subgraph.sheet, &pin.number, self.loaded.schematic.variants.get_current_variant()));
+            }
+        }
+        pads
+    }
+
+    pub fn pad_numbers(&self, screen: usize, index: usize, sheet: usize, pin: &str, variant: &str) -> Vec<String> {
+        let d = self.design;
+        let Some(maps) = d.screen(screen).kicad11.as_deref().map(|origin| origin.pin_maps()).filter(|maps| !maps.is_empty()) else {
+            return expand_stacked_pin_notation(pin).0;
+        };
+        let symbol = d.symbol(screen, index);
+        let mut found = maps.override_of(symbol.uuid, &d.sheets[sheet].path, variant);
+        if found.mode == PinMapMode::Delegate {
+            found = self.unit_one_override(symbol, sheet, variant);
+        }
+        let footprint = d.symbol_text(screen, symbol, field_text(symbol, FieldId::Footprint), sheet, 0);
+        expand_stacked_pin_notation(&maps.pad_number(&symbol.sch_symbol_library_name(), &found, &footprint, pin)).0
+    }
+
+    fn unit_one_override(&self, symbol: &Symbol, sheet: usize, variant: &str) -> PinMapOverride {
+        let d = self.design;
+        let reference = symbol.instance(&d.sheets[sheet].path).map(|instance| instance.reference.to_lowercase()).unwrap_or_default();
+        for (other_sheet, info) in d.sheets.iter().enumerate() {
+            for item in &d.screen(info.screen).items {
+                let SchItem::Symbol(sibling) = item else { continue };
+                let same = sibling.instance(&info.path).is_some_and(|instance| instance.reference.to_lowercase() == reference);
+                if std::ptr::eq(sibling, symbol) || d.unit_selection(sibling, other_sheet) != 1 || !same {
+                    continue;
+                }
+                let Some(maps) = d.screen(info.screen).kicad11.as_deref().map(|origin| origin.pin_maps()) else { return PinMapOverride::default() };
+                let unit_one = maps.override_of(sibling.uuid, &info.path, variant);
+                return if unit_one.mode == PinMapMode::Delegate { PinMapOverride::default() } else { unit_one };
+            }
+        }
+        PinMapOverride::default()
     }
 }

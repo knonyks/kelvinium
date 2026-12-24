@@ -155,6 +155,7 @@ impl<'a> Netlist<'a> {
 
     fn to_allegro_nets(&self, out: &mut String) {
         out.push_str("$NETS\n");
+        let pads = self.pads_by_pin();
         for (net_name, nodes) in self.sorted_net_pins(str::to_string, |symbol| !symbol.excluded_from_board) {
             let mut net_nodes: Vec<(String, String)> = nodes.into_iter().filter(|(reference, _)| !reference.starts_with('#')).collect();
             if net_nodes.is_empty() {
@@ -162,7 +163,10 @@ impl<'a> Netlist<'a> {
             }
             out.push_str(&format!("{}; ", format_text(&net_name).to_ascii_uppercase()));
             std_sort::stable_sort_by(&mut net_nodes, net_node_less);
-            let nets: Vec<String> = net_nodes.iter().map(|(reference, pin)| format!("{reference}.{pin}")).collect();
+            let nets: Vec<String> = net_nodes
+                .iter()
+                .flat_map(|(reference, pin)| pads.get(&(reference.clone(), pin.clone())).cloned().unwrap_or_else(|| vec![pin.clone()]).into_iter().map(move |pad| format!("{reference}.{pad}")))
+                .collect();
             out.push_str(&nets.join(",\n\t"));
             out.push('\n');
         }
