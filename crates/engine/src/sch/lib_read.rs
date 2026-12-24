@@ -11,7 +11,7 @@ use super::common::{EdaText, LibId, Stroke, unescape_string};
 use super::embedded::parse_embedded;
 use super::field::{Field, FieldId, MANDATORY_FIELDS};
 use super::lib_symbol::{LibItem, LibSymbol, Pin, PinAlt, PinOrientation, PinShape, PinType, PowerKind, SymbolLib};
-use super::read::{
+use super::read::{new_ellipse, parse_ellipse_param, 
     R, Reader, bool_arg, child_lists, convert_to_new_overbar_notation, expect_list, f64_arg, int_arg, iu_arg,
     maybe_absent_bool, parse_err, parse_fill, parse_header, parse_stroke, raw_arg, string_arg, token, xy_arg,
 };
@@ -149,7 +149,7 @@ pub fn parse_lib_symbol(r: &mut Reader, list: &List<'_>) -> R<LibSymbol> {
             "property" => parse_lib_property(r, item, &mut symbol)?,
             "extends" => symbol.parent_name = string_arg(item, 0)?.replace("{slash}", "/"),
             "symbol" => parse_unit(r, item, &mut symbol, &symbol_name)?,
-            "arc" | "bezier" | "circle" | "pin" | "polyline" | "rectangle" | "text" | "text_box" => {
+            "arc" | "bezier" | "circle" | "ellipse" | "ellipse_arc" | "pin" | "polyline" | "rectangle" | "text" | "text_box" => {
                 let draw_item = parse_symbol_draw_item(r, item, 1, 1)?;
                 add_draw_item(&mut symbol, draw_item);
             }
@@ -331,7 +331,7 @@ fn parse_unit(r: &mut Reader, list: &List<'_>, symbol: &mut LibSymbol, symbol_na
                 let Some(atom) = item.atom(0) else { return Err(parse_err(item.span.start, "Expecting )")) };
                 symbol.unit_display_names.insert(unit, atom.text().into_owned());
             }
-            "arc" | "bezier" | "circle" | "pin" | "polyline" | "rectangle" | "text" | "text_box" => {
+            "arc" | "bezier" | "circle" | "ellipse" | "ellipse_arc" | "pin" | "polyline" | "rectangle" | "text" | "text_box" => {
                 let draw_item = parse_symbol_draw_item(r, item, unit, body_style)?;
                 add_draw_item(symbol, draw_item);
             }
@@ -346,6 +346,7 @@ fn parse_symbol_draw_item(r: &Reader, list: &List<'_>, unit: i32, body_style: i3
         "arc" => LibItem::Shape(parse_symbol_arc(r, list)?),
         "bezier" => LibItem::Shape(parse_symbol_bezier(list)?),
         "circle" => LibItem::Shape(parse_symbol_circle(list)?),
+        "ellipse" | "ellipse_arc" => LibItem::Shape(parse_symbol_ellipse(list)?),
         "pin" => LibItem::Pin(parse_symbol_pin(r, list)?),
         "polyline" => LibItem::Shape(parse_symbol_poly_line(list)?),
         "rectangle" => LibItem::Shape(parse_symbol_rectangle(list)?),
@@ -474,6 +475,20 @@ fn parse_symbol_bezier(list: &List<'_>) -> R<Shape> {
         }
     }
     Ok(bezier)
+}
+
+fn parse_symbol_ellipse(list: &List<'_>) -> R<Shape> {
+    let mut shape = Shape::new(ShapeKind::Poly, Kiid::NIL);
+    let mut ellipse = new_ellipse(list.name() == "ellipse_arc");
+    let mut stroke = Stroke::default_line();
+    for node in private_prefix(list.args(), &mut shape.private) {
+        let child = expect_list(node)?;
+        if !parse_ellipse_param(child, &mut ellipse, |child| xy_inv(child, 0))? && !parse_shape_style(child, &mut shape, &mut stroke)? {
+            return Err(parse_err(child.span.start, "Expecting center, major_radius, minor_radius, rotation_angle, start_angle, end_angle, stroke, or fill"));
+        }
+    }
+    shape.set_ellipse(ellipse);
+    Ok(shape)
 }
 
 fn parse_symbol_circle(list: &List<'_>) -> R<Shape> {

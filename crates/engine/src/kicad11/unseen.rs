@@ -7,7 +7,6 @@ const IMAGE_SCALE_VERSION: i32 = 20260623;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Gap {
-    Ellipse,
     LineEnding,
     BoardLineEnding,
     Thieving,
@@ -62,7 +61,6 @@ pub struct Unseen {
 impl Gap {
     fn label(self) -> &'static str {
         match self {
-            Gap::Ellipse => "ellipses",
             Gap::LineEnding => "line end shapes",
             Gap::BoardLineEnding => "line end shapes (IPC-2581, ODB++ and 3D exports do not draw them yet)",
             Gap::Thieving => "copper thieving zone fills",
@@ -94,7 +92,7 @@ impl Gap {
     }
 
     fn is_drawn(self) -> bool {
-        matches!(self, Gap::Ellipse | Gap::LineEnding | Gap::Thieving | Gap::Knockout | Gap::DrillChart | Gap::StackupTable)
+        matches!(self, Gap::LineEnding | Gap::Thieving | Gap::Knockout | Gap::DrillChart | Gap::StackupTable)
     }
 
     fn matters_to_checks(self) -> bool {
@@ -130,7 +128,7 @@ impl Unseen {
             Output::DrillFiles => false,
             Output::DrillMap => gap == Gap::DrillSymbol || gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
             Output::BoardOutline => gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
-            Output::SchematicPlot => matches!(gap, Gap::Ellipse | Gap::LineEnding | Gap::Image | Gap::PinDisplay),
+            Output::SchematicPlot => matches!(gap, Gap::LineEnding | Gap::Image | Gap::PinDisplay),
             Output::Netlist => matches!(gap, Gap::StackedPinEscape | Gap::VariantOverride | Gap::RuleAreaVariant),
             Output::PartsList => matches!(gap, Gap::VariantOverride | Gap::RuleAreaVariant),
             Output::Statistics => gap == Gap::NonComponentPad || gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
@@ -249,7 +247,6 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
             "link" => Gap::LinkedPlacement,
             "grid_item" => Gap::GridItem,
             "net_chains" | "net_chain" | "passthrough" => Gap::NetChain,
-            "ellipse" | "ellipse_arc" => Gap::Ellipse,
             "height" => Gap::FootprintHeight,
             "sim_electrical_type" => Gap::PadSimulation,
             "knockout" => Gap::Knockout,

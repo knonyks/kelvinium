@@ -79,7 +79,7 @@ fn an_erc_report_and_the_netlist_name_what_the_schematic_hides() {
     let file = dir.join("s.kicad_sch");
     let source = r#"(kicad_sch (version 20261130) (generator "eeschema") (generator_version "11.0") (uuid "55555555-5555-5555-5555-555555555555") (paper "A4")
 (lib_symbols (symbol "d:P" (symbol "P_1_1" (pin passive line (at 0 0 0) (length 2.54) (name "A") (number "[1\\,2]")))))
-(ellipse (center 10 10) (radius_x 2) (radius_y 1) (rotation_angle 0) (stroke (width 0) (type default)) (fill (type none)) (uuid "66666666-6666-6666-6666-666666666666"))
+(polyline (pts (xy 10 10) (xy 20 10)) (stroke (width 0) (type default)) (start_shape arrow (length 1) (width 1)) (fill (type none)) (uuid "66666666-6666-6666-6666-666666666666"))
 (sheet_instances (path "/" (page "1")))
 )
 "#;
@@ -374,4 +374,29 @@ fn netlists_of_a_schematic_with_pin_maps_name_the_pads_that_kicad_11_names() {
         let written = crate::sch::netlist::export_file(&file, format, &variants).expect("a netlist");
         assert_eq!(undated(&written), undated(&std::fs::read_to_string(data.join(expected)).expect("the KiCad 11 netlist")), "{expected}");
     }
+}
+
+#[test]
+fn schematic_and_symbol_ellipses_plot_as_kicad_11_draws_them_and_save_as_ellipses_after_a_turn() {
+    use crate::jobs::{ExportSchPlot, SchPlotFormat};
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let dir = folder("sch-ellipses");
+    let file = dir.join("sch_ellipses.kicad_sch");
+    std::fs::copy(data.join("sch_ellipses.kicad_sch"), &file).expect("the schematic is copied");
+    let mut job = ExportSchPlot::new(SchPlotFormat::Svg);
+    job.plot.filename = file.to_string_lossy().into_owned();
+    job.plot.plot_drawing_sheet = false;
+    job.base.output_path = format!("{}/", dir.display());
+    crate::sch::plot::job::run_export(&job).expect("an SVG plot");
+    let svg = std::fs::read_to_string(dir.join("sch_ellipses.svg")).unwrap_or_default();
+    let points: String = svg.lines().filter(|line| line.starts_with("d=\"") || line.starts_with(|c: char| c == '-' || c == 'Z' || c.is_ascii_digit())).map(|line| format!("{line}\n")).collect();
+    let mut engine = Engine::open(&file).expect("the schematic opens");
+    let call = Call { command: "item.rotate".to_owned(), args: serde_json::json!({ "ids": ["66666666-6666-6666-6666-666666666666"] }) };
+    engine.apply_batch(&[call]).expect("the ellipse turns");
+    engine.save().expect("the schematic saves");
+    let saved = std::fs::read_to_string(&file).unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(points, std::fs::read_to_string(data.join("sch_ellipses-points.txt")).expect("the KiCad 11 plot"));
+    assert!(saved.contains("(major_radius 10) (minor_radius 5) (rotation_angle -70)"), "{saved}");
+    assert!(saved.contains("(ellipse_arc private") || saved.contains("(ellipse_arc (center -1 0)"), "{saved}");
 }

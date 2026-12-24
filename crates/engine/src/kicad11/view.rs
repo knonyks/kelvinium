@@ -62,7 +62,6 @@ pub(super) fn is_hidden(kind: Kind, parent: &str, child: &List) -> bool {
             "symbol_override" => parent == "variant",
             "instances" => parent == "rule_area",
             "number_display" | "stack_icon_on_name" => parent == "pin",
-            "ellipse" | "ellipse_arc" => true,
             _ => false,
         },
     }

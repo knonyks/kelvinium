@@ -133,7 +133,7 @@ fn read_into(tree: &List, unfinished: Option<&List>, syntax: Option<sexpr::Parse
             "bus_entry" => screen.items.push(SchItem::BusEntry(s.parse_bus_entry(item)?)),
             "polyline" => screen.items.push(s.parse_polyline_item(item)?),
             "bus" | "wire" => screen.items.push(SchItem::Line(s.parse_line(item)?)),
-            "arc" | "circle" | "rectangle" | "bezier" => screen.items.push(SchItem::Shape(s.parse_sch_shape(item)?)),
+            "arc" | "circle" | "rectangle" | "bezier" | "ellipse" | "ellipse_arc" => screen.items.push(SchItem::Shape(s.parse_sch_shape(item)?)),
             "rule_area" => screen.items.push(SchItem::RuleArea(s.parse_rule_area(item)?)),
             "netclass_flag" | "text" | "label" | "global_label" | "hierarchical_label" | "directive_label" => {
                 screen.items.push(s.parse_sch_text(item)?)
