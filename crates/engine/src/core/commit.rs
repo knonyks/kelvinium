@@ -47,7 +47,7 @@ pub(super) enum Picker {
     BoardEmbeddedFiles { other: (EmbeddedFiles, bool) },
     BoardMarkers { other: Vec<crate::pcb::marker::PcbMarker> },
     RepeatItems { other: Vec<(SchItem, Option<LibSymbol>)> },
-    SchEmbeddedFiles { index: usize, other: (crate::sch::embedded::EmbeddedFiles, bool) },
+    SchEmbeddedFiles { index: usize, other: (crate::pcb::embedded::EmbeddedFiles, bool) },
     Library { index: usize, file: PathBuf },
 }
 
@@ -76,24 +76,7 @@ impl Picker {
         match self {
             Picker::New { doc, id, .. } => Some((*doc, *id)),
             Picker::Deleted { doc, item, .. } | Picker::Changed { doc, item, .. } => Some((*doc, item.uuid())),
-            Picker::LibSymbol { .. }
-            | Picker::Nets { .. }
-            | Picker::Screen { .. }
-            | Picker::ScreenSettings { .. }
-            | Picker::Project { .. }
-            | Picker::BoardSettings { .. }
-            | Picker::SchVariants { .. }
-            | Picker::BusAliases { .. }
-            | Picker::BoardVariants { .. }
-            | Picker::BoardEmbeddedFiles { .. }
-            | Picker::BoardMarkers { .. }
-            | Picker::RepeatItems { .. }
-            | Picker::SchEmbeddedFiles { .. }
-            | Picker::DrawingSheet { .. }
-            | Picker::Target { .. }
-            | Picker::PadMaster { .. }
-            | Picker::Library { .. }
-            | Picker::DrcRules { .. } => None,
+            _ => None,
         }
     }
 
@@ -101,24 +84,7 @@ impl Picker {
         match self {
             Picker::New { kind, .. } => Some(kind),
             Picker::Deleted { item, .. } | Picker::Changed { item, .. } => Some(item.kind()),
-            Picker::LibSymbol { .. }
-            | Picker::Nets { .. }
-            | Picker::Screen { .. }
-            | Picker::ScreenSettings { .. }
-            | Picker::Project { .. }
-            | Picker::BoardSettings { .. }
-            | Picker::SchVariants { .. }
-            | Picker::BusAliases { .. }
-            | Picker::BoardVariants { .. }
-            | Picker::BoardEmbeddedFiles { .. }
-            | Picker::BoardMarkers { .. }
-            | Picker::RepeatItems { .. }
-            | Picker::SchEmbeddedFiles { .. }
-            | Picker::DrawingSheet { .. }
-            | Picker::Target { .. }
-            | Picker::PadMaster { .. }
-            | Picker::Library { .. }
-            | Picker::DrcRules { .. } => None,
+            _ => None,
         }
     }
 
@@ -617,7 +583,7 @@ impl<'a> Commit<'a> {
         }
     }
 
-    pub fn edit_schematic_embedded_files(&mut self, change: impl FnOnce(&mut crate::sch::embedded::EmbeddedFiles, &mut bool)) {
+    pub fn edit_schematic_embedded_files(&mut self, change: impl FnOnce(&mut crate::pcb::embedded::EmbeddedFiles, &mut bool)) {
         let schematic = self.design.schematic();
         let (mut files, mut embedded_fonts) = (schematic.embedded_files.clone(), schematic.embedded_fonts);
         change(&mut files, &mut embedded_fonts);
@@ -664,24 +630,7 @@ impl<'a> Commit<'a> {
                 Picker::New { doc, id, slot, .. } => Some((*doc, None, now(*doc, *id, *slot))),
                 Picker::Deleted { doc, item, .. } => Some((*doc, Some(Seen::of(item)), None)),
                 Picker::Changed { doc, item, slot } => Some((*doc, Some(Seen::of(item)), now(*doc, item.uuid(), *slot))),
-                Picker::LibSymbol { .. }
-                | Picker::Nets { .. }
-                | Picker::Screen { .. }
-                | Picker::ScreenSettings { .. }
-                | Picker::Project { .. }
-                | Picker::BoardSettings { .. }
-                    | Picker::SchVariants { .. }
-                | Picker::BusAliases { .. }
-                | Picker::BoardVariants { .. }
-                | Picker::BoardEmbeddedFiles { .. }
-                | Picker::BoardMarkers { .. }
-                | Picker::RepeatItems { .. }
-                | Picker::SchEmbeddedFiles { .. }
-                | Picker::DrawingSheet { .. }
-                | Picker::Target { .. }
-                | Picker::PadMaster { .. }
-                | Picker::Library { .. }
-                | Picker::DrcRules { .. } => None,
+                _ => None,
             })
             .collect()
     }

@@ -10,9 +10,9 @@ use crate::pcb::track::BoardTrack;
 
 use super::Engine;
 use super::pcb_tests::call;
-use super::route_critic_tests::{drc, on_disk};
+use super::route_critic_tests::{added, drc, on_disk};
 
-struct Rng(u64);
+pub(super) struct Rng(pub u64);
 
 impl Rng {
     fn next(&mut self) -> u64 {
@@ -22,7 +22,7 @@ impl Rng {
         self.0
     }
 
-    fn below(&mut self, n: u64) -> u64 {
+    pub(super) fn below(&mut self, n: u64) -> u64 {
         self.next() % n
     }
 }
@@ -123,14 +123,6 @@ fn vias_on_solder_pads(board: &Board, new: &dyn Fn(&Kiid) -> bool) -> Vec<String
     found
 }
 
-fn added(before: &BTreeMap<String, usize>, after: &BTreeMap<String, usize>) -> Vec<String> {
-    after
-        .iter()
-        .filter(|&(code, &count)| code != "UnconnectedItems" && count > before.get(code).copied().unwrap_or(0))
-        .map(|(code, &count)| format!("{code} +{}", count - before.get(code).copied().unwrap_or(0)))
-        .collect()
-}
-
 fn range() -> std::ops::Range<u64> {
     let read = |name: &str, otherwise| std::env::var(name).ok().and_then(|value| value.parse().ok()).unwrap_or(otherwise);
     let first = read("ROUTE_SEED_FIRST", 1);
@@ -206,11 +198,7 @@ fn plane_pour_whole_cases() {
                 assert_eq!(after + output["routed"].as_u64().unwrap() as usize, before, "the pour lost a connection: {output}");
                         }),
     ];
-    for (label, case) in cases {
-        if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(case)) {
-            panic!("case {label}: {}", payload.downcast_ref::<String>().map_or_else(|| payload.downcast_ref::<&str>().map_or("panic".to_owned(), |m| (*m).to_owned()), Clone::clone));
-        }
-    }
+    crate::test_ref::run_cases(&cases);
 }
 
 fn corridor(name: &str) -> (Engine, PathBuf) {

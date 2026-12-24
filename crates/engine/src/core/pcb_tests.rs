@@ -286,11 +286,7 @@ fn group_mirror_cases() {
                 assert_eq!((dimension.start, dimension.end), (V2::new(-1_000_000, 0), V2::new(-5_000_000, 0)));
                         }),
     ];
-    for (label, case) in cases {
-        if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(case)) {
-            panic!("case {label}: {}", payload.downcast_ref::<String>().map_or_else(|| payload.downcast_ref::<&str>().map_or("panic".to_owned(), |m| (*m).to_owned()), Clone::clone));
-        }
-    }
+    crate::test_ref::run_cases(&cases);
 }
 
 #[test]
@@ -339,11 +335,7 @@ fn expansion_group_cases() {
                 assert_eq!(ids(&result), [SEGMENTS[0], SEGMENTS[2]]);
                         }),
     ];
-    for (label, case) in cases {
-        if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(case)) {
-            panic!("case {label}: {}", payload.downcast_ref::<String>().map_or_else(|| payload.downcast_ref::<&str>().map_or("panic".to_owned(), |m| (*m).to_owned()), Clone::clone));
-        }
-    }
+    crate::test_ref::run_cases(&cases);
 }
 
 #[test]
@@ -433,23 +425,15 @@ fn project_with_library() -> Engine {
 
 pub(super) fn project_with_library_and(extra: &str) -> Engine {
     let dir = crate::test_ref::scratch("pcb-place");
-    std::fs::create_dir_all(dir.join("test.pretty")).unwrap();
-    std::fs::write(dir.join("p.kicad_pro"), "{}").unwrap();
-    std::fs::write(
-        dir.join("fp-lib-table"),
-        "(fp_lib_table (version 7) (lib (name \"Test\") (type \"KiCad\") (uri \"${KIPRJMOD}/test.pretty\") (options \"\") (descr \"\")))",
-    )
-    .unwrap();
-    std::fs::write(
-        dir.join("test.pretty").join("R.kicad_mod"),
+    super::footprint_edit::tests::write_library_project(
+        &dir,
         "(footprint \"R\" (version 20241229) (generator \"pcbnew\") (layer \"F.Cu\") \
          (property \"Reference\" \"REF**\" (at 0 -2 0) (layer \"F.SilkS\") (uuid \"dddddddd-0000-4000-8000-000000000001\") \
          (effects (font (size 1 1) (thickness 0.15)))) \
          (property \"Value\" \"R\" (at 0 2 0) (layer \"F.Fab\") (uuid \"dddddddd-0000-4000-8000-000000000002\") \
          (effects (font (size 1 1) (thickness 0.15)))) \
          (pad \"1\" smd rect (at -1 0) (size 1 1) (layers \"F.Cu\") (uuid \"dddddddd-0000-4000-8000-000000000003\")))",
-    )
-    .unwrap();
+    );
     let file = dir.join("p.kicad_pcb");
     let text = crate::pcb::write_board(&crate::pcb::board::Board::default());
     let end = text.trim_end().len() - 1;
@@ -830,11 +814,7 @@ fn add_zone_settings_cases() {
                 assert_eq!(engine.design().render(DocId::Board), before);
                         }),
     ];
-    for (label, case) in cases {
-        if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(case)) {
-            panic!("case {label}: {}", payload.downcast_ref::<String>().map_or_else(|| payload.downcast_ref::<&str>().map_or("panic".to_owned(), |m| (*m).to_owned()), Clone::clone));
-        }
-    }
+    crate::test_ref::run_cases(&cases);
 }
 
 #[test]
@@ -1173,11 +1153,7 @@ fn edit_text_graphics_scope_cases() {
                 assert_eq!(barcode(&engine).0, 1_000_000, "the barcode takes the fab default text height of the board setup");
                         }),
     ];
-    for (label, case) in cases {
-        if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(case)) {
-            panic!("case {label}: {}", payload.downcast_ref::<String>().map_or_else(|| payload.downcast_ref::<&str>().map_or("panic".to_owned(), |m| (*m).to_owned()), Clone::clone));
-        }
-    }
+    crate::test_ref::run_cases(&cases);
 }
 
 #[test]

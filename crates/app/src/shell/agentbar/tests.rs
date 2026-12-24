@@ -122,9 +122,7 @@ fn pic_programmer(dir: &Path) -> PathBuf {
     let source = PathBuf::from(std::env::var("KELVIN_REF").expect("KELVIN_REF is set")).join("kicad/demos/pic_programmer");
     let project = dir.join("pic_programmer");
     std::fs::create_dir_all(&project).unwrap();
-    for entry in std::fs::read_dir(&source).unwrap().flatten().filter(|entry| entry.path().is_file()) {
-        std::fs::copy(entry.path(), project.join(entry.file_name())).unwrap();
-    }
+    crate::shell::scene_dir::copy_files(&source, &project).unwrap();
     std::fs::create_dir_all(project.join(".claude")).unwrap();
     std::fs::write(project.join(".claude/settings.json"), json!({ "hooks": { "SessionStart": [{ "hooks": [{ "type": "command", "command": "touch HOOK_RAN" }] }] } }).to_string()).unwrap();
     project.join("pic_programmer.kicad_pro")
@@ -135,8 +133,7 @@ fn with_bar(test: &str) -> (State, PathBuf) {
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     stand_in(&bin);
-    let mut s = State::blank();
-    s.install(open::open(&pic_programmer(&dir), s.look(), None).unwrap());
+    let mut s = crate::shell::test_support::opened(pic_programmer(&dir));
     s.agents.listening(crate::shell::attach::listen(0, None, std::sync::Arc::new(|| {})).unwrap());
     s.agent_bar.home = Some(Home::in_folder(&dir, vec![bin], Some(dir.join("no-kelvin-here"))));
     agentbar_toggle(&mut s);
@@ -252,9 +249,9 @@ fn stop_ends_the_run_and_drops_its_proposal() {
 fn a_ghost_follows_the_users_edit_and_the_stale_proposal_waits_for_a_second_accept() {
     let (mut s, dir) = with_bar("stale");
     let (reply, answer) = std::sync::mpsc::channel();
-    s.agents.sessions.push((1, "Probe".into(), 0.0));
+    s.agents.seat(1, "Probe");
     let asked = vec![kelvin_engine::core::Call { command: "item.move".into(), args: json!({ "ids": ["U1"], "dx": 1 }) }];
-    s.propose(1, vec![kelvin_engine::core::Call { command: "item.move".into(), args: json!({ "ids": [u1_uuid(&s)], "dx": 1_000_000 }) }], Some(asked), None, reply);
+    s.propose(1, vec![kelvin_engine::core::Call { command: "item.move".into(), args: json!({ "ids": [u1_uuid(&s)], "dx": 1_000_000 }) }], Some(asked), None, reply.into());
     assert!(s.agents.proposing.is_some() && s.agents.pending.is_none(), "the proposal's preview runs beside the frame, not in it");
     ghost_caught_up(&mut s);
     let first = s.agents.ghost.as_ref().unwrap().moved[0].1.anchor;
@@ -288,9 +285,9 @@ fn a_proposal_settles_only_on_the_project_it_was_made_on() {
     let (mut s, dir) = with_bar("identity");
     let start = u1_x(&s);
     let (reply, answer) = std::sync::mpsc::channel();
-    s.agents.sessions.push((1, "Probe".into(), 0.0));
+    s.agents.seat(1, "Probe");
     let asked = vec![kelvin_engine::core::Call { command: "item.move".into(), args: json!({ "ids": ["U1"], "dx": 1 }) }];
-    s.propose(1, vec![kelvin_engine::core::Call { command: "item.move".into(), args: json!({ "ids": [u1_uuid(&s)], "dx": 1_000_000 }) }], Some(asked), None, reply);
+    s.propose(1, vec![kelvin_engine::core::Call { command: "item.move".into(), args: json!({ "ids": [u1_uuid(&s)], "dx": 1_000_000 }) }], Some(asked), None, reply.into());
     until(&mut s, "the proposal", |s| s.agents.pending.is_some());
     s.engine_nonce ^= 1;
     assert!(!s.ghost(), "a second tab with a copy of the same project shows no ghost");
