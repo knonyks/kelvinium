@@ -437,6 +437,18 @@ fn spice_netlists_follow_the_order_the_variant_and_the_grounds_of_the_kicad_vers
 }
 
 #[test]
+fn a_library_footprint_keeps_the_header_of_kicad_11_and_every_line_that_was_not_edited() {
+    let source = include_str!("../../tests/data/kicad11/R_0402_1005Metric.kicad_mod");
+    let mut footprint = crate::pcb::parse_footprint(source).expect("a footprint");
+    assert_eq!((footprint.pads.len(), footprint.file_format_version_at_load), (2, 20261031));
+    assert_eq!(crate::pcb::write_footprint(&footprint), source);
+    footprint.keywords = "changed".to_owned();
+    assert_eq!(crate::pcb::write_footprint(&footprint), source.replace("(tags \"resistor\")", "(tags \"changed\")"));
+    let two = source.trim_end().strip_suffix(')').expect("the end").to_owned() + "(footprint \"B\"))";
+    assert!(crate::pcb::parse_footprint(&two).is_err());
+}
+
+#[test]
 fn a_package_that_repeats_its_model_for_each_unit_gets_the_wrapper_subcircuit_of_kicad_11() {
     use crate::sch::netlist::spice::{OPTION_SIM_COMMAND, SpiceExporter};
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");

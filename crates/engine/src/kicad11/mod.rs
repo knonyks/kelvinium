@@ -1,5 +1,6 @@
 mod alternate;
 mod bold;
+mod library;
 mod merge;
 mod pin_map;
 mod rule_area;
@@ -28,6 +29,7 @@ pub(crate) use view::Kind;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Origin {
     kind: Kind,
+    library: Option<String>,
     original: String,
     renamed: String,
     base: String,
@@ -71,6 +73,7 @@ fn lf(source: &str) -> String {
 pub(crate) struct View {
     pub text: String,
     kind: Kind,
+    unwrapped: Option<String>,
     renamed: String,
     bold: bool,
     unseen: Vec<Unseen>,
@@ -84,7 +87,9 @@ impl View {
         if version <= ten || version > eleven {
             return Ok(None);
         }
-        let renamed = view::rename(&lf(source), kind)?;
+        let file = lf(source);
+        let unwrapped = if kind == Kind::Footprint { library::unwrap(&file)? } else { None };
+        let renamed = view::rename(unwrapped.as_deref().unwrap_or(&file), kind)?;
         let mut text = view::hide(&renamed, kind, ten)?;
         let bold = version >= bold::VERSION;
         if bold {
@@ -96,11 +101,15 @@ impl View {
         read_marks(&tree, &mut marks);
         marks.pin_maps = PinMaps::read(&tree);
         marks.rule_areas = rule_area::read(&tree);
-        Ok(Some(View { text, kind, renamed, bold, unseen, marks }))
+        Ok(Some(View { text, kind, unwrapped, renamed, bold, unseen, marks }))
     }
 
     pub(crate) fn origin(self, source: &str, base: String) -> Origin {
-        Origin { kind: self.kind, original: lf(source), renamed: self.renamed, base, bold: self.bold, unseen: self.unseen, marks: self.marks }
+        let (original, library) = match self.unwrapped {
+            Some(unwrapped) => (unwrapped, Some(lf(source))),
+            None => (lf(source), None),
+        };
+        Origin { kind: self.kind, library, original, renamed: self.renamed, base, bold: self.bold, unseen: self.unseen, marks: self.marks }
     }
 }
 
@@ -123,12 +132,13 @@ impl Origin {
 
     pub(crate) fn save(&self, written: String, mode: FormatMode) -> String {
         if written == self.base {
-            return self.original.clone();
+            return self.library.as_ref().unwrap_or(&self.original).clone();
         }
         let stored = |text: &str| if self.bold { bold::unbake(text, self.kind) } else { text.to_owned() };
         let merged = merge::merge(&self.renamed, &stored(&self.base), &stored(&written), self.kind, mode)
             .expect("the original and both written texts parsed when the file was opened or written");
-        view::restore(&merged, &self.original, self.kind, mode).expect("the merged text is balanced")
+        let restored = view::restore(&merged, &self.original, self.kind, mode).expect("the merged text is balanced");
+        if self.library.is_some() { library::wrap(&restored, mode).expect("the restored text is balanced") } else { restored }
     }
 }
 
@@ -136,12 +146,14 @@ impl Origin {
 pub enum ViewError {
     Syntax(ParseError),
     ScaledFootprint,
+    FootprintCount(usize),
 }
 
 impl std::fmt::Display for ViewError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ViewError::Syntax(error) => write!(f, "syntax error: {error}"),
+            ViewError::FootprintCount(count) => write!(f, "this KiCad 11 footprint file holds {count} footprints, and Kelvin reads files that hold one"),
             ViewError::ScaledFootprint => write!(f, "this KiCad 11 file has a scaled footprint with a text box, dimension, table, barcode, ellipse, trapezoid or custom pad, or padstack, which Kelvin cannot scale yet"),
         }
     }
