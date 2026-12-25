@@ -425,7 +425,7 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
                 let base_of = |name: &str| symbol.fields.iter().find(|f| f.display_name() == name).map(|f| f.text.text.clone());
                 let alternate = variant.symbol_override.iter().flat_map(|_| {
                     let resolved = symbol.fields.iter().map(|f| f.display_name()).filter(|name| !variant.fields.contains_key(name)).filter_map(|name| Some((variant.field(&name)?.clone(), name)));
-                    let own = variant.alternate.iter().filter(|(name, _)| base_of(name).is_none() && !variant.fields.contains_key(name)).map(|(name, text)| (text.clone(), name.clone()));
+                    let own = variant.alternate.iter().flatten().filter(|(name, _)| base_of(name).is_none() && !variant.fields.contains_key(name)).map(|(name, text)| (text.clone(), name.clone()));
                     resolved.collect::<Vec<_>>().into_iter().chain(own.collect::<Vec<_>>())
                 });
                 let mut xfields: Option<XNode> = None;

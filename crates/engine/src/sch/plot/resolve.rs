@@ -235,7 +235,7 @@ impl PlotContext<'_> {
     }
 
     pub fn lib_symbol(&self, symbol: &Symbol) -> Option<&LibSymbol> {
-        self.screen().lib_symbols.get(&symbol.sch_symbol_library_name())
+        crate::kicad11::effective_lib_symbol(&self.screen().lib_symbols, symbol, self.instance_path(), self.variant())
     }
 
     fn instance_path(&self) -> &KiidPath {

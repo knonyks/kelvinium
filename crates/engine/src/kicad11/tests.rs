@@ -429,6 +429,25 @@ fn netlists_of_a_kicad_11_schematic_resolve_the_chosen_variant_as_kicad_11_does(
 }
 
 #[test]
+fn a_variant_plots_its_replacement_symbol_as_kicad_11_draws_it() {
+    use crate::jobs::{ExportSchPlot, SchPlotFormat};
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let dir = folder("sym-override-plot");
+    let file = dir.join("sym_override.kicad_sch");
+    std::fs::copy(data.join("sym_override.kicad_sch"), &file).expect("the schematic is copied");
+    let mut job = ExportSchPlot::new(SchPlotFormat::Svg);
+    job.plot.filename = file.to_string_lossy().into_owned();
+    job.plot.plot_drawing_sheet = false;
+    job.plot.variant = "V".to_owned();
+    job.base.output_path = format!("{}/", dir.display());
+    crate::sch::plot::job::run_export(&job).expect("an SVG plot");
+    let norm = |svg: String| svg.lines().filter(|line| !line.starts_with("<title>")).map(|line| line.replace("stroke-opacity:1.0000;", "stroke-opacity:1;").replace("stroke-dasharray:none;", "") + "\n").collect::<String>();
+    let written = norm(std::fs::read_to_string(dir.join("sym_override.svg")).unwrap_or_default());
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(written, norm(std::fs::read_to_string(data.join("sym_override-V.svg")).expect("the KiCad 11 plot")));
+}
+
+#[test]
 fn schematic_and_symbol_ellipses_plot_as_kicad_11_draws_them_and_save_as_ellipses_after_a_turn() {
     use crate::jobs::{ExportSchPlot, SchPlotFormat};
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
