@@ -52,11 +52,11 @@ impl<'a> Netlist<'a> {
     }
 
     pub fn footprint(&self, s: SymbolRef<'a>, sheet: usize) -> String {
-        self.design.symbol_text(s.0, s.2, &self.raw_field(s, sheet, FieldId::Footprint), sheet, 0)
+        self.design.symbol_text_in_variant(s.0, s.2, &self.raw_field(s, sheet, FieldId::Footprint), sheet, self.export_variant(), 0)
     }
 
     pub fn value(&self, s: SymbolRef<'a>, sheet: usize) -> String {
-        self.design.symbol_text(s.0, s.2, &self.raw_field(s, sheet, FieldId::Value), sheet, 0)
+        self.design.symbol_text_in_variant(s.0, s.2, &self.raw_field(s, sheet, FieldId::Value), sheet, self.export_variant(), 0)
     }
 
     pub fn export_variant(&self) -> &str {

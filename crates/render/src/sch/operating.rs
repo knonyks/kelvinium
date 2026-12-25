@@ -7,7 +7,7 @@ use kelvin_engine::sch::connectivity::items::ItemType;
 use kelvin_engine::sch::field::FieldId;
 use kelvin_engine::sch::hierarchy::Schematic;
 use kelvin_engine::sch::common::unescape_string;
-use kelvin_engine::sch::netlist::spice::{convert_to_spice_markup, symbol_model_input};
+use kelvin_engine::sch::netlist::spice::{convert_to_spice_markup, spice_net_name, symbol_model_input};
 use kelvin_engine::sch::operating_point::{SimProject, model_pin_signals};
 use kelvin_engine::sch::screen::SchItem;
 use kelvin_engine::sim::spice_value::{PFX_NONE, SpiceValue, SpiceValueFormat};
@@ -17,8 +17,9 @@ use super::settings::SchematicSettings;
 
 const PRECISION: i32 = 3;
 
-fn get_operating_point(values: &HashMap<String, f64>, name: &str, range: &str) -> String {
-    let spice_name = convert_to_spice_markup(&name.to_lowercase());
+fn get_operating_point(values: &HashMap<String, f64>, name: &str, range: &str, kicad11: bool) -> String {
+    let name = name.to_lowercase();
+    let spice_name = if kicad11 { spice_net_name(&name, true) } else { convert_to_spice_markup(&name) };
     if spice_name == "gnd" || spice_name == "0" {
         return String::new();
     }
@@ -42,6 +43,7 @@ pub struct OperatingOverlay {
 pub fn operating_point_overlay(schematic: &Schematic, settings: &SchematicSettings, values: &HashMap<String, f64>) -> Vec<OperatingOverlay> {
     with_graph(schematic, settings, |graph| {
         let design = graph.design;
+        let kicad11 = schematic.is_kicad11();
         let mut sheets = vec![OperatingOverlay::default(); design.sheets.len()];
         let project_dir = schematic.screens.get(schematic.top_levels[0].screen).and_then(|root| root.file.parent()).filter(|dir| !dir.as_os_str().is_empty());
         let sim_project = SimProject { dir: project_dir, text_vars: &design.text_vars };
@@ -58,7 +60,7 @@ pub fn operating_point_overlay(schematic: &Schematic, settings: &SchematicSettin
                     continue;
                 }
                 if symbol.pins.len() == 2 {
-                    let text = get_operating_point(values, reference, "~A");
+                    let text = get_operating_point(values, reference, "~A", kicad11);
                     if shown(&text) {
                         overlay.currents.insert(symbol.pins[0].uuid, text);
                     }
@@ -68,7 +70,7 @@ pub fn operating_point_overlay(schematic: &Schematic, settings: &SchematicSettin
                 let resolve = |text: &str, depth: i32| design.symbol_text(screen_index, symbol, &unescape_string(text), sheet, depth);
                 let input = symbol_model_input(design, screen_index, symbol, sheet, sheet);
                 for (number, signal) in model_pin_signals(&reference, input, Some(&resolve), 0, &sim_project) {
-                    let text = get_operating_point(values, &signal, "~A");
+                    let text = get_operating_point(values, &signal, "~A", kicad11);
                     if let (true, Some(pin)) = (shown(&text), symbol.pins.iter().find(|pin| pin.number == number)) {
                         overlay.currents.insert(pin.uuid, text);
                     }
@@ -76,7 +78,7 @@ pub fn operating_point_overlay(schematic: &Schematic, settings: &SchematicSettin
             }
         }
         for (name, subgraphs) in &graph.net_name_to_subgraphs {
-            let text = get_operating_point(values, name, "~V");
+            let text = get_operating_point(values, name, "~V", kicad11);
             if !shown(&text) {
                 continue;
             }

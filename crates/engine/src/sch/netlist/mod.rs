@@ -233,7 +233,7 @@ impl<'a> Netlist<'a> {
     }
 
     pub fn is_kicad11(&self) -> bool {
-        self.loaded.schematic.screens.first().is_some_and(|root| root.screen.kicad11.is_some())
+        self.loaded.schematic.is_kicad11()
     }
 
     pub fn resolve_attribute(&self, s: SymbolRef<'a>, sheet: usize, variant: &str, attribute: Attribute) -> bool {

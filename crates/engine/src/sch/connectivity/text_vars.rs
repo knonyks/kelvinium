@@ -77,10 +77,14 @@ impl<'a> Design<'a> {
     }
 
     pub fn symbol_text(&self, screen: usize, symbol: &Symbol, text: &str, sheet: usize, depth: i32) -> String {
+        self.symbol_text_in_variant(screen, symbol, text, sheet, "", depth)
+    }
+
+    pub fn symbol_text_in_variant(&self, screen: usize, symbol: &Symbol, text: &str, sheet: usize, variant_name: &str, depth: i32) -> String {
         if !has_text_vars(text) {
             return text.to_string();
         }
-        let resolver = |token: &mut String| self.resolve_symbol_var(screen, symbol, sheet, token, depth + 1);
+        let resolver = |token: &mut String| self.resolve_symbol_var_in_variant(screen, symbol, sheet, token, variant_name, depth + 1);
         let mut depth = depth;
         resolve_text_vars(text, Some(&resolver), &mut depth)
     }
@@ -114,6 +118,9 @@ impl<'a> Design<'a> {
             if same_no_case(token, &name) {
                 *token = if field.id == FieldId::Reference {
                     self.symbol_ref(screen, symbol, sheet, true)
+                } else if self.schematic.is_kicad11() {
+                    let text = field_variant.and_then(|variant| variant.field(&name)).unwrap_or(&field.text.text);
+                    self.symbol_text_in_variant(screen, symbol, text, sheet, variant_name, depth + 1)
                 } else if let Some(value) = field_variant.and_then(|variant| variant.field(&name)) {
                     value.clone()
                 } else {

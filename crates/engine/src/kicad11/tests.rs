@@ -427,6 +427,16 @@ fn netlists_of_a_kicad_11_schematic_resolve_the_chosen_variant_as_kicad_11_does(
 }
 
 #[test]
+fn spice_netlists_follow_the_order_the_variant_and_the_grounds_of_the_kicad_version_that_wrote_the_file() {
+    use crate::jobs::SchNetlistFormat;
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    for (name, variants, expected) in [("spice", vec!["V".to_owned()], "spice-V.cir"), ("spice", vec![], "spice.cir"), ("spice_10", vec!["V".to_owned()], "spice_10-V.cir")] {
+        let written = crate::sch::netlist::export_file(&data.join(format!("{name}.kicad_sch")), SchNetlistFormat::Spice, &variants).expect("a netlist");
+        assert_eq!(written, std::fs::read_to_string(data.join(expected)).expect("the KiCad netlist"), "{expected}");
+    }
+}
+
+#[test]
 fn a_bill_of_materials_shows_the_flags_of_the_symbols_and_not_of_their_rule_areas_as_kicad_11_does() {
     use crate::jobs::{ExportSchBom, Job};
     let dir = folder("rule-area-bom");

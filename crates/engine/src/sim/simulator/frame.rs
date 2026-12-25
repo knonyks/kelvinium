@@ -168,6 +168,9 @@ fn net_names(exporter: &SpiceExporter, sim_type: SimType, options: u32) -> Vec<S
         return Vec::new();
     }
     let unconnected = "unconnected-(".replace('(', "_");
+    if exporter.is_kicad11() {
+        return exporter.nets().iter().filter(|name| !name.eq_ignore_ascii_case("GND") && *name != "0" && !name.starts_with(&unconnected)).cloned().collect();
+    }
     exporter
         .nets()
         .iter()

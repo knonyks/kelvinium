@@ -1,4 +1,4 @@
-// Port of KiCad 10.0.8 eeschema/netlist_exporters/netlist_exporter_spice.cpp.
+// Port of KiCad 10.0.8 eeschema/netlist_exporters/netlist_exporter_spice.cpp, with the order, variant, exclusions and ground names of KiCad 11.0.0-rc1 for KiCad 11 schematics.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io::Write;
@@ -7,11 +7,12 @@ use std::path::PathBuf;
 use crate::font::markup;
 use crate::sch::common::unescape_string;
 use crate::sch::connectivity::design::Design;
-use crate::sch::field::FieldId;
+use crate::sch::field::{Field, FieldId};
 use crate::sch::label::{LabelKind, LabelShape};
 use crate::sch::lib_symbol::{LibItem, LibSymbol};
 use crate::sch::screen::SchItem;
 use crate::sch::symbol::Symbol;
+use crate::sch::variants::Attribute;
 use crate::sim::generator::{SpiceGenerator, SpiceItem};
 use crate::sim::ibis::ibis_device;
 use crate::sim::lib_mgr::{SimLibMgr, SymbolModelInput, sim_environment};
@@ -97,7 +98,7 @@ fn prepare_ibis_cache() -> Option<PathBuf> {
     Some(cache_dir)
 }
 
-pub fn convert_to_spice_markup(net_name: &str) -> String {
+fn plain_net_name(net_name: &str) -> String {
     fn convert(node: &markup::Node, out: &mut String) {
         if !node.is_root() {
             if node.kind == markup::NodeKind::Overbar {
@@ -113,17 +114,36 @@ pub fn convert_to_spice_markup(net_name: &str) -> String {
     }
     let mut name = String::new();
     convert(&markup::parse(net_name), &mut name);
-    let mut name: String = name.chars().map(|c| if "%(),[]<>~ ".contains(c) { '_' } else { c }).collect();
+    name.chars().map(|c| if "%(),[]<>~ ".contains(c) { '_' } else { c }).collect()
+}
+
+fn without_comment(name: String) -> String {
+    if name.starts_with("//") { name.replacen("//", "/root/", 1) } else { name }
+}
+
+fn kicad11_net_name(net_name: &str) -> String {
+    let literal_slash = unescape_string(net_name.rsplit('/').next().unwrap_or_default()).contains('/');
+    let name = plain_net_name(&unescape_string(net_name));
+    let local = name.rsplit('/').next().unwrap_or_default();
+    if !literal_slash && (local == "0" || local.eq_ignore_ascii_case("gnd")) && !name.ends_with(&format!("//{local}")) {
+        return local.to_string();
+    }
+    without_comment(name)
+}
+
+pub fn convert_to_spice_markup(net_name: &str) -> String {
+    let mut name = plain_net_name(net_name);
     if name.ends_with("/0") && !name.ends_with("//0") {
         name = "0".to_string();
     }
     if name.eq_ignore_ascii_case("/gnd") {
         name = name[1..].to_string();
     }
-    if name.starts_with("//") {
-        name = name.replacen("//", "/root/", 1);
-    }
-    name
+    without_comment(name)
+}
+
+pub fn spice_net_name(net_name: &str, kicad11: bool) -> String {
+    if kicad11 { kicad11_net_name(net_name) } else { convert_to_spice_markup(&unescape_string(net_name)) }
 }
 
 pub fn symbol_model_input<'s>(d: &Design, screen: usize, symbol: &'s Symbol, sheet: usize, current_sheet: usize) -> SymbolModelInput<'s> {
@@ -197,8 +217,23 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
         self
     }
 
+    fn variant(&self) -> &'a str {
+        self.n.loaded.schematic.variants.get_current_variant()
+    }
+
+    fn shown(&self, s: SymbolRef<'a>, field: &Field, sheet: usize, variant: &str) -> String {
+        let d = self.n.design;
+        let own = if variant.is_empty() { None } else { s.2.get_field_text(&field.display_name(), Some(&d.sheets[sheet].path), variant) };
+        d.symbol_text_in_variant(s.0, s.2, &unescape_string(own.as_deref().unwrap_or(&field.text.text)), sheet, self.n.export_variant(), 0)
+    }
+
     fn sheet_list(&self) -> Vec<usize> {
         let d = self.n.design;
+        if self.n.is_kicad11() {
+            let root = self.sheet_root.map_or(&[][..], |root| &d.sheets[root].path.0);
+            let excluded = |sheet| self.n.sheet_attribute(sheet, self.variant(), Attribute::ExcludedFromSim);
+            return self.n.hierarchy().filter(|&sheet| d.sheets[sheet].path.0.starts_with(root) && !excluded(sheet)).collect();
+        }
         match self.sheet_root {
             None => self.n.hierarchy().filter(|&sheet| !d.excluded_from_sim(sheet)).collect(),
             Some(root) => {
@@ -232,6 +267,10 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
 
     pub fn directives(&self) -> &[String] {
         &self.directives
+    }
+
+    pub fn is_kicad11(&self) -> bool {
+        self.n.is_kicad11()
     }
 
     pub fn nets(&self) -> &BTreeSet<String> {
@@ -321,10 +360,15 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
         if prepare_ibis_cache().is_none() {
             return;
         }
+        let rc1 = self.n.is_kicad11();
         for sheet in self.sheet_list() {
-            for s in self.n.sheet_symbols(sheet) {
+            for s in if rc1 { self.n.sheet_symbols_by_uuid(sheet) } else { self.n.sheet_symbols(sheet) } {
+                let excluded = self.n.resolve_attribute(s, sheet, self.variant(), Attribute::ExcludedFromSim);
+                if rc1 && excluded {
+                    continue;
+                }
                 let Some(lib) = self.n.find_next_symbol(&mut references_found, s, sheet) else { continue };
-                if self.n.resolve_excluded_from_sim(s.0, s.2, sheet) {
+                if excluded {
                     continue;
                 }
                 if let Err(error) = self.read_item(s, lib, sheet, &mut ref_names, &mut nc_counter) {
@@ -344,7 +388,7 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
             let text = if field.id == FieldId::Reference {
                 reference.clone()
             } else {
-                d.symbol_text(screen, symbol, &unescape_string(&field.text.text), sheet, 0)
+                self.shown(s, field, sheet, self.variant())
             };
             item.fields.push(SimField::new(&field.display_name(), &text));
         }
@@ -361,7 +405,7 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
                 let text = if !merged_sim_pins.is_empty() && name == SIM_PINS_FIELD {
                     merged_sim_pins.clone()
                 } else {
-                    d.symbol_text(screen, symbol, &unescape_string(&field.text.text), sheet, 0)
+                    self.shown(s, field, sheet, self.variant())
                 };
                 fields.push(SimField::new(&name, &text));
             }
@@ -427,7 +471,6 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
         if lib.unit_count <= 1 {
             return String::new();
         }
-        let d = self.n.design;
         let reference = self.n.reference(s, sheet);
         let mut pin_list: Vec<(String, String)> = Vec::new();
         let mut pin_numbers = HashSet::new();
@@ -441,7 +484,7 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
         };
         let pins_text = |other: SymbolRef<'a>, sheet: usize| {
             let symbol = other.2;
-            symbol.field_by_name(SIM_PINS_FIELD).map(|index| d.symbol_text(other.0, symbol, &unescape_string(&symbol.fields[index].text.text), sheet, 0))
+            symbol.field_by_name(SIM_PINS_FIELD).map(|index| self.shown(other, &symbol.fields[index], sheet, self.n.export_variant()))
         };
         if let Some(text) = pins_text(s, sheet) {
             parse_pins(&text);
@@ -464,7 +507,7 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
             Some(port) => port.name.as_str(),
             None => net_name,
         };
-        let name = convert_to_spice_markup(&unescape_string(net_name));
+        let name = spice_net_name(net_name, self.n.is_kicad11());
         if name.is_empty() {
             let name = format!("NC-{nc_counter}");
             *nc_counter += 1;

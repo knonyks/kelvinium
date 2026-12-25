@@ -111,7 +111,7 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
             "" => None,
             variant => s.2.get_field_text(&field.display_name(), Some(&self.n.design.sheets[sheet].path), variant),
         };
-        self.shown(s, raw.as_deref().unwrap_or(&field.text.text), sheet)
+        self.n.design.symbol_text_in_variant(s.0, s.2, raw.as_deref().unwrap_or(&field.text.text), sheet, &self.export_variant, 0)
     }
 
     fn mandatory_shown(&self, s: SymbolRef<'a>, id: FieldId, sheet: usize) -> String {

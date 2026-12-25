@@ -250,6 +250,10 @@ pub fn copy_item_variant(item: &mut SchItem, source: &str, new: &str) -> bool {
 }
 
 impl Schematic {
+    pub fn is_kicad11(&self) -> bool {
+        self.screens.first().is_some_and(|root| root.screen.kicad11.is_some())
+    }
+
     pub fn screen_variant_names(&self) -> BTreeSet<String> {
         self.screens.iter().flat_map(|loaded| screen_variant_names(&loaded.screen)).collect()
     }

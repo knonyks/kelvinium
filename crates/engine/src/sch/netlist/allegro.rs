@@ -116,7 +116,7 @@ impl<'a> Netlist<'a> {
                 if let Some(field) = s.2.fields.iter().find(|f| f.display_name().eq_ignore_ascii_case(name)) {
                     let raw = self.variant_text(s, sheet, field);
                     let text = if field.show_name { format!("{}: {raw}", field.display_name()) } else { raw };
-                    let text = self.design.symbol_text(s.0, s.2, &text, sheet, 0);
+                    let text = self.design.symbol_text_in_variant(s.0, s.2, &text, sheet, self.export_variant(), 0);
                     if !text.is_empty() {
                         return format_text(&text);
                     }

@@ -16,7 +16,7 @@ use crate::sch::connectivity::design::unit_sub_reference;
 use crate::sch::field::{Field, FieldId, SHEET_MANDATORY_FIELDS};
 use crate::sch::label::{Label, LabelKind, LabelShape};
 use crate::sch::lib_symbol::LibSymbol;
-use crate::sch::netlist::spice::{convert_to_spice_markup, model_pin_numbers};
+use crate::sch::netlist::spice::{convert_to_spice_markup, model_pin_numbers, spice_net_name};
 use crate::sch::operating_point::{SimProject, operating_point_pin, shown_operating_point};
 use crate::sch::screen::SchItem;
 use crate::sch::sheet::Sheet;
@@ -64,8 +64,9 @@ const RESOLVE_TEXT_RECURSION_DEPTH: i32 = 6;
 
 use crate::ctext::has_text_vars;
 
-fn operating_point(net_name: &str) -> String {
-    let spice_net_name = convert_to_spice_markup(&net_name.to_lowercase());
+fn operating_point(net_name: &str, kicad11: bool) -> String {
+    let net_name = net_name.to_lowercase();
+    let spice_net_name = if kicad11 { spice_net_name(&net_name, true) } else { convert_to_spice_markup(&net_name) };
     if spice_net_name == "gnd" || spice_net_name == "0" { String::new() } else { "--".to_string() }
 }
 
@@ -396,7 +397,7 @@ impl PlotContext<'_> {
         }
         let connection = self.net(label.uuid).filter(|info| info.net.is_some());
         if crate::sch::erc::is_operating_point(token) {
-            *token = connection.and_then(|info| info.net.as_deref()).map_or_else(|| "?".to_string(), operating_point);
+            *token = connection.and_then(|info| info.net.as_deref()).map_or_else(|| "?".to_string(), |net| operating_point(net, self.schematic.is_kicad11()));
             return true;
         }
         if token.contains(':') && self.resolve_cross_reference(token, depth + 1) {

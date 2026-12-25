@@ -1,0 +1,8 @@
+.title KiCad schematic
+.tran 1u 1m
+V1 /in gnd DC 5 
+R3 /in gnd 4k
+RN1 /in GND 6k
+R1 /in /a/0 2.2k
+V2 /in GND DC 9 
+.end
