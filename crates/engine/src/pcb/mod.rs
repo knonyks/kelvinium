@@ -118,11 +118,15 @@ use parser::Parser;
 
 pub const LEGACY_ARC_FORMATTING: i32 = 20210925;
 pub const LEGACY_NET_TIES: i32 = 20220815;
+const EXACT_IMAGE_PPI: i32 = 20260623;
 
 pub fn parse_footprint(source: &str) -> Result<Footprint, PcbError> {
     let Some(view) = view_of(source, Kind::Footprint)? else { return read_footprint(&mut Parser::new(source)) };
     let mut footprint = read_footprint(&mut Parser::new(&view.text))?;
     footprint.file_format_version_at_load = header_version(source).unwrap_or(footprint.file_format_version_at_load);
+    if footprint.file_format_version_at_load >= EXACT_IMAGE_PPI {
+        image::use_exact_ppi(&mut footprint.drawings);
+    }
     let base = footprint_text(&footprint);
     footprint.kicad11 = Some(Arc::new(view.origin(source, base)));
     Ok(footprint)
@@ -169,6 +173,12 @@ pub(crate) fn parse_board_from(source: &str, board: board::Board, piece_bytes: u
     let Some(view) = view_of(source, Kind::Board)? else { return parse_board_text(source, board, piece_bytes) };
     let mut board = parse_board_text(&view.text, board, piece_bytes)?;
     board.file_format_version_at_load = header_version(source).unwrap_or(board.file_format_version_at_load);
+    if board.file_format_version_at_load >= EXACT_IMAGE_PPI {
+        image::use_exact_ppi(&mut board.drawings);
+        for footprint in &mut board.footprints {
+            image::use_exact_ppi(&mut footprint.drawings);
+        }
+    }
     let base = board_text(&board, false);
     board.kicad11 = Some(Arc::new(view.origin(source, base)));
     Ok(board)

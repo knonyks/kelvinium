@@ -9,7 +9,7 @@ use crate::kiid::Kiid;
 use crate::pcb::image::ReferenceImage;
 use crate::pcb::item::Drawing;
 use crate::pcb::layer::PcbLayerId;
-use crate::sch::items::base64_encode;
+use crate::sch::items::{base64_encode, png_ppi};
 
 use super::args::{ArgDef, ArgKind, Args};
 use super::commands::CommandDef;
@@ -56,5 +56,8 @@ pub(super) fn reference_image(bytes: &[u8], pos: V2, layer: PcbLayerId) -> Optio
         data: base64_encode(bytes),
         uuid: Kiid::random(),
         transform_origin_offset: Default::default(),
+        rotation: 0.0,
+        opacity: 1.0,
+        ppi: png_ppi(bytes),
     })
 }
