@@ -13,6 +13,7 @@ pub mod library;
 pub mod lib_mgr;
 pub mod migrate;
 pub mod model;
+pub mod multiunit;
 pub mod ngspice;
 pub mod ngspice_data;
 pub mod peg;

@@ -1,0 +1,9 @@
+.title KiCad schematic
+.include "spice_units.lib"
+.subckt kicad_mu_OPA_2u_28dcd0a8741f0dd5 n3 n2 n1 n5 n6 n7 n8 n4
+X1 n3 n2 n8 n4 n1 OPA
+X2 n5 n6 n8 n4 n7 OPA
+.ends
+XU1 /U1_3 /U1_2 /U1_1 /U1_5 /U1_6 /U1_7 /U1_8 /U1_4 kicad_mu_OPA_2u_28dcd0a8741f0dd5
+XU2 /U2_3 /U2_2 /U2_1 /U2_5 /U2_6 /U2_7 /U2_8 /U2_4 kicad_mu_OPA_2u_28dcd0a8741f0dd5
+.end

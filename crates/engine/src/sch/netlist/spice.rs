@@ -18,7 +18,9 @@ use crate::sim::ibis::ibis_device;
 use crate::sim::lib_mgr::{SimLibMgr, SymbolModelInput, sim_environment};
 use crate::sim::migrate::tokenize;
 use crate::sim::model::{Kind, SIM_NODES_FORMAT_FIELD, SIM_PINS_FIELD, SimField, SimModel, get_field_value};
+use crate::sim::multiunit::{self, SIM_DECOMPOSITION_FIELD, UnitPins};
 use crate::sim::raw_spice::LIB_PARAM;
+use crate::sim::types::Type;
 use crate::sim::xspice_parser::{Rule as XspiceRule, parse_node_sequence};
 use crate::sim::{Reporter, Severity, SimError, files};
 
@@ -64,6 +66,7 @@ pub struct SpiceExporter<'n, 'a> {
     directives: Vec<String>,
     raw_includes: BTreeSet<String>,
     model_names: HashSet<String>,
+    unwritten_wrappers: HashSet<String>,
     nets: BTreeSet<String>,
     ports: Option<BTreeMap<String, PortInfo>>,
     current_sheet: usize,
@@ -204,6 +207,7 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
             directives: Vec::new(),
             raw_includes: BTreeSet::new(),
             model_names: HashSet::new(),
+            unwritten_wrappers: HashSet::new(),
             nets: BTreeSet::new(),
             ports: model.then(BTreeMap::new),
             current_sheet: 0,
@@ -285,7 +289,9 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
         self.write_head(&mut out);
         self.write_includes(&mut out, options);
         for (item, model) in &self.items {
-            if model.is_enabled() {
+            if model.is_enabled() && self.unwritten_wrappers.remove(&item.model_name) {
+                out.push_str(&model.spice_code);
+            } else if model.is_enabled() {
                 out.push_str(&SpiceGenerator::new(model).model_line(item));
             }
         }
@@ -354,6 +360,7 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
         self.nets.clear();
         self.items.clear();
         self.model_names.clear();
+        self.unwritten_wrappers.clear();
         let mut ref_names = HashSet::new();
         let mut nc_counter = 1;
         let mut references_found = HashSet::new();
@@ -395,7 +402,8 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
         item.ref_name = reference.clone();
         ref_names.insert(item.ref_name.clone());
 
-        let merged_sim_pins = self.collect_merged_sim_pins(s, lib, sheet);
+        let shared_pins = if self.n.is_kicad11() && lib.unit_count > 1 { self.repeated_shared_pins(s, sheet) } else { None };
+        let merged_sim_pins = if shared_pins.is_some() { String::new() } else { self.collect_merged_sim_pins(s, lib, sheet) };
         let mut fields = Vec::new();
         for field in symbol.ordered_fields() {
             let name = field.display_name();
@@ -416,10 +424,20 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
         let resolve = |text: &str, depth: i32| d.symbol_text(screen, symbol, &unescape_string(text), current_sheet, depth);
         let lib_model = self.lib_mgr.create_symbol_model(input, Some(&resolve), 0, &mut self.reporter)?;
         item.base_model_name = lib_model.name;
-        let model = lib_model.model;
-        let generator = SpiceGenerator::new(&model);
-        let model_name = generator.model_name(&item);
-        item.model_name = if model.requires_spice_model_line(&item.base_model_name) { self.generate_name(&model_name) } else { model_name };
+        let mut model = lib_model.model;
+        if let Some(shared_pins) = shared_pins {
+            if model.get_type() != Type::Subckt || item.base_model_name.is_empty() {
+                return Err(SimError(format!("Symbol '{reference}' uses repeat-per-unit decomposition, which requires a named subcircuit model.")));
+            }
+            let (wrapper, name) = multiunit::wrap(&model, &item.base_model_name, &self.unit_pin_maps(s, sheet)?, &shared_pins)?;
+            model = wrapper;
+            self.unwritten_wrappers.insert(name.clone());
+            item.base_model_name = name.clone();
+            item.model_name = name;
+        } else {
+            let model_name = SpiceGenerator::new(&model).model_name(&item);
+            item.model_name = if model.requires_spice_model_line(&item.base_model_name) { self.generate_name(&model_name) } else { model_name };
+        }
         match model.kind {
             Kind::RawSpice => {
                 let path = model.get_param(LIB_PARAM).value.clone();
@@ -465,6 +483,34 @@ impl<'n, 'a> SpiceExporter<'n, 'a> {
             ii += 1;
         }
         name
+    }
+
+    fn unit_texts(&self, s: SymbolRef<'a>, sheet: usize, name: &str) -> Vec<(i32, String)> {
+        let reference = self.n.reference(s, sheet).to_lowercase();
+        let others = self.n.hierarchy().flat_map(|sheet| self.n.sheet_symbols(sheet).into_iter().map(move |other| (other, sheet)));
+        std::iter::once((s, sheet))
+            .chain(others.filter(|&(other, sheet)| (other.0, other.1) != (s.0, s.1) && self.n.reference(other, sheet).to_lowercase() == reference))
+            .filter_map(|(unit, sheet)| {
+                let field = &unit.2.fields[unit.2.field_by_name(name)?];
+                Some((unit.2.unit, self.shown(unit, field, sheet, self.variant())))
+            })
+            .collect()
+    }
+
+    fn repeated_shared_pins(&self, s: SymbolRef<'a>, sheet: usize) -> Option<Vec<String>> {
+        let texts = self.unit_texts(s, sheet, SIM_DECOMPOSITION_FIELD);
+        multiunit::repeated_shared_pins(&texts.iter().find(|(_, text)| !text.is_empty())?.1)
+    }
+
+    fn unit_pin_maps(&self, s: SymbolRef<'a>, sheet: usize) -> Result<Vec<UnitPins>, SimError> {
+        let reference = self.n.reference(s, sheet);
+        let mut maps: BTreeMap<i32, UnitPins> = BTreeMap::new();
+        for (unit, text) in self.unit_texts(s, sheet, SIM_PINS_FIELD) {
+            if !maps.contains_key(&unit) {
+                maps.insert(unit, UnitPins { unit, pins: multiunit::unit_pins(&text, &reference)? });
+            }
+        }
+        Ok(maps.into_values().filter(|map| !map.pins.is_empty()).collect())
     }
 
     fn collect_merged_sim_pins(&self, s: SymbolRef<'a>, lib: &LibSymbol, sheet: usize) -> String {

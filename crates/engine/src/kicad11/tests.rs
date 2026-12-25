@@ -437,6 +437,20 @@ fn spice_netlists_follow_the_order_the_variant_and_the_grounds_of_the_kicad_vers
 }
 
 #[test]
+fn a_package_that_repeats_its_model_for_each_unit_gets_the_wrapper_subcircuit_of_kicad_11() {
+    use crate::sch::netlist::spice::{OPTION_SIM_COMMAND, SpiceExporter};
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let (written, errors) = crate::sch::netlist::with_netlist(&data.join("spice_units.kicad_sch"), |netlist| {
+        let mut exporter = SpiceExporter::new(netlist, false);
+        Ok((exporter.write_netlist(OPTION_SIM_COMMAND), exporter.reporter.messages.into_iter().map(|(_, text)| text).collect::<Vec<_>>()))
+    })
+    .expect("a schematic");
+    assert_eq!(errors, ["Shared pin 'XX' is not a pin of model 'OPA'."]);
+    let include = format!("{}/spice_units.lib", data.display()).replace('\\', "/");
+    assert_eq!(written.replace(&include, "spice_units.lib"), std::fs::read_to_string(data.join("spice_units.cir")).expect("the KiCad netlist"));
+}
+
+#[test]
 fn a_bill_of_materials_shows_the_flags_of_the_symbols_and_not_of_their_rule_areas_as_kicad_11_does() {
     use crate::jobs::{ExportSchBom, Job};
     let dir = folder("rule-area-bom");

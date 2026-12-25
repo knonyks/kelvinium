@@ -1,0 +1,5 @@
+.subckt OPA IP IN VP VN OUT
+R1 IP IN 1Meg
+E1 OUT 0 IP IN 1e5
+R2 VP VN 10k
+.ends
