@@ -26,7 +26,7 @@ impl Frame {
     pub fn of(s: &State, window: [f32; 2]) -> Frame {
         let rail = super::dock::rail_of(s);
         let r = super::dock::resolved(s, window, rail);
-        Frame { window, sidebar: r.sidebar, inspector: r.inspector, dock: r.dock, rail, tabs: super::workspace::tab_strip::height(s), entry: s.tour_entry_row().max(s.whats_new_row()) }
+        Frame { window, sidebar: r.sidebar, inspector: r.inspector, dock: r.dock, rail, tabs: super::workspace::tab_strip::height(s), entry: s.tour_entry_row().max(s.whats_new_row()) + super::professional::above_canvas(s) }
     }
 
     pub fn bar_x(&self) -> f32 {

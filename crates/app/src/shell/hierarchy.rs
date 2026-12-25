@@ -7,7 +7,7 @@ use super::palette::Target;
 use super::chrome::{face, glide, hovered, icon_button, panel, weighted};
 use super::keymap::Action;
 use super::sheets::{SheetEntry, Sheets};
-use super::{List, State, icons};
+use super::{List, State, View, icons};
 use crate::theme::{Colors, motion, radius, space, text as ty};
 
 pub const WIDTH: f32 = 240.0;
@@ -98,7 +98,10 @@ fn sheet_row(entries: &[SheetEntry], index: usize, current: bool, collapsed: &Ha
         .role("button")
         .label(format!("Open sheet {}", entry.name))
         .help(entry.path.clone())
-        .on_press(move |s: &mut State| s.go_to_sheet(index))
+        .on_press(move |s: &mut State| {
+            s.set_view(View::Schematic);
+            s.go_to_sheet(index);
+        })
         .on_secondary_press({
             let path = entry.path.clone();
             move |s: &mut State, at, _| row_menu(s, &path, [at.x, at.y])

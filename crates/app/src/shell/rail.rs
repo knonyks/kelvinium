@@ -51,6 +51,8 @@ enum Slot {
 
 const DROP_ORDER: [Slot; 12] = [Slot::Tool, Slot::Update, Slot::Keymap, Slot::Author, Slot::UndoCaps, Slot::LastAction, Slot::Page, Slot::JobsText, Slot::Origin, Slot::ZoomLabel, Slot::Grid, Slot::Zoom];
 
+const PANELS_W: f32 = 64.0;
+
 fn fit(widths: &[(Slot, f32)], room: f32) -> Vec<Slot> {
     let mut kept: Vec<Slot> = widths.iter().map(|(slot, _)| *slot).collect();
     let width_of = |slot: Slot| widths.iter().find(|(s, _)| *s == slot).map_or(0.0, |(_, w)| *w);
@@ -295,7 +297,8 @@ pub fn view(s: &State, frame: &Frame) -> El {
         widths.push((Slot::Edited, measured("rail-edited", est(saved))));
     }
     widths.iter_mut().for_each(|(_, w)| *w += GAP);
-    let room = frame.free()[2] - PAD_L - PAD_R + GAP;
+    let panels = if super::professional::arranges(s) { PANELS_W } else { 0.0 };
+    let room = frame.free()[2] - PAD_L - PAD_R + GAP - panels;
     let kept = fit(&widths, room);
     let has = |slot: Slot| kept.contains(&slot);
     let mut items: Vec<El> = Vec::new();
@@ -425,6 +428,7 @@ pub fn view(s: &State, frame: &Frame) -> El {
         }
         items.push(slot);
     }
+    items.extend(super::professional::panels_button(s));
     if s.engine.is_some() && has(Slot::Edited) {
         let saved_lit = super::feedback::saved_lit(s);
         items.push(mark(text(saved).font(ty::LABEL).color(c.ink_muted), saved_lit, c).key("rail-edited"));

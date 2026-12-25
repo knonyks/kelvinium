@@ -10,11 +10,9 @@ use super::{Group, Hit, Target, disabled};
 #[derive(Clone, Copy)]
 pub enum Item {
     A(&'static str),
-    L(&'static str, &'static str),
-    N(&'static str),
+    L(&'static str, &'static str), N(&'static str),
     S(&'static str, &'static [Item]),
-    Sep,
-    Close,
+    Sep, Close,
     Language,
     Plugins,
     Layouts,
@@ -925,12 +923,8 @@ pub const GERBVIEW: &[Menu] = &[
     HELP,
 ];
 
-pub const NOT_IN_KELVIN: &str = "Kelvin does not have this command yet.";
-
 pub fn bar(s: &State) -> &'static [Menu] {
-    if let Some(menus) = professional::bar(s) {
-        return menus;
-    }
+    if let Some(menus) = professional::bar(s) { return menus; }
     match s.ui.view {
         View::Schematic => SCHEMATIC,
         View::Board3d => VIEWER3D,
@@ -984,8 +978,7 @@ pub(in crate::shell) fn menu_rows(s: &State, items: &'static [Item]) -> Vec<Row>
                     rows.push(Row::Submenu { title, rows: sub });
                 }
             }
-            Language => rows.push(language_rows(s)),
-            N(label) => rows.push(Row::Item { label: s.tr(label).to_owned(), keys: Vec::new(), pick: Pick::Run(Target::Menu("")), disabled: Some(NOT_IN_KELVIN), checked: None }),
+            Language => rows.push(language_rows(s)), N(label) => rows.push(Row::Item { label: s.tr(label).to_owned(), keys: Vec::new(), pick: Pick::Run(Target::Menu("")), disabled: Some(professional::NOT_IN_KELVIN), checked: None }),
             Layouts => rows.extend(super::super::layouts::submenu(s)),
             Plugins => {
                 for (entry, _) in crate::shell::plugin_runner::ordered(&s.plugins.entries, &s.ui.pcbnew.action_plugins) {
@@ -1038,8 +1031,7 @@ pub fn bar_rows(s: &State) -> Vec<Row> {
 
 pub use search::groups;
 
-mod focus; mod paths; mod languages;
-pub(in crate::shell) mod professional;
+mod focus; mod paths; mod languages; pub(in crate::shell) mod professional;
 use {languages::language_rows, super::super::language};
 mod search;
 pub(super) use paths::path_of;

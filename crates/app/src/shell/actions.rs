@@ -58,6 +58,8 @@ impl State {
                 self.palette.form = None;
             }
             Action::TogglePanels => dock::toggle_focus(self, dock::via_of(self)),
+            Action::ToggleLayers if professional::arranges(self) => professional::toggle_tab(self, professional::RightTab::ViewConfiguration),
+            Action::ToggleInspector if professional::arranges(self) => professional::toggle_tab(self, professional::RightTab::Properties),
             Action::ToggleLayers => dock::toggle(self, dock::Side::Left, dock::via_of(self)),
             Action::ToggleInspector => dock::toggle(self, dock::Side::Right, dock::via_of(self)),
             Action::Properties if self.ui.view == View::Symbol => {
@@ -70,6 +72,7 @@ impl State {
                 if let Some(action) = dialog {
                     self.item_action(action);
                 } else if !self.shown_selection().is_empty() {
+                    self.ui.pro_tab = professional::RightTab::Properties;
                     dock::set_open(self, dock::Side::Right, true, dock::Via::Key);
                     self.ui.focus_properties = true;
                 }

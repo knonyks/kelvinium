@@ -12,7 +12,7 @@ use super::frame::{BAR_H, Frame};
 use super::keymap::Action;
 use super::open::Opening;
 use super::workspace::split;
-use super::{State, View, checks, design_blocks, footprint_editor, gerbview, hierarchy, icons, inspector, layers_panel, net_inspector, net_navigator, search_pane, symbol_editor, viewer3d};
+use super::{State, View, checks, design_blocks, footprint_editor, gerbview, hierarchy, icons, inspector, layers_panel, net_inspector, net_navigator, professional, search_pane, symbol_editor, viewer3d};
 use crate::theme::{motion, space, text as ty};
 use crate::shell::feedback::Kind;
 
@@ -241,11 +241,15 @@ pub fn resolve(layout: &Layout, window: [f32; 2], rail: f32, want: (Option<f32>,
 }
 
 pub(super) fn rail_of(s: &State) -> f32 {
+    if professional::arranges(s) {
+        return professional::below_canvas(s);
+    }
     if crate::project_manager::welcome_shown(s) || matches!(s.ui.view, View::Board | View::Schematic) { 0.0 } else { space::RAIL_H }
 }
 
 fn content_of(s: &State, view: View) -> [bool; 3] {
     let ready = matches!(s.opening, Opening::Ready);
+    let arranged = professional::arranges(s);
     let sidebar = match view {
         View::Board => ready && !s.doc.layers.is_empty(),
         View::Schematic => s.sheets.is_some(),
@@ -254,7 +258,7 @@ fn content_of(s: &State, view: View) -> [bool; 3] {
         View::Footprint | View::Symbol => s.engine.is_some(),
     };
     let inspector = match view {
-        View::Board | View::Schematic => ready && (layout_of(s).checks || s.native.panel.is_some() || s.native.assembly.is_some() ||
+        View::Board | View::Schematic => ready && (arranged || layout_of(s).checks || s.native.panel.is_some() || s.native.assembly.is_some() ||
             (view == View::Schematic && s.simulator.as_ref().is_some_and(|simulator| !simulator.expanded))),
         View::Footprint => ready,
         View::Gerber => s.gerbview.loaded() > 0 && (s.gerbview.selected.is_some() || s.gerbview.dcodes_open || s.gerbview.export.is_some() || s.gerbview.draw_params.is_some() || s.gerbview.print.is_some()),
@@ -290,12 +294,21 @@ pub(crate) fn seed_split_layout(s: &mut State) {
     reflect(s);
 }
 
+fn arranged(s: &State, layout: &Layout) -> Layout {
+    let mut layout = *layout;
+    if professional::arranges(s) && layout.checks {
+        layout.bottom = true;
+        layout.checks = false;
+    }
+    layout
+}
+
 fn min_canvas_w(s: &State) -> f32 {
     if split::stored_both(s) { SPLIT_MIN_CANVAS_W } else { MIN_CANVAS_W }
 }
 
 pub fn resolved(s: &State, window: [f32; 2], rail: f32) -> Resolved {
-    chat::reserve(s, window[0], resolve(layout_of(s), window, rail, want_of(s), content_of(s, s.ui.view), !s.ui.panels, min_canvas_w(s)))
+    chat::reserve(s, window[0], resolve(&arranged(s, layout_of(s)), window, rail, want_of(s), content_of(s, s.ui.view), !s.ui.panels, min_canvas_w(s)))
 }
 
 pub(crate) fn free_with_checks(s: &State, window: [f32; 2], checks: bool) -> [f32; 2] {
@@ -304,16 +317,16 @@ pub(crate) fn free_with_checks(s: &State, window: [f32; 2], checks: bool) -> [f3
     layout.checks = checks;
     let mut content = content_of(s, s.ui.view);
     if matches!(s.ui.view, View::Board | View::Schematic) {
-        content[1] = matches!(s.opening, Opening::Ready) && checks;
+        content[1] = matches!(s.opening, Opening::Ready) && (checks || professional::arranges(s));
     }
-    let r = resolve(&layout, window, rail, want_of(s), content, !s.ui.panels, min_canvas_w(s));
+    let r = resolve(&arranged(s, &layout), window, rail, want_of(s), content, !s.ui.panels, min_canvas_w(s));
     [(window[0] - r.sidebar - r.inspector).max(0.0), (window[1] - super::frame::BAR_H - r.dock - rail).max(0.0)]
 }
 
 pub(super) fn board_resolved(s: &State, window: [f32; 2], rail: f32) -> Resolved {
     let layout = &s.ui.docks[kind_of(View::Board)];
-    let right = layout.checks || s.native.panel.is_some() || s.native.assembly.is_some();
-    chat::reserve(s, window[0], resolve(layout, window, rail, (None, None), [true, right, true], !s.ui.panels, MIN_CANVAS_W))
+    let right = professional::arranges(s) || layout.checks || s.native.panel.is_some() || s.native.assembly.is_some();
+    chat::reserve(s, window[0], resolve(&arranged(s, layout), window, rail, (None, None), [true, right, true], !s.ui.panels, MIN_CANVAS_W))
 }
 
 pub(crate) fn checks_open(s: &State) -> bool {
@@ -367,7 +380,7 @@ pub fn stored_open(s: &State, side: Side) -> bool {
     match side {
         Side::Left => layout.sidebar,
         Side::Right => layout.inspector,
-        Side::Bottom => layout.bottom,
+        Side::Bottom => layout.bottom || professional::messages_below(s),
     }
 }
 
@@ -388,7 +401,7 @@ pub fn bottom_tab(s: &State) -> BottomTab {
 }
 
 pub fn bottom_visible(s: &State) -> bool {
-    s.ui.panels && layout_of(s).bottom && resolved(s, s.ui.window_size, rail_of(s)).dock > 0.0
+    s.ui.panels && stored_open(s, Side::Bottom) && resolved(s, s.ui.window_size, rail_of(s)).dock > 0.0
 }
 
 pub(crate) fn layout_mut(s: &mut State) -> &mut Layout {
@@ -500,7 +513,8 @@ pub fn toggle(s: &mut State, side: Side, via: Via) {
 pub fn set_open(s: &mut State, side: Side, open: bool, _via: Via) {
     let previous = Frame::of(s, s.ui.window_size);
     s.ui.panels = true;
-    let navigation = matches!(s.ui.view, View::Board | View::Schematic);
+    let arranged = professional::arranges(s);
+    let navigation = !arranged && matches!(s.ui.view, View::Board | View::Schematic);
     let layout = layout_mut(s);
     match side {
         Side::Left => layout.sidebar = open,
@@ -510,7 +524,10 @@ pub fn set_open(s: &mut State, side: Side, open: bool, _via: Via) {
                 layout.sidebar = true;
             }
         }
-        Side::Bottom => layout.bottom = open,
+        Side::Bottom => {
+            layout.bottom = open;
+            layout.checks &= open || !arranged;
+        }
     }
     if open && side != Side::Bottom && navigation && checks_open(s) && Frame::of(s, s.ui.window_size).sidebar == 0.0 {
         layout_mut(s).checks = false;
@@ -528,10 +545,12 @@ pub fn open_tab(s: &mut State, tab: BottomTab, _via: Via) {
         return;
     }
     let previous = Frame::of(s, s.ui.window_size);
+    let arranged = professional::arranges(s);
     s.ui.panels = true;
     let layout = layout_mut(s);
     layout.tab = tab;
     layout.bottom = true;
+    layout.checks &= !arranged;
     finish(s, previous);
 }
 
@@ -577,10 +596,11 @@ fn set_width(s: &mut State, side: Side, value: f32, max_bottom: f32) {
         viewport::preserve(s, previous);
         return;
     }
+    let arranged = professional::arranges(s);
     let layout = layout_mut(s);
     match side {
         Side::Left => layout.sidebar_w = value.clamp(SIDEBAR_MIN, SIDEBAR_MAX),
-        Side::Right if layout.checks => layout.checks_w = value.clamp(CHECKS_MIN, INSPECTOR_MAX),
+        Side::Right if layout.checks && !arranged => layout.checks_w = value.clamp(CHECKS_MIN, INSPECTOR_MAX),
         Side::Right => layout.inspector_w = value.clamp(INSPECTOR_MIN, INSPECTOR_MAX),
         Side::Bottom => layout.bottom_h = value.clamp(BOTTOM_MIN, max_bottom),
     }
@@ -595,7 +615,7 @@ pub fn splitter(s: &State, side: Side, frame: &Frame) -> El {
     let (current, reset, label) = match side {
         Side::Left => (frame.sidebar, defaults.sidebar_w, "Resize sidebar"),
         Side::Right if chat::shown(s) => (frame.inspector, chat::DEFAULT_WIDTH, "Resize chat"),
-        Side::Right if checks_open(s) => (frame.inspector, CHECKS_DEFAULT, "Resize Checks"),
+        Side::Right if checks_open(s) && !professional::messages_below(s) => (frame.inspector, CHECKS_DEFAULT, "Resize Checks"),
         Side::Right => (frame.inspector, defaults.inspector_w, "Resize inspector"),
         Side::Bottom => (frame.dock, defaults.bottom_h, "Resize bottom panel"),
     };
@@ -710,7 +730,7 @@ fn header_row(s: &State, title: &str, action: Action) -> El {
         .child(Cut::Tail.text(title).font(ty::LABEL_STRONG).color(c.ink).min_w(0.0))
 }
 
-fn schematic_stack(s: &State, width: f32, room: f32) -> El {
+pub(super) fn schematic_stack(s: &State, width: f32, room: f32) -> El {
     let sheets = s.sheets.as_ref().expect("the schematic sidebar shows only with sheets");
     let remote = s.remote_panel.as_ref().and_then(|p| crate::remote_panel::view(s, p, width));
     let mut panels: Vec<(String, Option<El>, Option<Action>)> = Vec::new();
@@ -742,8 +762,11 @@ pub fn left(s: &State, frame: &Frame) -> Option<El> {
     let c = &s.theme.c;
     let content_h = frame.free()[3] + frame.dock;
     let width = frame.sidebar;
+    let arranged = professional::arranges(s);
     let body = if let Some(vcs) = crate::vcs::view(s, content_h) {
         col().key("sidebar-vcs").grow(1.0).min_h(96.0).min_w(0.0).child(vcs)
+    } else if arranged {
+        professional::projects(s, width, professional::side_height(frame))
     } else {
         match s.ui.view {
             View::Board => {
@@ -776,7 +799,7 @@ pub fn left(s: &State, frame: &Frame) -> Option<El> {
             View::Symbol => col().grow(1.0).min_h(96.0).min_w(0.0).child(symbol_editor::panel(s, content_h)),
         }
     };
-    let body = if matches!(s.ui.view, View::Board | View::Schematic) && !s.vcs.open {
+    let body = if matches!(s.ui.view, View::Board | View::Schematic) && !s.vcs.open && !arranged {
         let upper = if let Some(route) = super::tools::route::inspector(s) {
             col().grow(1.0).min_h(0.0).child(body).child(route)
         } else {
@@ -805,15 +828,18 @@ pub fn right(s: &State, frame: &Frame) -> Option<El> {
     let c = &s.theme.c;
     let content_h = frame.free()[3] + frame.dock + frame.rail;
     if chat::shown(s) { return Some(chat::panel(s, frame.inspector, content_h)); }
+    let below = professional::messages_below(s);
     let body: El = match s.ui.view {
-        _ if checks_open(s) && s.xray_open() => super::xray::panel(s, frame.inspector, content_h),
-        _ if checks_open(s) => checks::right_panel(s, frame.inspector, content_h),
+        _ if checks_open(s) && !below && s.xray_open() => super::xray::panel(s, frame.inspector, content_h),
+        _ if checks_open(s) && !below => checks::right_panel(s, frame.inspector, content_h),
         View::Gerber => gerbview::right(s, content_h),
         View::Symbol => symbol_editor::side(s, content_h),
         View::Schematic if s.simulator.as_ref().is_some_and(|simulator| !simulator.expanded) => crate::simulator::dock(s, frame.inspector, content_h - space::ROW_H).unwrap_or_else(|| inspector_body(s)),
         _ => {
             if let Some(plugin) = super::plugins::panel(s).filter(|_| matches!(s.opening, Opening::Ready) && matches!(s.ui.view, View::Board | View::Schematic)) {
                 plugin
+            } else if professional::arranges(s) {
+                professional::right(s, professional::side_height(frame))
             } else {
                 inspector_body(s)
             }
@@ -837,7 +863,7 @@ pub fn right(s: &State, frame: &Frame) -> Option<El> {
     )
 }
 
-fn inspector_body(s: &State) -> El {
+pub(super) fn inspector_body(s: &State) -> El {
     match s.doc.selection.as_ref() {
         Some(selection) => inspector::view(s, selection),
         None => footprint_editor::properties::view(s).unwrap_or_else(|| inspector::empty(s)),
@@ -886,9 +912,13 @@ pub fn bottom(s: &State, frame: &Frame) -> Option<El> {
     let c = &s.theme.c;
     let layout = layout_of(s);
     let active = if tabs.contains(&layout.tab) { layout.tab } else { tabs[0] };
+    let messages = professional::messages_below(s);
     let mut header = row().key("bottom-dock-header").h(space::HEADER_H).pl(16.0).pr(8.0).gap(crate::theme::step::S4 + crate::theme::step::HALF).items_center().border_sides([0.0, 0.0, 0.5, 0.0], c.rule);
+    if professional::arranges(s) {
+        header = header.child(professional::messages_tab(s, messages));
+    }
     for tab in tabs.iter().copied() {
-        let selected = tab == active;
+        let selected = tab == active && !messages;
         let mut item = super::chrome::pressable(row()
             .key(format!("bottom-tab-{}", tab.id()))
             .h(space::ROW_H)
@@ -906,6 +936,7 @@ pub fn bottom(s: &State, frame: &Frame) -> Option<El> {
                     let layout = layout_mut(s);
                     layout.tab = tab;
                     layout.bottom = true;
+                    layout.checks &= !messages;
                     reflect(s);
                     save(s);
                     tx.instant();
@@ -917,7 +948,7 @@ pub fn bottom(s: &State, frame: &Frame) -> Option<El> {
         }
         header = header.child(item);
     }
-    header = header.children(header_of(s, active)).child(spacer()).child(
+    header = header.children(header_of(s, active).filter(|_| !messages)).child(spacer()).child(
         icon_button(c, "bottom-dock-hide".into(), &icons::PANEL_HIDE, space::ICON_BUTTON, false)
             .label("Hide bottom panel")
             .help("Hide bottom panel")
@@ -942,6 +973,6 @@ pub fn bottom(s: &State, frame: &Frame) -> Option<El> {
                     false
                 }
             })
-            .child(col().key("bottom-dock-column").h_full().w_full().min_w(0.0).child(header).child(body_of(s, active))),
+            .child(col().key("bottom-dock-column").h_full().w_full().min_w(0.0).child(header).child(if messages { professional::messages(s, frame) } else { body_of(s, active) })),
     )
 }

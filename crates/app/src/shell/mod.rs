@@ -119,7 +119,7 @@ pub mod open;
 pub(crate) mod palette; mod lens; mod xray; mod crosstalk;
 mod pcb;
 mod ratsnest;
-mod probe;
+mod probe; mod professional;
 mod sync_selection;
 mod saving;
 mod view_events;
@@ -403,7 +403,7 @@ pub struct Ui {
     Window pub pointer_held: Option<[f32; 2]>,
     Window pub pointer_window: Option<[f32; 2]>,
     Window pub pan_pointer: Option<[f32; 2]>,
-    Window pub focused: bool,
+    Window pub focused: bool, Window pub pro_tab: professional::RightTab,
     Window pub bounding_boxes: bool,
     Window pub advanced: kelvin_engine::project::advanced_config::AdvancedConfig,
     Window pub grids: [Vec<i64>; 5],
@@ -549,8 +549,7 @@ pub struct State {
     Tab pub connect_agents: Option<Box<crate::connect_agents::ConnectAgents>>,
     Window pub first_run: Option<Box<crate::first_run::FirstRun>>, Window pub tour: Option<Box<tour::Tour>>, Window pub tour_entry: Option<tour::Entry>,
     Window pub retiring_listener: Option<std::sync::Weak<std::sync::atomic::AtomicBool>>,
-    Window pub follow_system: bool,
-    Window pub professional: bool,
+    Window pub follow_system: bool, Window pub professional: bool,
     Window pub system_dark: std::cell::Cell<Option<bool>>,
     Window pub(crate) reduced_motion: std::cell::Cell<bool>,
     Window pub crash: Option<crate::crash::Crash>, Window pub support: crate::support::Support, Window pub whats_new: whats_new::Notice, Window pub whats_new_held: whats_new::Held,
@@ -732,7 +731,7 @@ impl State {
                 pointer_held: None,
                 pointer_window: None,
                 pan_pointer: None,
-                focused: true,
+                focused: true, pro_tab: professional::RightTab::default(),
                 advanced: Default::default(),
                 bounding_boxes: false,
                 grids: [grids("pcbnew"), grids("eeschema"), grids("gerbview"), grids("fpedit"), grids("symbol_editor")],
@@ -869,8 +868,7 @@ impl State {
             connect_agents: None,
             first_run: None, tour: None, tour_entry: None,
             retiring_listener: None,
-            follow_system: false,
-            professional: crate::preferences::professional::at_start(),
+            follow_system: false, professional: crate::preferences::professional::at_start(),
             system_dark: std::cell::Cell::new(None),
             reduced_motion: std::cell::Cell::new(false),
             crash: None, support: Default::default(), whats_new: Default::default(), whats_new_held: Default::default(),
@@ -1431,8 +1429,7 @@ pub fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
     s.auto_repeat.released();
     if !palette::blocks_canvas_keys(s, tx) && !modal {
         if ev.key != rune::Key::Escape && s.auto_repeat.stale(&ev.key, tools::now_ms() as i64) { return true; }
-        if tools::on_key(s, ev, tx) { return true; }
-        if palette::menu::accel::popup_key(s, ev, tx) { return true; }
+        if tools::on_key(s, ev, tx) || palette::menu::accel::popup_key(s, ev, tx) { return true; }
     }
     let mut candidates = s.keymap.actions(ev, tx, s.area());
     candidates.retain(|action| crate::ai_switch::visible(s, *action));
@@ -1621,11 +1618,11 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         .children(strips.then(|| board_strip::row_of(s, &frame)).flatten().map(|strip| chrome_stop(strip, 2)))
         .children(strips.then(|| gerbview::strip::row_of(s, &frame)).flatten().map(|strip| chrome_stop(strip, 2)))
         .children(strips.then(|| viewer3d::strip::row_of(s, &frame)).flatten().map(|strip| chrome_stop(strip, 2)))
-        .children(has_notice.then(|| frame.pin_in_focus(s, free_notices, Some(workspace::split::pane_top(s)), Some(0.0), None, Some(0.0)))).children(tour::margin(s, &frame))
+        .children(has_notice.then(|| frame.pin_in_focus(s, free_notices, Some(workspace::split::pane_top(s) + professional::bar_height(s)), Some(0.0), None, Some(0.0)))).children(tour::margin(s, &frame))
         .children(agentbar::layer(s, &frame, cx.layout_size("free-notices").filter(|_| has_notice)))
         .children(history::popover(s, &frame).map(|p| chrome_stop(p, 7))).children(whats_new::line(s, &frame)).children(whats_new::list(s, frame.free())).children(workspace::tab_strip::view(s, &frame).map(|strip| chrome_stop(strip, 1)))
         .child(frame.pin_in_free(col().key("notices").gap(8.0).items_end().children(crate::crash::card(s).or_else(|| crate::support::card(s))).child(toasts::view(s)), None, Some(e), Some(frame::ABOVE_PALETTE), None))
-        .children((!welcome).then(|| chrome_stop(rail::view(s, &frame), 8)))
+        .children((!welcome).then(|| chrome_stop(rail::view(s, &frame), 8))).children((!welcome).then(|| professional::document_tabs(s, &frame)).flatten().map(|tabs| chrome_stop(tabs, 1))).children((!welcome).then(|| professional::layer_tabs(s, &frame)).flatten().map(|tabs| chrome_stop(tabs, 8)))
         .children(tools::layer(s))
         .children(s.calculator.as_ref().map(|calculator| crate::calculator::view(s, calculator, cx.layout_size("shell").unwrap_or([1280.0, window_h]))))
         .children(s.ui.palette_open.then(|| palette::view(s, window_h))).children(tour::leave_over(s))

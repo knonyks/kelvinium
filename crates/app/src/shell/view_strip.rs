@@ -290,7 +290,8 @@ pub(super) fn bottom_row(s: &State, frame: &frame::Frame, key: &'static str, str
         .gap(space::BUTTON_GAP)
         .children(breadcrumb.map(|bar| bar.max_w(BREADCRUMB_W).radius(radius::PANEL).border(0.5, c.edge)))
         .child(row().key(key).justify_center().child(strip));
-    frame.pin_in_focus(s, stack, None, Some(0.0), Some(frame::PALETTE_BOTTOM), Some(0.0))
+    let (top, bottom) = if super::professional::arranges(s) { (Some(super::workspace::split::pane_top(s)), None) } else { (None, Some(frame::PALETTE_BOTTOM)) };
+    frame.pin_in_focus(s, stack, top, Some(0.0), bottom, Some(0.0))
 }
 
 pub(super) struct Corners {

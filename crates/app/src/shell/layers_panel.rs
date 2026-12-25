@@ -116,7 +116,7 @@ fn layer_row(s: &State, l: &LayerRow, index: usize) -> El {
         .child(eye)
 }
 
-fn activate(s: &mut State, id: LayerId) {
+pub(super) fn activate(s: &mut State, id: LayerId) {
     s.set_active_layer(id);
     s.redraw_layers();
 }

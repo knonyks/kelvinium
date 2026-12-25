@@ -467,7 +467,10 @@ impl State {
     }
 
     pub(super) fn panel_insets(&self, _view: View) -> Insets {
-        let [left, fit_top, right, fit_bottom] = fit_margins();
+        let [left, mut fit_top, right, mut fit_bottom] = fit_margins();
+        if super::professional::arranges(self) {
+            std::mem::swap(&mut fit_top, &mut fit_bottom);
+        }
         let top = f64::from(fit_top.max(super::agentbar::covered_above(self)));
         let bottom = f64::from(fit_bottom.max(super::agentbar::covered_below(self) + super::frame::PALETTE_BOTTOM));
         [f64::from(left), top, f64::from(right), bottom]

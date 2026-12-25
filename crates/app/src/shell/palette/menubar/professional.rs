@@ -2,6 +2,8 @@ use super::super::super::{State, View};
 use super::Item::*;
 use super::{HELP, Menu};
 
+pub const NOT_IN_KELVIN: &str = "Kelvin does not have this command yet.";
+
 const BOARD_FILE: Menu = Menu(
     "&File",
     &[
@@ -134,7 +136,7 @@ const BOARD_VIEW: Menu = Menu(
                 L("common.Control.showProperties", "P&roperties"),
                 L("pcbnew.Control.showLayersManager", "&View Configuration"),
                 L("pcbnew.Control.showNetInspector", "&Net Inspector"),
-                L("kelvin.Shell.showBottomPanel", "&Messages"),
+                L("kelvin.Shell.checks", "&Messages"),
             ],
         ),
         S(
@@ -346,7 +348,7 @@ const SCH_VIEW: Menu = Menu(
                 L("common.Control.showProperties", "P&roperties"),
                 L("eeschema.EditorTool.showHierarchy", "&Navigator"),
                 L("eeschema.EditorControl.showNetNavigator", "N&et Navigator"),
-                L("kelvin.Shell.showBottomPanel", "&Messages"),
+                L("kelvin.Shell.checks", "&Messages"),
             ],
         ),
         S(

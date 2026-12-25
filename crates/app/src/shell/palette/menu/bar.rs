@@ -2,7 +2,7 @@ use super::super::super::model::Units;
 use kelvin_render::pcb::HighContrastMode;
 
 use super::super::super::keymap::Action;
-use super::super::super::{State, View, tools};
+use super::super::super::{State, View, professional, tools};
 use super::{Menu, SHEETS};
 
 const ALT_TAP_MS: i64 = 800;
@@ -64,6 +64,8 @@ pub(super) fn bar_key_on(s: &mut State, ev: &rune::KeyEvent, tx: &mut rune::Tx, 
 
 pub(in crate::shell) fn checked(s: &State, action: Action) -> Option<bool> {
     match action {
+        Action::ToggleInspector if professional::arranges(s) => Some(professional::tab_shown(s, professional::RightTab::Properties)),
+        Action::ToggleLayers if professional::arranges(s) => Some(professional::tab_shown(s, professional::RightTab::ViewConfiguration)),
         Action::ToggleInspector => Some(super::super::super::dock::stored_open(s, super::super::super::dock::Side::Right)),
         Action::ToggleLeftDock => Some(super::super::super::dock::stored_open(s, super::super::super::dock::Side::Left)),
         Action::ToggleBottomDock => Some(super::super::super::dock::stored_open(s, super::super::super::dock::Side::Bottom)),

@@ -84,7 +84,7 @@ fn hidden_reason(s: &State, side: super::dock::Side, width: f32, none: &'static 
     }
 }
 
-fn title_button(s: &State, room: f32) -> El {
+pub(super) fn title_button(s: &State, room: f32) -> El {
     let c = &s.theme.c;
     let list = workspace::tabs(s);
     let name = list.iter().find(|tab| tab.active).map_or_else(|| "Kelvin".to_owned(), |tab| tab.title.clone());

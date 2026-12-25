@@ -29,6 +29,10 @@ The user approved the bottom editing palette, right Checks panel and compact age
 
 **Protect work and attention.** Opening a menu, collapsing a panel or switching panes preserves drafts, selection, scroll position and outstanding decisions in the correct document. Never hide an error, changed access, an automatic write mode, a stale result or an unsaved edit to make a screen quieter. Remove sample prompts and redundant status text from ordinary editing.
 
+### Professional UI
+
+The setting "Professional" is a deliberate exception to the placement rules above. While it is on, the board and schematic screens have their own layout: a menu bar with menu letters, document tabs under the title bar, Projects on the left, Properties, Components and View Configuration on the right, Messages at the bottom, the tool strip at the top of the canvas, and layer tabs with a Panels button below it. The theme is Modern Orange only. Every other rule of this document still applies, and the setting changes nothing in the standard interface.
+
 ## 1. Response comes first
 
 - The canvas answers the pointer in the next frame. Engine work never blocks the interface thread for more than one frame.
