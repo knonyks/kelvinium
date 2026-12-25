@@ -10,7 +10,7 @@ cd "$1"
 shift
 curl -fsSL --retry 3 -o kicad.exe "$source/releases/download/$version/kicad-$version-x86_64.exe"
 echo "$sha  kicad.exe" | sha256sum -c -
-7z x -y -bso0 -bsp0 -okicad kicad.exe COPYRIGHT.txt lib/ngspice share/kicad bin/ngspice.dll bin/zlib1.dll bin/ucrtbase.dll 'bin/python*' 'bin/vcruntime*' 'bin/api-ms-win-*' bin/Lib bin/DLLs bin/scripting '-x!share/kicad/3dmodels' '-x!share/kicad/demos' '-x!bin/Lib/site-packages'
+"$(command -v 7zz || echo 7z)" x -y -bso0 -bsp0 -okicad kicad.exe COPYRIGHT.txt lib/ngspice share/kicad bin/ngspice.dll bin/zlib1.dll bin/ucrtbase.dll 'bin/python*' 'bin/vcruntime*' 'bin/api-ms-win-*' bin/Lib bin/DLLs bin/scripting '-x!share/kicad/3dmodels' '-x!share/kicad/demos' '-x!bin/Lib/site-packages'
 rm kicad.exe
 git clone -q --depth 1 --branch "$version" --filter=blob:none --sparse "$source.git" ref/kicad
 git -C ref/kicad sparse-checkout set "$@"
