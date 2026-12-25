@@ -2,6 +2,7 @@ mod alternate;
 mod bold;
 mod merge;
 mod pin_map;
+mod rule_area;
 mod scale;
 #[cfg(test)]
 mod tests;
@@ -18,7 +19,7 @@ pub const SEXPR_SYMBOL_LIB_FILE_VERSION_11: i32 = 20261130;
 
 pub use pin_map::{Mode as PinMapMode, Override as PinMapOverride, PinMaps};
 pub use unseen::{Gap, Output, Unseen, incomplete_check, incomplete_copper, blocks_fill, blocks_route, notice, refusal, unplaceable};
-pub(crate) use alternate::resolve as resolve_alternates;
+pub(crate) use alternate::resolve as resolve_variants;
 pub use alternate::effective as effective_lib_symbol;
 pub(crate) use alternate::problems as variant_symbol_problems;
 pub(crate) use bold::base_width;
@@ -42,6 +43,7 @@ struct Marks {
     custom: Custom,
     locked: std::collections::HashSet<crate::kiid::Kiid>,
     pin_maps: PinMaps,
+    rule_areas: std::collections::HashMap<crate::kiid::Kiid, Vec<crate::sch::items::RuleAreaVariant>>,
 }
 
 fn read_marks(list: &crate::sexpr::List, marks: &mut Marks) {
@@ -93,6 +95,7 @@ impl View {
         let mut marks = Marks::default();
         read_marks(&tree, &mut marks);
         marks.pin_maps = PinMaps::read(&tree);
+        marks.rule_areas = rule_area::read(&tree);
         Ok(Some(View { text, kind, renamed, bold, unseen, marks }))
     }
 

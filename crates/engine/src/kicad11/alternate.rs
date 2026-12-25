@@ -50,6 +50,9 @@ pub(crate) fn resolve(screen: &mut Screen) {
     let maps = origin.pin_maps();
     let Screen { items, lib_symbols, .. } = screen;
     for item in items.iter_mut() {
+        if let SchItem::RuleArea(area) = item {
+            area.variants = origin.marks.rule_areas.get(&area.polyline.uuid).cloned().unwrap_or_default();
+        }
         let SchItem::Symbol(symbol) = item else { continue };
         let (uuid, own_id) = (symbol.uuid, symbol.lib_id.format());
         let base = lib_symbols.get(&symbol.sch_symbol_library_name());

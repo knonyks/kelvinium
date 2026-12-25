@@ -1,16 +1,17 @@
 // Port of KiCad 10.0.8 eeschema/sch_junction.cpp, sch_no_connect.cpp, sch_bus_entry.cpp, sch_line.cpp,
 // sch_rule_area.cpp, sch_bitmap.cpp with common/bitmap_base.cpp (PPI), sch_table.cpp, sch_group.cpp and bus_alias.cpp
-// (persisted state), and wxWidgets base64 as KiCad uses it.
+// (persisted state), the variants of sch_rule_area.cpp of KiCad 11.0.0-rc1, and wxWidgets base64 as KiCad uses it.
 
 use std::collections::BTreeMap;
 
 use crate::geom::V2;
 use crate::kiid::Kiid;
 
-use super::common::{Color, LibId, Stroke};
+use super::common::{Color, KiidPath, LibId, Stroke};
 use super::format::mils_to_iu;
 use super::shape::Shape;
 use super::text::TextBox;
+use super::variants::Attribute;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Junction {
@@ -76,6 +77,30 @@ pub struct RuleArea {
     pub excluded_from_bom: bool,
     pub excluded_from_board: bool,
     pub dnp: bool,
+    pub variants: Vec<RuleAreaVariant>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RuleAreaVariant {
+    pub path: KiidPath,
+    pub name: String,
+    pub dnp: Option<bool>,
+    pub excluded_from_sim: Option<bool>,
+    pub excluded_from_bom: Option<bool>,
+}
+
+impl RuleArea {
+    pub fn get_attribute(&self, attribute: Attribute, path: &KiidPath, variant: &str) -> bool {
+        let found = self.variants.iter().find(|found| !variant.is_empty() && found.name == variant && found.path == *path);
+        let (own, base) = match attribute {
+            Attribute::Dnp => (found.and_then(|found| found.dnp), self.dnp),
+            Attribute::ExcludedFromSim => (found.and_then(|found| found.excluded_from_sim), self.excluded_from_sim),
+            Attribute::ExcludedFromBom => (found.and_then(|found| found.excluded_from_bom), self.excluded_from_bom),
+            Attribute::ExcludedFromBoard => (None, self.excluded_from_board),
+            Attribute::ExcludedFromPosFiles => (None, false),
+        };
+        own.unwrap_or(base)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

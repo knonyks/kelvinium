@@ -10,7 +10,6 @@ pub mod spice;
 pub mod xml;
 pub mod xnode;
 
-use crate::kicad11::{Output, refusal};
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
@@ -58,7 +57,6 @@ pub fn load_with_variant(file: &Path, variant_names: &[String]) -> Result<Loaded
     if let Some(variant) = variant_names.first().filter(|name| *name != "all") {
         loaded.schematic.variants.set_current_variant(variant);
     }
-    refuse_unread_netlist(&loaded)?;
     Ok(loaded)
 }
 
@@ -86,13 +84,8 @@ pub fn export_loaded(loaded: &LoadedSchematic, format: SchNetlistFormat) -> Resu
     with_loaded(loaded, |netlist| netlist.write(format))
 }
 
-pub fn refuse_unread_netlist(loaded: &LoadedSchematic) -> Result<(), String> {
-    refusal(&loaded.schematic.kicad11_unseen(), Output::Netlist).map_or(Ok(()), Err)
-}
-
 pub fn with_netlist<T>(file: &Path, use_netlist: impl FnOnce(&mut Netlist) -> Result<T, String>) -> Result<T, String> {
     let loaded = crate::threads::DropLater::new(load_schematic(file).map_err(|error| error.to_string())?);
-    refuse_unread_netlist(&loaded)?;
     with_loaded(&loaded, use_netlist)
 }
 
@@ -233,9 +226,10 @@ impl<'a> Netlist<'a> {
         })
     }
 
-    pub fn rule_area_flag(&self, s: SymbolRef<'a>, sheet: usize, of_area: impl Fn(&crate::sch::items::RuleArea) -> bool) -> bool {
+    pub fn rule_area_flag(&self, s: SymbolRef<'a>, sheet: usize, variant: &str, attribute: Attribute) -> bool {
         let (min, max) = self.symbol_box(s, sheet);
-        self.rule_areas[s.0].iter().any(|area| of_area(area.area) && area.collides_box(min, max))
+        let path = &self.design.sheets[sheet].path;
+        self.rule_areas[s.0].iter().any(|area| area.area.get_attribute(attribute, path, variant) && area.collides_box(min, max))
     }
 
     pub fn is_kicad11(&self) -> bool {
@@ -245,11 +239,8 @@ impl<'a> Netlist<'a> {
     pub fn resolve_attribute(&self, s: SymbolRef<'a>, sheet: usize, variant: &str, attribute: Attribute) -> bool {
         s.2.get_attribute(attribute, Some(&self.design.sheets[sheet].path), variant)
             || match attribute {
-                Attribute::Dnp => self.rule_area_flag(s, sheet, |area| area.dnp),
-                Attribute::ExcludedFromBom => self.rule_area_flag(s, sheet, |area| area.excluded_from_bom),
-                Attribute::ExcludedFromBoard => self.rule_area_flag(s, sheet, |area| area.excluded_from_board),
-                Attribute::ExcludedFromSim => self.sim_rule_area(s.0, s.2, sheet),
-                Attribute::ExcludedFromPosFiles => false,
+                Attribute::ExcludedFromSim => self.sim_rule_area(s.0, s.2, sheet, variant),
+                _ => self.rule_area_flag(s, sheet, variant, attribute),
             }
     }
 
@@ -258,27 +249,27 @@ impl<'a> Netlist<'a> {
     }
 
     pub fn resolve_excluded_from_sim(&self, screen: usize, symbol: &crate::sch::symbol::Symbol, sheet: usize) -> bool {
-        symbol.excluded_from_sim || self.sim_rule_area(screen, symbol, sheet)
+        symbol.excluded_from_sim || self.sim_rule_area(screen, symbol, sheet, "")
     }
 
-    fn sim_rule_area(&self, screen: usize, symbol: &crate::sch::symbol::Symbol, sheet: usize) -> bool {
+    fn sim_rule_area(&self, screen: usize, symbol: &crate::sch::symbol::Symbol, sheet: usize, variant: &str) -> bool {
         let design = self.design;
         let shown = |field: &crate::sch::field::Field| crate::sch::bounding_box::field_shown_text(field, &design.symbol_field_text(screen, symbol, field, sheet));
         let bbox = crate::sch::bounding_box::symbol_bbox(symbol, design.lib_symbol(screen, symbol), crate::sch::bounding_box::DrawingSettings::default().max_error, &shown);
         let (min, max) = (V2 { x: bbox.left(), y: bbox.top() }, V2 { x: bbox.right(), y: bbox.bottom() });
-        self.rule_areas[screen].iter().any(|area| area.area.excluded_from_sim && area.collides_box(min, max))
+        self.rule_areas[screen].iter().any(|area| area.area.get_attribute(Attribute::ExcludedFromSim, &design.sheets[sheet].path, variant) && area.collides_box(min, max))
     }
 
     pub fn resolve_excluded_from_bom(&self, s: SymbolRef<'a>, sheet: usize) -> bool {
-        s.2.excluded_from_bom || self.rule_area_flag(s, sheet, |area| area.excluded_from_bom)
+        s.2.excluded_from_bom || self.rule_area_flag(s, sheet, "", Attribute::ExcludedFromBom)
     }
 
     pub fn resolve_excluded_from_board(&self, s: SymbolRef<'a>, sheet: usize) -> bool {
-        s.2.excluded_from_board || self.rule_area_flag(s, sheet, |area| area.excluded_from_board)
+        s.2.excluded_from_board || self.rule_area_flag(s, sheet, "", Attribute::ExcludedFromBoard)
     }
 
     pub fn resolve_dnp(&self, s: SymbolRef<'a>, sheet: usize) -> bool {
-        s.2.dnp || self.rule_area_flag(s, sheet, |area| area.dnp)
+        s.2.dnp || self.rule_area_flag(s, sheet, "", Attribute::Dnp)
     }
 
     pub fn sheet_flag(&self, sheet: usize, variant: &str, of_variant: impl Fn(&Variant) -> bool, of_sheet: impl Fn(&crate::sch::sheet::Sheet) -> bool) -> bool {

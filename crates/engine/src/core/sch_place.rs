@@ -235,7 +235,7 @@ fn rule_area_add(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
     let mut polyline = Shape::new(ShapeKind::Poly, new_id(args));
     polyline.points = geom.outline();
     polyline.stroke = Stroke::new(0, LineStyle::Dash);
-    let area = RuleArea { polyline, excluded_from_sim: false, excluded_from_bom: false, excluded_from_board: false, dnp: false };
+    let area = RuleArea { polyline, excluded_from_sim: false, excluded_from_bom: false, excluded_from_board: false, dnp: false, variants: Vec::new() };
     commit.add(doc, Item::Sch(SchItem::RuleArea(area)))
 }
 

@@ -1,5 +1,6 @@
 // Port of KiCad 10.0.8 eeschema/fields_data_model.cpp (FIELDS_EDITOR_GRID_DATA_MODEL) and eeschema/sch_reference_list.cpp
-// (SCH_REFERENCE, SCH_REFERENCE_LIST::Shorthand and CheckAnnotation).
+// (SCH_REFERENCE, SCH_REFERENCE_LIST::Shorthand and CheckAnnotation), with the attribute columns of KiCad 11.0.0-rc1
+// include/fields_table_data_model.h for KiCad 11 schematics.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap};
@@ -14,6 +15,7 @@ use crate::sch::lib_symbol::str_num_cmp_ignore_case;
 use crate::sch::netlist::Netlist;
 use crate::sch::std_sort;
 use crate::sch::symbol::{Symbol, Variant};
+use crate::sch::variants::Attribute;
 use crate::settings::bom_settings::{BomField, BomFmtPreset, BomPreset};
 
 use super::bom_strings::{cmp_no_case, value_string_compare};
@@ -215,6 +217,16 @@ fn shorthand(list: &[&Reference], ref_delimiter: &str, ref_range_delimiter: &str
 
 pub fn is_attribute(name: &str) -> bool {
     matches!(name, "${DNP}" | "${EXCLUDE_FROM_BOARD}" | "${EXCLUDE_FROM_BOM}" | "${EXCLUDE_FROM_POS_FILES}" | "${EXCLUDE_FROM_SIM}")
+}
+
+fn attribute_text(name: &str) -> &'static str {
+    match name {
+        "${DNP}" => "DNP",
+        "${EXCLUDE_FROM_BOARD}" => "Excluded from board",
+        "${EXCLUDE_FROM_BOM}" => "Excluded from BOM",
+        "${EXCLUDE_FROM_SIM}" => "Excluded from simulation",
+        _ => "Excluded from position files",
+    }
 }
 
 pub fn generated_field_display_name(source: &str) -> String {
@@ -467,12 +479,12 @@ impl<'n, 'a> DataModel<'n, 'a> {
         self.symbol_flag(reference, variant, |v| v.excluded_from_pos_files, reference.symbol.excluded_from_pos_files)
     }
 
-    fn rule_area_flag(&self, reference: &Reference<'a>, of_area: impl Fn(&crate::sch::items::RuleArea) -> bool) -> bool {
+    fn rule_area_flag(&self, reference: &Reference<'a>, variant: &str, attribute: Attribute) -> bool {
         let items = &self.netlist.design.screen(reference.screen).items;
         let Some(index) = items.iter().position(|item| matches!(item, crate::sch::screen::SchItem::Symbol(symbol) if std::ptr::eq(symbol, reference.symbol))) else {
             return false;
         };
-        self.netlist.rule_area_flag((reference.screen, index, reference.symbol), reference.sheet, of_area)
+        self.netlist.rule_area_flag((reference.screen, index, reference.symbol), reference.sheet, variant, attribute)
     }
 
     fn sheet_dnp(&self, reference: &Reference, variant: &str) -> bool {
@@ -554,17 +566,17 @@ impl<'n, 'a> DataModel<'n, 'a> {
         let flag = |set: bool, message: &str| if set { message.to_string() } else { String::new() };
         let has_field = |name: &str| reference.symbol.fields.iter().any(|field| field.display_name().to_lowercase() == name.to_lowercase());
         let value = match token.as_str() {
-            "DNP" if !has_field("DNP") => flag(self.sheet_dnp(reference, variant) || self.dnp(reference, variant) || self.rule_area_flag(reference, |area| area.dnp), "DNP"),
+            "DNP" if !has_field("DNP") => flag(self.sheet_dnp(reference, variant) || self.dnp(reference, variant) || self.rule_area_flag(reference, variant, Attribute::Dnp), "DNP"),
             "EXCLUDE_FROM_BOM" if !has_field("EXCLUDE_FROM_BOM") => {
-                flag(self.sheet_excluded_from_bom(reference, variant) || self.excluded_from_bom(reference, variant) || self.rule_area_flag(reference, |area| area.excluded_from_bom), "Excluded from BOM")
+                flag(self.sheet_excluded_from_bom(reference, variant) || self.excluded_from_bom(reference, variant) || self.rule_area_flag(reference, variant, Attribute::ExcludedFromBom), "Excluded from BOM")
             }
             "EXCLUDE_FROM_BOARD" if !has_field("EXCLUDE_FROM_BOARD") => {
                 let sheet = self.netlist.sheet_flag(reference.sheet, variant, |v| v.excluded_from_board, |s| s.excluded_from_board);
-                flag(sheet || self.excluded_from_board(reference, variant) || self.rule_area_flag(reference, |area| area.excluded_from_board), "Excluded from board")
+                flag(sheet || self.excluded_from_board(reference, variant) || self.rule_area_flag(reference, variant, Attribute::ExcludedFromBoard), "Excluded from board")
             }
             "EXCLUDE_FROM_SIM" if !has_field("EXCLUDE_FROM_SIM") => {
                 let sheet = self.netlist.sheet_flag(reference.sheet, variant, |v| v.excluded_from_sim, |s| s.excluded_from_sim);
-                flag(sheet || self.excluded_from_sim(reference, variant) || self.rule_area_flag(reference, |area| area.excluded_from_sim), "Excluded from simulation")
+                flag(sheet || self.excluded_from_sim(reference, variant) || self.rule_area_flag(reference, variant, Attribute::ExcludedFromSim), "Excluded from simulation")
             }
             _ => return self.netlist.design.resolve_symbol_var(reference.screen, reference.symbol, reference.sheet, token, 1),
         };
@@ -584,6 +596,10 @@ impl<'n, 'a> DataModel<'n, 'a> {
             }
             let text = self.field_text(reference, field, &self.current_variant);
             return restore_escaped_markers(&design.symbol_text(reference.screen, reference.symbol, &text, reference.sheet, 0));
+        }
+        if is_attribute(name) && self.netlist.is_kicad11() {
+            let set = self.store[index].get(name).is_some_and(|value| value == "1") || self.attribute_inherited_from_sheet(reference, name, &self.current_variant);
+            return if set { attribute_text(name).to_string() } else { String::new() };
         }
         if is_generated_field(name) {
             let resolver = |token: &mut String| self.resolve_symbol_token(reference, token);
@@ -716,11 +732,11 @@ impl<'n, 'a> DataModel<'n, 'a> {
             {
                 continue;
             }
-            if self.exclude_dnp && self.in_any_variant(|variant| self.dnp(reference, variant) || self.rule_area_flag(reference, |area| area.dnp) || self.sheet_dnp(reference, variant)) {
+            if self.exclude_dnp && self.in_any_variant(|variant| self.dnp(reference, variant) || self.rule_area_flag(reference, variant, Attribute::Dnp) || self.sheet_dnp(reference, variant)) {
                 continue;
             }
             if !self.include_excluded && self.in_any_variant(|variant| {
-                self.excluded_from_bom(reference, variant) || self.rule_area_flag(reference, |area| area.excluded_from_bom) || self.sheet_excluded_from_bom(reference, variant)
+                self.excluded_from_bom(reference, variant) || self.rule_area_flag(reference, variant, Attribute::ExcludedFromBom) || self.sheet_excluded_from_bom(reference, variant)
             }) {
                 continue;
             }

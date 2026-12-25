@@ -152,7 +152,7 @@ fn mm(value: i32) -> i32 {
 fn rule_area(corners: [(i32, i32); 4]) -> SchItem {
     let mut polyline = Shape::new(ShapeKind::Poly, Kiid::random());
     polyline.points = corners.iter().map(|&(x, y)| V2::new(mm(x), mm(y))).collect();
-    SchItem::RuleArea(RuleArea { polyline, excluded_from_sim: false, excluded_from_bom: true, excluded_from_board: false, dnp: true })
+    SchItem::RuleArea(RuleArea { polyline, excluded_from_sim: false, excluded_from_bom: true, excluded_from_board: false, dnp: true, variants: Vec::new() })
 }
 
 fn directive_label(at: (i32, i32)) -> Label {

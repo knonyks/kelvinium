@@ -452,9 +452,6 @@ pub fn with_name(path: &Path, name: &str) -> PathBuf {
 fn job_export_pos(job: &ExportPcbPos, reporter: &mut Reporter) -> i32 {
     let Some((board, board_file)) = get_board_in(job.base.board_cache.as_ref(), &job.filename, reporter) else { return ERR_INVALID_INPUT_FILE };
     let board = DropLater::new(board);
-    if refused(&board.unread(), Output::PartsList, reporter) {
-        return ERR_INVALID_OUTPUT_CONFLICT;
-    }
     let ext = match job.format {
         PosFormat::Ascii => "pos",
         PosFormat::Csv => "csv",

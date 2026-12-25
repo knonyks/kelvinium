@@ -51,8 +51,7 @@ impl Bundle {
 }
 
 pub fn refuse_unread(board: &Board) -> Result<(), FabError> {
-    let unread = &board.unread();
-    refusal(unread, Output::Fabrication).or_else(|| refusal(unread, Output::PartsList)).map_or(Ok(()), |message| Err(FabError::Export(message)))
+    refusal(&board.unread(), Output::Fabrication).map_or(Ok(()), |message| Err(FabError::Export(message)))
 }
 
 pub fn load(path: &Path) -> Result<Board, FabError> {

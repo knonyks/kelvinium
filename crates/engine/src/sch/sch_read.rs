@@ -60,7 +60,7 @@ fn keep_origin(screen: &mut Screen, view: View, source: &str) {
     }
     let base = write_schematic(screen);
     screen.kicad11 = Some(Arc::new(view.origin(source, base)));
-    crate::kicad11::resolve_alternates(screen);
+    crate::kicad11::resolve_variants(screen);
 }
 
 pub(super) fn parse_sub_sheet(source: &str) -> (Screen, Option<SchError>) {

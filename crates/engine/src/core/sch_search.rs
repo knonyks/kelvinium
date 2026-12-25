@@ -181,7 +181,7 @@ fn symbols(pane: &Pane, netlist: &Netlist) -> (Vec<&'static str>, Vec<Json>) {
                 mark(netlist.resolve_excluded_from_bom(at, place.sheet)),
                 mark(netlist.resolve_excluded_from_board(at, place.sheet)),
                 mark(symbol.excluded_from_pos_files),
-                mark(dnp_of_variant || netlist.rule_area_flag(at, place.sheet, |area| area.dnp)),
+                mark(dnp_of_variant || netlist.rule_area_flag(at, place.sheet, variant, crate::sch::variants::Attribute::Dnp)),
                 symbol.lib_id.format(),
                 description.unwrap_or_default(),
             ];

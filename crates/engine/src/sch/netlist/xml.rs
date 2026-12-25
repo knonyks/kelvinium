@@ -389,20 +389,20 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
                 (
                     "dnp",
                     base(Attribute::Dnp, symbol.dnp),
-                    variant.map_or(symbol.dnp, |v| v.dnp) || self.n.rule_area_flag(s, sheet, |a| a.dnp) || self.n.sheet_flag(sheet, name, |v| v.dnp, |s| s.dnp),
+                    variant.map_or(symbol.dnp, |v| v.dnp) || self.n.rule_area_flag(s, sheet, name, Attribute::Dnp) || self.n.sheet_flag(sheet, name, |v| v.dnp, |s| s.dnp),
                 ),
                 (
                     "exclude_from_bom",
                     base(Attribute::ExcludedFromBom, symbol.excluded_from_bom),
                     variant.map_or(symbol.excluded_from_bom, |v| v.excluded_from_bom)
-                        || self.n.rule_area_flag(s, sheet, |a| a.excluded_from_bom)
+                        || self.n.rule_area_flag(s, sheet, name, Attribute::ExcludedFromBom)
                         || self.n.sheet_flag(sheet, name, |v| v.excluded_from_bom, |s| s.excluded_from_bom),
                 ),
                 (
                     "exclude_from_sim",
                     base(Attribute::ExcludedFromSim, symbol.excluded_from_sim),
                     variant.map_or(symbol.excluded_from_sim, |v| v.excluded_from_sim)
-                        || self.n.rule_area_flag(s, sheet, |a| a.excluded_from_sim)
+                        || self.n.rule_area_flag(s, sheet, name, Attribute::ExcludedFromSim)
                         || self.n.sheet_flag(sheet, name, |v| v.excluded_from_sim, |s| s.excluded_from_sim),
                 ),
                 (

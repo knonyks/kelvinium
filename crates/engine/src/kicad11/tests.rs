@@ -41,7 +41,6 @@ fn a_hidden_copper_item_blocks_that_layers_outputs_only() {
     assert!(refusal(found, Output::Fabrication).is_some());
     assert_eq!(refusal(found, Output::Plot(&[B_CU])), None);
     assert_eq!(refusal(found, Output::DrillFiles), None);
-    assert_eq!(refusal(found, Output::Netlist), None);
 }
 
 #[test]
@@ -74,25 +73,22 @@ fn a_drc_report_of_a_board_with_hidden_items_is_never_clean() {
 }
 
 #[test]
-fn an_erc_report_and_the_netlist_name_what_the_schematic_hides() {
+fn an_erc_report_names_what_the_schematic_hides() {
     let dir = folder("erc");
     let file = dir.join("s.kicad_sch");
     let source = r#"(kicad_sch (version 20261130) (generator "eeschema") (generator_version "11.0") (uuid "55555555-5555-5555-5555-555555555555") (paper "A4")
 (lib_symbols (symbol "d:P" (symbol "P_1_1" (pin passive line (at 0 0 0) (length 2.54) (name "A") (number "1")))))
 (symbol (lib_id "d:P") (at 50 50 0) (unit 1) (uuid "77777777-7777-7777-7777-777777777777") (instances (project "p" (path "/55555555-5555-5555-5555-555555555555" (reference "U1") (unit 1) (variant (name "V") (symbol_override "d:Q"))))))
 (polyline (pts (xy 10 10) (xy 20 10)) (stroke (width 0) (type default)) (start_shape arrow (length 1) (width 1)) (fill (type none)) (uuid "66666666-6666-6666-6666-666666666666"))
-(rule_area (polyline (pts (xy 0 0) (xy 5 0) (xy 5 5)) (stroke (width 0) (type default)) (fill (type none)) (uuid "88888888-8888-8888-8888-888888888888")) (instances (path "/55555555-5555-5555-5555-555555555555" (variant (name "V") (dnp yes)))))
+(net_chain "N")
 (sheet_instances (path "/" (page "1")))
 )
 "#;
     std::fs::write(&file, source).expect("the schematic is written");
     let engine = Engine::open(&file).expect("the schematic opens");
     let report = erc_report_file(&erc_input(&engine).expect("a schematic"), crate::jobs::RPT_SEVERITY_ERROR, Units::Mm, false, false, None).expect("a report");
-    let netlist = crate::sch::netlist::export_file(&file, crate::jobs::SchNetlistFormat::KicadSexpr, &[]);
     std::fs::remove_dir_all(&dir).ok();
     assert!(report.contains("This check is incomplete"), "{report}");
-    let refused = netlist.expect_err("a rule area variant changes the netlist");
-    assert!(refused.contains("rule area variants") && !refused.contains("symbol replacements"), "{refused}");
 }
 
 #[test]
@@ -420,12 +416,32 @@ fn netlists_of_a_kicad_11_schematic_resolve_the_chosen_variant_as_kicad_11_does(
         ("variants", SchNetlistFormat::Pads, v(), "variants-V.asc"),
         ("sym_override", SchNetlistFormat::KicadXml, v(), "sym_override-V.xml"),
         ("sym_override", SchNetlistFormat::KicadSexpr, vec![], "sym_override.net"),
+        ("rule_areas", SchNetlistFormat::KicadXml, v(), "rule_areas-V.xml"),
+        ("rule_areas", SchNetlistFormat::KicadSexpr, vec![], "rule_areas.net"),
     ];
     for (name, format, variants, expected) in cases {
         let file = data.join(format!("{name}.kicad_sch"));
         let written = crate::sch::netlist::export_file(&file, format, &variants).expect("a netlist");
         assert_eq!(undated(&written), undated(&std::fs::read_to_string(data.join(expected)).expect("the KiCad 11 netlist")), "{expected}");
     }
+}
+
+#[test]
+fn a_bill_of_materials_shows_the_flags_of_the_symbols_and_not_of_their_rule_areas_as_kicad_11_does() {
+    use crate::jobs::{ExportSchBom, Job};
+    let dir = folder("rule-area-bom");
+    let mut job = ExportSchBom::default();
+    job.filename = format!("{}/tests/data/kicad11/rule_areas.kicad_sch", env!("CARGO_MANIFEST_DIR"));
+    job.fields_ordered = ["Reference", "Value", "${DNP}", "${EXCLUDE_FROM_BOM}", "${EXCLUDE_FROM_SIM}", "${EXCLUDE_FROM_BOARD}"].map(str::to_owned).to_vec();
+    job.field_delimiter = ",".to_owned();
+    job.string_delimiter = "\"".to_owned();
+    job.sort_field = "Reference".to_owned();
+    job.variant_names = vec!["W".to_owned()];
+    job.base.output_path = dir.join("bom.csv").to_string_lossy().into_owned();
+    crate::jobs::sch_bom::run(&Job::ExportSchBom(job)).expect("a bill of materials");
+    let written = std::fs::read_to_string(dir.join("bom.csv")).unwrap_or_default();
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(written.lines().skip(1).collect::<Vec<_>>(), [r#""R1","10k","","","","""#, r#""R3","10k","","","","""#]);
 }
 
 #[test]

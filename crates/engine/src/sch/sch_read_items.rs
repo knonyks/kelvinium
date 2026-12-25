@@ -271,6 +271,7 @@ impl SchReader {
             excluded_from_bom: false,
             excluded_from_board: false,
             dnp: false,
+            variants: Vec::new(),
         };
         for child in child_lists(list) {
             let child = child?;

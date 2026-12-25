@@ -177,6 +177,7 @@ pub fn screen_variant_names(screen: &Screen) -> BTreeSet<String> {
         match item {
             SchItem::Symbol(symbol) => names.extend(symbol.instances.iter().flat_map(|i| i.variants.keys().cloned())),
             SchItem::Sheet(sheet) => names.extend(sheet.instances.iter().flat_map(|i| i.variants.keys().cloned())),
+            SchItem::RuleArea(area) => names.extend(area.variants.iter().map(|variant| variant.name.clone())),
             _ => {}
         }
     }

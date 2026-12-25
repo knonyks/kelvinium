@@ -20,7 +20,6 @@ pub enum Gap {
     Image,
     PinMap,
     VariantOverride,
-    RuleAreaVariant,
     Constraint,
     NetChain,
     PadSimulation,
@@ -41,8 +40,6 @@ pub enum Output<'a> {
     DrillMap,
     BoardOutline,
     SchematicPlot,
-    Netlist,
-    PartsList,
     Statistics,
 }
 
@@ -70,7 +67,6 @@ impl Gap {
             Gap::Image => "faded images or images turned by other than quarter turns (the schematic plot cannot show them)",
             Gap::PinMap => "pin-to-pad maps (shown and used by netlists and checks; Kelvin cannot edit them)",
             Gap::VariantOverride => "symbol replacements in variants (the canvas shows the base symbol)",
-            Gap::RuleAreaVariant => "rule area variants",
             Gap::Constraint => "geometric constraints",
             Gap::NetChain => "net chain settings",
             Gap::PadSimulation => "pad simulation settings",
@@ -88,7 +84,7 @@ impl Gap {
     }
 
     fn matters_to_checks(self) -> bool {
-        self.is_drawn() || matches!(self, Gap::NonComponentPad | Gap::NetChain | Gap::SimulationExclusion | Gap::PinMap | Gap::RuleAreaVariant)
+        self.is_drawn() || matches!(self, Gap::NonComponentPad | Gap::NetChain | Gap::SimulationExclusion | Gap::PinMap)
     }
 }
 
@@ -121,8 +117,6 @@ impl Unseen {
             Output::DrillMap => gap == Gap::DrillSymbol || gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
             Output::BoardOutline => gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
             Output::SchematicPlot => gap == Gap::Image,
-            Output::Netlist => gap == Gap::RuleAreaVariant,
-            Output::PartsList => gap == Gap::RuleAreaVariant,
             Output::Statistics => gap == Gap::NonComponentPad || gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
         }
     }
@@ -241,7 +235,7 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
             "sim_electrical_type" => Gap::PadSimulation,
             "knockout" => Gap::Knockout,
             "thieving" => Gap::Thieving,
-            "mode" => return None,
+            "mode" | "instances" => return None,
             "model" => Gap::ExtrudedModel,
             "generated" => Gap::Generator,
             "locked" => Gap::Locked,
@@ -250,7 +244,6 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
             "spec_frequency" => return None,
             "dielectric_model" if list.atom(0).is_some_and(|model| model.raw == "constant") => return None,
             "dielectric_model" => Gap::Dielectric,
-            "instances" => Gap::RuleAreaVariant,
             other => unreachable!("{other} is hidden without a label"),
         });
     }
