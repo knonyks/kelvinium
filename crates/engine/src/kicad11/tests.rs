@@ -81,6 +81,7 @@ fn an_erc_report_and_the_netlist_name_what_the_schematic_hides() {
 (lib_symbols (symbol "d:P" (symbol "P_1_1" (pin passive line (at 0 0 0) (length 2.54) (name "A") (number "1")))))
 (symbol (lib_id "d:P") (at 50 50 0) (unit 1) (uuid "77777777-7777-7777-7777-777777777777") (instances (project "p" (path "/55555555-5555-5555-5555-555555555555" (reference "U1") (unit 1) (variant (name "V") (symbol_override "d:Q"))))))
 (polyline (pts (xy 10 10) (xy 20 10)) (stroke (width 0) (type default)) (start_shape arrow (length 1) (width 1)) (fill (type none)) (uuid "66666666-6666-6666-6666-666666666666"))
+(rule_area (polyline (pts (xy 0 0) (xy 5 0) (xy 5 5)) (stroke (width 0) (type default)) (fill (type none)) (uuid "88888888-8888-8888-8888-888888888888")) (instances (path "/55555555-5555-5555-5555-555555555555" (variant (name "V") (dnp yes)))))
 (sheet_instances (path "/" (page "1")))
 )
 "#;
@@ -90,8 +91,8 @@ fn an_erc_report_and_the_netlist_name_what_the_schematic_hides() {
     let netlist = crate::sch::netlist::export_file(&file, crate::jobs::SchNetlistFormat::KicadSexpr, &[]);
     std::fs::remove_dir_all(&dir).ok();
     assert!(report.contains("This check is incomplete"), "{report}");
-    let refused = netlist.expect_err("a symbol replaced in a variant changes the netlist");
-    assert!(refused.contains("symbol replacements in variants"), "{refused}");
+    let refused = netlist.expect_err("a rule area variant changes the netlist");
+    assert!(refused.contains("rule area variants") && !refused.contains("symbol replacements"), "{refused}");
 }
 
 #[test]
@@ -410,10 +411,18 @@ fn netlists_of_a_schematic_with_pin_maps_name_the_pads_that_kicad_11_names() {
 fn netlists_of_a_kicad_11_schematic_resolve_the_chosen_variant_as_kicad_11_does() {
     use crate::jobs::SchNetlistFormat;
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let file = data.join("variants.kicad_sch");
-    let dated = ["(source", "(date", "(tool", "<source>", "<date>", "<tool>", "variants.kicad_sch"];
+    let dated = ["(source", "(date", "(tool", "<source>", "<date>", "<tool>", ".kicad_sch"];
     let undated = |text: &str| text.lines().filter(|line| !dated.iter().any(|mark| line.contains(mark))).map(|line| format!("{line}\n")).collect::<String>();
-    for (format, variants, expected) in [(SchNetlistFormat::KicadXml, vec!["V".to_owned()], "variants-V.xml"), (SchNetlistFormat::KicadSexpr, vec![], "variants.net"), (SchNetlistFormat::Pads, vec!["V".to_owned()], "variants-V.asc")] {
+    let v = || vec!["V".to_owned()];
+    let cases = [
+        ("variants", SchNetlistFormat::KicadXml, v(), "variants-V.xml"),
+        ("variants", SchNetlistFormat::KicadSexpr, vec![], "variants.net"),
+        ("variants", SchNetlistFormat::Pads, v(), "variants-V.asc"),
+        ("sym_override", SchNetlistFormat::KicadXml, v(), "sym_override-V.xml"),
+        ("sym_override", SchNetlistFormat::KicadSexpr, vec![], "sym_override.net"),
+    ];
+    for (name, format, variants, expected) in cases {
+        let file = data.join(format!("{name}.kicad_sch"));
         let written = crate::sch::netlist::export_file(&file, format, &variants).expect("a netlist");
         assert_eq!(undated(&written), undated(&std::fs::read_to_string(data.join(expected)).expect("the KiCad 11 netlist")), "{expected}");
     }

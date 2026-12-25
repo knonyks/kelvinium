@@ -191,7 +191,7 @@ impl<'a> SheetContext<'a> {
             if token.eq_ignore_ascii_case(&name) {
                 *token = if field.id == FieldId::Reference {
                     self.reference(symbol, lib, true)
-                } else if let Some(value) = symbol.instance(&self.path.path).and_then(|instance| instance.variants.get(variant_name)).and_then(|variant| variant.fields.get(&name)).filter(|_| !variant_name.is_empty()) {
+                } else if let Some(value) = symbol.instance(&self.path.path).and_then(|instance| instance.variants.get(variant_name)).and_then(|variant| variant.field(&name)).filter(|_| !variant_name.is_empty()) {
                     value.clone()
                 } else {
                     self.field_text(field, Owner::Symbol(symbol, lib), false, depth + 1)

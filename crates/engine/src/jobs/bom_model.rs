@@ -524,7 +524,7 @@ impl<'n, 'a> DataModel<'n, 'a> {
                         .symbol
                         .instance(path)
                         .and_then(|instance| instance.variants.get(variant))
-                        .and_then(|found| found.fields.get(&field.display_name()));
+                        .and_then(|found| found.field(&field.display_name()));
                     if let Some(text) = overridden {
                         return text.clone();
                     }

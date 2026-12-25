@@ -16,6 +16,7 @@ pub struct PinMaps {
     libs: HashMap<String, Library>,
     overrides: HashMap<Kiid, Override>,
     variants: HashMap<(Kiid, String, String), Override>,
+    alternates: HashMap<(Kiid, String, String), String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -81,6 +82,9 @@ impl PinMaps {
             let paths = symbol.child("instances").into_iter().flat_map(|instances| instances.children()).flat_map(|project| project.children());
             for path in paths.filter(|path| path.name() == "path") {
                 for variant in path.children().filter(|variant| variant.name() == "variant") {
+                    if let (Some(name), Some(found)) = (variant.child("name"), variant.child("symbol_override")) {
+                        maps.alternates.insert((uuid, KiidPath::parse(&text(path, 0)).as_string(), text(name, 0)), text(found, 0));
+                    }
                     if let (Some(name), Some(found)) = (variant.child("name"), variant.child("pin_map_override")) {
                         maps.variants.insert((uuid, KiidPath::parse(&text(path, 0)).as_string(), text(name, 0)), parse_override(found));
                     }
@@ -92,6 +96,10 @@ impl PinMaps {
 
     pub fn is_empty(&self) -> bool {
         self.libs.values().all(|(named, _)| named.is_empty()) && self.overrides.is_empty() && self.variants.is_empty()
+    }
+
+    pub fn symbol_override(&self, symbol: Kiid, path: &KiidPath, variant: &str) -> Option<&str> {
+        self.alternates.get(&(symbol, path.as_string(), variant.to_owned())).map(String::as_str)
     }
 
     pub fn override_of(&self, symbol: Kiid, path: &KiidPath, variant: &str) -> Override {

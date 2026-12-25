@@ -417,22 +417,27 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
                     has_data = true;
                 }
             }
-            if let Some(variant) = variant.filter(|v| !v.fields.is_empty()) {
+            if let Some(id) = variant.and_then(|v| v.symbol_override.as_ref()) {
+                xvariant.add(XNode::new("property", "")).attr("name", "symbol_override").attr("value", id);
+                has_data = true;
+            }
+            if let Some(variant) = variant.filter(|v| !v.fields.is_empty() || v.symbol_override.is_some()) {
+                let base_of = |name: &str| symbol.fields.iter().find(|f| f.display_name() == name).map(|f| f.text.text.clone());
+                let alternate = variant.symbol_override.iter().flat_map(|_| {
+                    let resolved = symbol.fields.iter().map(|f| f.display_name()).filter(|name| !variant.fields.contains_key(name)).filter_map(|name| Some((variant.field(&name)?.clone(), name)));
+                    let own = variant.alternate.iter().filter(|(name, _)| base_of(name).is_none() && !variant.fields.contains_key(name)).map(|(name, text)| (text.clone(), name.clone()));
+                    resolved.collect::<Vec<_>>().into_iter().chain(own.collect::<Vec<_>>())
+                });
                 let mut xfields: Option<XNode> = None;
-                for (field_name, field_value) in &variant.fields {
-                    let base = symbol
-                        .fields
-                        .iter()
-                        .find(|f| f.display_name() == *field_name)
-                        .map_or(String::new(), |f| f.text.text.clone());
-                    if *field_value == base {
+                for (field_value, field_name) in variant.fields.iter().map(|(name, text)| (text.clone(), name.clone())).chain(alternate) {
+                    if field_value == base_of(&field_name).unwrap_or_default() {
                         continue;
                     }
-                    let resolved = self.shown(s, field_value, sheet);
+                    let resolved = self.shown(s, &field_value, sheet);
                     xfields
                         .get_or_insert_with(|| XNode::new("fields", ""))
                         .add(XNode::new("field", &unescape_string(&resolved)))
-                        .attr("name", &unescape_string(field_name));
+                        .attr("name", &unescape_string(&field_name));
                     has_data = true;
                 }
                 if let Some(xfields) = xfields {

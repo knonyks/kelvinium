@@ -1,3 +1,4 @@
+mod alternate;
 mod bold;
 mod merge;
 mod pin_map;
@@ -17,6 +18,7 @@ pub const SEXPR_SYMBOL_LIB_FILE_VERSION_11: i32 = 20261130;
 
 pub use pin_map::{Mode as PinMapMode, Override as PinMapOverride, PinMaps};
 pub use unseen::{Gap, Output, Unseen, incomplete_check, incomplete_copper, blocks_fill, blocks_route, notice, refusal, unplaceable};
+pub(crate) use alternate::resolve as resolve_alternates;
 pub(crate) use bold::base_width;
 pub(crate) use view::Kind;
 

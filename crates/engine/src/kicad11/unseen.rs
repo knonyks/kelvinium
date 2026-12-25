@@ -121,8 +121,8 @@ impl Unseen {
             Output::DrillMap => gap == Gap::DrillSymbol || gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
             Output::BoardOutline => gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
             Output::SchematicPlot => gap == Gap::Image,
-            Output::Netlist => matches!(gap, Gap::VariantOverride | Gap::RuleAreaVariant),
-            Output::PartsList => matches!(gap, Gap::VariantOverride | Gap::RuleAreaVariant),
+            Output::Netlist => gap == Gap::RuleAreaVariant,
+            Output::PartsList => gap == Gap::RuleAreaVariant,
             Output::Statistics => gap == Gap::NonComponentPad || gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
         }
     }

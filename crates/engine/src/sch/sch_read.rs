@@ -60,6 +60,7 @@ fn keep_origin(screen: &mut Screen, view: View, source: &str) {
     }
     let base = write_schematic(screen);
     screen.kicad11 = Some(Arc::new(view.origin(source, base)));
+    crate::kicad11::resolve_alternates(screen);
 }
 
 pub(super) fn parse_sub_sheet(source: &str) -> (Screen, Option<SchError>) {
@@ -498,7 +499,7 @@ impl SchReader {
                                 excluded_from_bom: symbol.excluded_from_bom,
                                 excluded_from_board: symbol.excluded_from_board,
                                 excluded_from_pos_files: symbol.excluded_from_pos_files,
-                                fields: Default::default(),
+                                ..Variant::default()
                             };
                             parse_variant(&self.r, entry, variant, &mut instance.variants)?;
                         }
@@ -625,7 +626,7 @@ impl SchReader {
                                 excluded_from_bom: sheet.excluded_from_bom,
                                 excluded_from_board: sheet.excluded_from_board,
                                 excluded_from_pos_files: false,
-                                fields: Default::default(),
+                                ..Variant::default()
                             };
                             parse_variant(&self.r, entry, variant, &mut instance.variants)?;
                         }

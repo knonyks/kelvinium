@@ -109,6 +109,14 @@ pub struct Variant {
     pub excluded_from_board: bool,
     pub excluded_from_pos_files: bool,
     pub fields: BTreeMap<String, String>,
+    pub symbol_override: Option<String>,
+    pub alternate: Vec<(String, String)>,
+}
+
+impl Variant {
+    pub fn field(&self, name: &str) -> Option<&String> {
+        self.fields.get(name).or_else(|| self.alternate.iter().find(|(other, _)| other == name).map(|(_, text)| text))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
