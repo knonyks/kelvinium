@@ -1,0 +1,4 @@
+variant_symbol_incompatible warning Variant 'V', alternate 'd:R3': Unit 1, body style 1: candidate has extra pin '3' | Symbol R2 [R] (160, 100)
+variant_symbol_incompatible warning Variant 'V', alternate 'd:R3': Unit 1, body style 1: pin '1' position mismatch (-50800,0) vs (-76200,0) | Symbol R2 [R] (160, 100)
+variant_symbol_incompatible warning Variant 'V', alternate 'd:R3': Unit 1, body style 1: pin '2' type mismatch ('passive' vs 'input') | Symbol R2 [R] (160, 100)
+variant_symbol_invalid error Variant 'V': symbol 'd:Missing' not found in libraries | Symbol R3 [R] (190, 100)

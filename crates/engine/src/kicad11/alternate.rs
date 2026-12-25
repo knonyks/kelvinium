@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use crate::sch::common::KiidPath;
 use crate::sch::field::FieldId;
 use crate::sch::lib_symbol::{LibItem, LibSymbol, Pin};
+use crate::sch::pin_type_token;
 use crate::sch::screen::{SchItem, Screen};
 use crate::sch::symbol::Symbol;
 
@@ -13,24 +14,35 @@ fn pins(symbol: &LibSymbol) -> Vec<&Pin> {
     symbol.items.iter().filter_map(|item| if let LibItem::Pin(pin) = item { Some(pin) } else { None }).collect()
 }
 
-pub fn compatible(base: &LibSymbol, candidate: &LibSymbol) -> bool {
-    if candidate.unit_count.max(1) < base.unit_count.max(1) || base.body_style_count() > 1 && candidate.body_style_count() < base.body_style_count() {
-        return false;
+pub fn problems(base: &LibSymbol, candidate: &LibSymbol) -> Vec<String> {
+    let mut found = Vec::new();
+    let (base_units, units) = (base.unit_count.max(1), candidate.unit_count.max(1));
+    if units < base_units {
+        found.push(format!("Candidate has {units} unit(s), base requires {base_units}"));
     }
-    let candidates = pins(candidate);
-    let mut matched = vec![false; candidates.len()];
+    let (base_styles, styles) = (base.body_style_count(), candidate.body_style_count());
+    if base_styles > 1 && styles < base_styles {
+        found.push(format!("Candidate has {styles} body style(s), base requires {base_styles}"));
+    }
+    let mut left = pins(candidate);
     for pin in pins(base) {
+        let place = format!("Unit {}, body style {}: pin '{}'", pin.unit, pin.body_style, pin.number);
         let slot = |other: &Pin| other.number == pin.number && other.unit == pin.unit && other.body_style == pin.body_style;
-        let find = |position: bool, kind: bool| {
-            (0..candidates.len()).find(|&i| !matched[i] && slot(candidates[i]) && (!position || candidates[i].position == pin.position) && (!kind || candidates[i].kind == pin.kind))
+        let find = |position: bool, kind: bool| left.iter().position(|other| slot(other) && (!position || other.position == pin.position) && (!kind || other.kind == pin.kind));
+        let Some(at) = find(true, true).or_else(|| find(true, false)).or_else(|| find(false, false)) else {
+            found.push(format!("{place} not found in candidate"));
+            continue;
         };
-        let Some(at) = find(true, true).or_else(|| find(true, false)).or_else(|| find(false, false)) else { return false };
-        matched[at] = true;
-        if candidates[at].position != pin.position || candidates[at].kind != pin.kind {
-            return false;
+        let other = left.remove(at);
+        if other.position != pin.position {
+            found.push(format!("{place} position mismatch ({},{}) vs ({},{})", pin.position.x, pin.position.y, other.position.x, other.position.y));
+        }
+        if other.kind != pin.kind {
+            found.push(format!("{place} type mismatch ('{}' vs '{}')", pin_type_token(pin.kind), pin_type_token(other.kind)));
         }
     }
-    matched.iter().all(|&found| found)
+    found.extend(left.iter().map(|pin| format!("Unit {}, body style {}: candidate has extra pin '{}'", pin.unit, pin.body_style, pin.number)));
+    found
 }
 
 pub(crate) fn resolve(screen: &mut Screen) {
@@ -46,7 +58,7 @@ pub(crate) fn resolve(screen: &mut Screen) {
                 variant.symbol_override = maps.symbol_override(uuid, &instance.path, name).map(str::to_owned);
                 let alternate = variant.symbol_override.as_ref().filter(|id| **id != own_id).and_then(|id| lib_symbols.get(id));
                 variant.alternate = alternate
-                    .filter(|alternate| base.is_none_or(|base| compatible(base, alternate)))
+                    .filter(|alternate| base.is_none_or(|base| problems(base, alternate).is_empty()))
                     .map(|alternate| alternate.fields.iter().filter(|field| field.id != FieldId::Reference && !field.text.text.is_empty()).map(|field| (field.display_name(), field.text.text.clone())).collect());
             }
         }

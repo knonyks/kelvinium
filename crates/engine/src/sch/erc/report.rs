@@ -228,7 +228,7 @@ pub fn provider(netlist: &Netlist, settings: &ErcSettings, markers: &[Marker], s
     let keys: Vec<String> = markers
         .iter()
         .map(|m| match &m.item.message {
-            Some(message) if ErcCode::PIN_MAPS.contains(&m.item.code) => format!("{}{message}", serialize(netlist, m)),
+            Some(message) if ErcCode::PIN_MAPS.contains(&m.item.code) || ErcCode::VARIANT_SYMBOLS.contains(&m.item.code) => format!("{}{message}", serialize(netlist, m)),
             _ => serialize(netlist, m),
         })
         .collect();

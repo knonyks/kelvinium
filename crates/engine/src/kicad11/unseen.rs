@@ -69,7 +69,7 @@ impl Gap {
             Gap::FootprintHeight => "footprint heights",
             Gap::Image => "faded images or images turned by other than quarter turns (the schematic plot cannot show them)",
             Gap::PinMap => "pin-to-pad maps (shown and used by netlists and checks; Kelvin cannot edit them)",
-            Gap::VariantOverride => "symbol replacements in variants",
+            Gap::VariantOverride => "symbol replacements in variants (the canvas shows the base symbol)",
             Gap::RuleAreaVariant => "rule area variants",
             Gap::Constraint => "geometric constraints",
             Gap::NetChain => "net chain settings",
@@ -88,7 +88,7 @@ impl Gap {
     }
 
     fn matters_to_checks(self) -> bool {
-        self.is_drawn() || matches!(self, Gap::NonComponentPad | Gap::NetChain | Gap::SimulationExclusion | Gap::PinMap | Gap::VariantOverride | Gap::RuleAreaVariant)
+        self.is_drawn() || matches!(self, Gap::NonComponentPad | Gap::NetChain | Gap::SimulationExclusion | Gap::PinMap | Gap::RuleAreaVariant)
     }
 }
 

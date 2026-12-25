@@ -74,7 +74,7 @@ impl ErcSettings {
         let mut settings = ErcSettings::default();
         let Some(project) = project else { return settings };
         if let Some(Value::Object(severities)) = project.get("erc.rule_severities") {
-            for code in ErcCode::WITH_SEVERITIES.into_iter().chain(ErcCode::PIN_MAPS) {
+            for code in ErcCode::WITH_SEVERITIES.into_iter().chain(ErcCode::PIN_MAPS).chain(ErcCode::VARIANT_SYMBOLS) {
                 if let Some(name) = severities.get(code.key()) {
                     settings.severities.insert(code, severity_from_string(name.as_str().unwrap_or("")));
                 }

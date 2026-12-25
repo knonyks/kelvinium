@@ -87,6 +87,8 @@ erc_codes! {
     PinMapUnmappedPin = 54, "Connected pin is not mapped to any footprint pad", "pin_map_unmapped_pin";
     PinMapDuplicatePad = 55, "Two symbol pins are mapped to the same footprint pad", "pin_map_duplicate_pad";
     PinMapStalePin = 56, "Pin map references a pin number that no longer exists on the symbol", "pin_map_stale_pin";
+    VariantSymbolInvalid = 58, "Variant symbol not found in libraries", "variant_symbol_invalid";
+    VariantSymbolIncompatible = 59, "Variant symbol is not pin-compatible", "variant_symbol_incompatible";
 }
 
 impl ErcCode {
@@ -141,6 +143,7 @@ impl ErcCode {
     ];
 
     pub const PIN_MAPS: [ErcCode; 4] = [ErcCode::PinMapBadPad, ErcCode::PinMapUnmappedPin, ErcCode::PinMapDuplicatePad, ErcCode::PinMapStalePin];
+    pub const VARIANT_SYMBOLS: [ErcCode; 2] = [ErcCode::VariantSymbolInvalid, ErcCode::VariantSymbolIncompatible];
 
     pub fn default_severity(self) -> i32 {
         use ErcCode::*;
@@ -149,7 +152,7 @@ impl ErcCode {
             | SameLocalGlobalPower | GroundPinNotGround | LabelSinglePin | DriverConflict | BusEntryConflict | LibSymbolIssues
             | LibSymbolMismatch | FootprintLinkIssues | NoconnectConnected | NoconnectNotConnected | MissingUnit | MissingInputPin
             | MissingBidiPin | LabelMultipleWires | UnconnectedWireEndpoint | StackedPinSyntax | FieldNameWhitespace | PinMapUnmappedPin
-            | PinMapStalePin => {
+            | PinMapStalePin | VariantSymbolIncompatible => {
                 RPT_SEVERITY_WARNING
             }
             SingleGlobalLabel | FootprintFilters | SimulationModel | FourWayJunction => RPT_SEVERITY_IGNORE,

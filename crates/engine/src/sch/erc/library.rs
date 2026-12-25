@@ -1,6 +1,6 @@
 // Port of KiCad 10.0.8 eeschema/erc/erc.cpp (TestLibSymbolIssues, TestFootprintLinkIssues) with CV::testFootprintLink
 // of cvpcb/cvpcb.cpp, for the global and project library tables, and getFootprintPadNumbers of KiCad 11.0.0-rc1
-// cvpcb/cvpcb.cpp.
+// cvpcb/cvpcb.cpp and TestVariantSymbols of its eeschema/erc/erc.cpp.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
@@ -16,6 +16,7 @@ use crate::sch::common::{LibId, unescape_string};
 use crate::sch::field::FieldId;
 use crate::sch::legacy_lib::LegacyLibCache;
 use crate::sch::screen::SchItem;
+use crate::sch::lib_symbol::LibSymbol;
 use crate::sch::{SymbolLib, parse_symbol_lib};
 
 use super::item::{ErcCode, ErcItem, ItemRef};
@@ -94,6 +95,12 @@ impl Libraries {
         self.symbol_libs[nickname].as_deref()
     }
 
+    fn symbol(&mut self, id: &LibId) -> Option<LibSymbol> {
+        let row = self.symbols.iter().find(|row| row.nickname == id.lib_nickname && !row.disabled)?.clone();
+        let lib = self.symbol_lib(&id.lib_nickname, &row.library_type, &row.path, None)?;
+        lib.symbol(&id.item_name).map(|symbol| mismatch::flatten(lib, symbol))
+    }
+
     fn footprint_lib(&mut self, nickname: &str, path: &Path) -> Option<&Path> {
         if !self.footprint_libs.contains_key(nickname) {
             let dir = Some(path.to_path_buf()).filter(|dir| dir.is_dir());
@@ -122,12 +129,18 @@ impl Erc<'_, '_> {
     pub(super) fn test_lib_symbol_issues(&mut self, libraries: &mut Libraries) {
         let design = self.netlist.design;
         let check_mismatch = self.enabled(ErcCode::LibSymbolMismatch);
+        let alternates = design.schematic.screens.iter().flat_map(|s| &s.screen.items).filter_map(|item| if let SchItem::Symbol(symbol) = item { Some(symbol) } else { None });
+        let alternates = alternates.flat_map(|symbol| &symbol.instances).flat_map(|instance| instance.variants.values());
+        let alternates: Vec<LibId> = alternates.filter_map(|variant| LibId::parse(variant.symbol_override.as_ref()?).ok()).collect();
         let mut wanted = HashMap::<&str, HashSet<&str>>::new();
         if libraries.cache.is_some() {
             for item in design.schematic.screens.iter().flat_map(|s| &s.screen.items) {
                 if let SchItem::Symbol(symbol) = item {
                     wanted.entry(&symbol.lib_id.lib_nickname).or_default().insert(&symbol.lib_id.item_name);
                 }
+            }
+            for id in &alternates {
+                wanted.entry(&id.lib_nickname).or_default().insert(&id.item_name);
             }
         }
         for screen in 0..design.schematic.screens.len() {
@@ -175,6 +188,34 @@ impl Erc<'_, '_> {
                     && (code == ErcCode::LibSymbolMismatch || self.enabled(code))
                 {
                     markers.push((ErcItem::new(code).item(ItemRef::whole(screen, index)).message(message), symbol.position));
+                }
+            }
+            for (item, position) in markers {
+                self.add_marker(item, position, screen);
+            }
+        }
+    }
+
+    pub(super) fn test_variant_symbols(&mut self, libraries: &mut Libraries) {
+        let design = self.netlist.design;
+        for &sheet in &self.netlist.loaded.hierarchy {
+            let screen = design.sheets[sheet].screen;
+            let mut markers = Vec::new();
+            for index in self.screen_symbols(screen) {
+                let symbol = design.symbol(screen, index);
+                let own_id = symbol.lib_id.format();
+                let variants = symbol.instance(&design.sheets[sheet].path).into_iter().flat_map(|instance| &instance.variants);
+                for (name, id) in variants.filter_map(|(name, variant)| Some((name, variant.symbol_override.as_ref().filter(|id| **id != own_id)?))) {
+                    let (code, messages) = match LibId::parse(id).ok().and_then(|id| libraries.symbol(&id)) {
+                        None => (ErcCode::VariantSymbolInvalid, vec![format!("Variant '{name}': symbol '{id}' not found in libraries")]),
+                        Some(alternate) => {
+                            let problems = design.lib_symbol(screen, symbol).map(|base| crate::kicad11::variant_symbol_problems(base, &alternate));
+                            (ErcCode::VariantSymbolIncompatible, problems.into_iter().flatten().map(|problem| format!("Variant '{name}', alternate '{id}': {problem}")).collect())
+                        }
+                    };
+                    for message in messages.into_iter().filter(|_| self.enabled(code)) {
+                        markers.push((ErcItem::new(code).message(message).item(ItemRef::whole(screen, index)).sheet_specific(sheet).sheets(sheet, None), symbol.position));
+                    }
                 }
             }
             for (item, position) in markers {

@@ -259,6 +259,9 @@ impl Erc<'_, '_> {
         if starts(self, &[UndefinedNetclass], "Checking for undefined netclasses...")? {
             self.test_missing_netclasses();
         }
+        if starts(self, &ErcCode::VARIANT_SYMBOLS, "Checking variant symbols...")? {
+            self.test_variant_symbols(&mut libraries);
+        }
         Some(())
     }
 }

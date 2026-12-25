@@ -20,6 +20,7 @@ pub use pin_map::{Mode as PinMapMode, Override as PinMapOverride, PinMaps};
 pub use unseen::{Gap, Output, Unseen, incomplete_check, incomplete_copper, blocks_fill, blocks_route, notice, refusal, unplaceable};
 pub(crate) use alternate::resolve as resolve_alternates;
 pub use alternate::effective as effective_lib_symbol;
+pub(crate) use alternate::problems as variant_symbol_problems;
 pub(crate) use bold::base_width;
 pub(crate) use view::Kind;
 
