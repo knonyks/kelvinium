@@ -69,6 +69,7 @@ pub(super) fn normalized_shell(board: &crate::pcb::board::Board, footprint: &Foo
         locked: footprint.locked,
         placed: footprint.placed,
         layer: footprint.layer,
+        height: footprint.height,
         uuid: footprint.uuid,
         pos: footprint.pos,
         orient: footprint.orient,
