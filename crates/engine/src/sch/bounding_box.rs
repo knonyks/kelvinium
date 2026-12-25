@@ -751,7 +751,18 @@ pub fn bitmap_size(bitmap: &Bitmap) -> V2L {
 }
 
 pub fn bitmap_bbox(bitmap: &Bitmap) -> Box2I {
-    Box2I::by_center(bitmap.position, bitmap_size(bitmap))
+    let size = bitmap_size(bitmap);
+    let angle = bitmap.rotation.rem_euclid(180.0);
+    let (x, y) = (size.x as f64, size.y as f64);
+    let bounding = match angle {
+        0.0 => size,
+        90.0 => V2L::new(size.y, size.x),
+        _ => {
+            let (sin, cos) = (angle.to_radians().sin().abs(), angle.to_radians().cos().abs());
+            V2L::new(ki_round(x * cos + y * sin) as i64, ki_round(x * sin + y * cos) as i64)
+        }
+    };
+    Box2I::by_center(bitmap.position, bounding)
 }
 
 pub fn table_bbox(table: &Table, max_error: i32) -> Box2I {

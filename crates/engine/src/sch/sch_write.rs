@@ -383,8 +383,14 @@ fn save_field(w: &mut Writer, field: &Field, parent: FieldParent) {
 fn save_bitmap(w: &mut Writer, bitmap: &Bitmap) {
     w.open("image");
     at(w, bitmap.position, None);
+    if bitmap.rotation != 0.0 {
+        w.open("rotate").sym(&format_angle(bitmap.rotation)).close();
+    }
     if bitmap.scale != 1.0 {
         w.open("scale").sym(&format_g(bitmap.scale, 6)).close();
+    }
+    if bitmap.opacity < 1.0 {
+        w.open("opacity").sym(&format_g(bitmap.opacity, 6)).close();
     }
     uuid(w, bitmap.uuid);
     w.open("data");

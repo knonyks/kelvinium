@@ -411,13 +411,7 @@ pub fn item_bbox(item: &SchItem, linked: bool, ctx: &PlotContext) -> Box2I {
             b.inflate(delta, delta);
             b
         }
-        SchItem::Bitmap(bitmap) => {
-            let size = crate::drawing_sheet::PngHeader::read(&bitmap.data).map_or(V2L::new(0, 0), |header| {
-                let factor = (1000 * MILS) as f64 / bitmap.ppi as f64 * bitmap.scale;
-                V2L::new(ki_round(header.width as f64 * factor) as i64, ki_round(header.height as f64 * factor) as i64)
-            });
-            Box2I::by_center(bitmap.position, size)
-        }
+        SchItem::Bitmap(bitmap) => crate::sch::bounding_box::bitmap_bbox(bitmap),
         SchItem::Shape(shape) => shape_bbox(shape),
         SchItem::RuleArea(area) => shape_bbox(&area.polyline),
         SchItem::Text(text) => {

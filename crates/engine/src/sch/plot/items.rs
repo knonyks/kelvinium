@@ -1,5 +1,5 @@
 // Port of KiCad 10.0.8 eeschema/sch_line.cpp, eeschema/sch_junction.cpp, eeschema/sch_no_connect.cpp,
-// eeschema/sch_bus_entry.cpp and eeschema/sch_bitmap.cpp (Plot and the values it reads).
+// eeschema/sch_bus_entry.cpp and eeschema/sch_bitmap.cpp (Plot and the values it reads), with KiCad 11.0.0-rc1 common/reference_image.cpp (PlotImage) for quarter-turned images.
 
 use std::collections::HashMap;
 
@@ -198,7 +198,16 @@ pub fn plot_bitmap(plotter: &mut dyn Plotter, bitmap: &Bitmap, background: bool,
     if !background {
         return;
     }
-    let Some(image) = crate::sch::wx_image::load_for_plot(&bitmap.data) else { return };
+    let turned = match bitmap.rotation.rem_euclid(360.0) {
+        90.0 => crate::sch::bitmap_base::rotate_png(&bitmap.data, true),
+        180.0 => crate::sch::bitmap_base::rotate_png(&bitmap.data, true).and_then(|data| crate::sch::bitmap_base::rotate_png(&data, true)),
+        270.0 => crate::sch::bitmap_base::rotate_png(&bitmap.data, false),
+        _ => None,
+    };
+    let Some(mut image) = crate::sch::wx_image::load_for_plot(turned.as_deref().unwrap_or(&bitmap.data)) else { return };
+    if turned.is_some() {
+        image.resolution = None;
+    }
     plotter.set_color(&ctx.render.layer_color(LAYER_NOTES));
     plotter.set_current_line_width(ctx.render.default_pen_width(), None);
     let pixel_size_iu = (1000 * super::MILS) as f64 / bitmap.ppi as f64;

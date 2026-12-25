@@ -47,8 +47,17 @@ fn view_of(source: &str) -> Result<Option<View>, SchError> {
     View::of(source, Kind::Schematic).map_err(|error| parse_err(0, error.to_string()))
 }
 
+const EXACT_PPI_VERSION: i32 = 20260623;
+
 fn keep_origin(screen: &mut Screen, view: View, source: &str) {
     screen.version = header_version(source).unwrap_or(screen.version);
+    if screen.version >= EXACT_PPI_VERSION {
+        for item in &mut screen.items {
+            if let SchItem::Bitmap(bitmap) = item {
+                bitmap.ppi = super::items::exact_png_ppi(&bitmap.data);
+            }
+        }
+    }
     let base = write_schematic(screen);
     screen.kicad11 = Some(Arc::new(view.origin(source, base)));
 }

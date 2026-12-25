@@ -256,7 +256,12 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
     }
     match name {
         "tolerance" if parent == "drill_symbol_profile" => Some(Gap::DrillTolerance),
-        "image" if version >= IMAGE_SCALE_VERSION => Some(Gap::Image),
+        "image" if version >= IMAGE_SCALE_VERSION && (kind != Kind::Schematic || !plots_as_kicad_11(list)) => Some(Gap::Image),
         _ => None,
     }
+}
+
+fn plots_as_kicad_11(image: &List) -> bool {
+    let number = |name| image.child(name).and_then(|child| child.atom(0)).and_then(|atom| atom.raw.parse::<f64>().ok());
+    number("rotate").is_none_or(|angle| angle.rem_euclid(90.0) == 0.0) && number("opacity").is_none_or(|opacity| opacity >= 1.0)
 }
