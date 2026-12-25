@@ -226,7 +226,7 @@ impl<'a> SheetContext<'a> {
             "EXCLUDE_FROM_BOM" => Some(if self.symbol_attribute(symbol, VariantAttribute::ExcludedFromBom, variant_name) { "Excluded from BOM".to_owned() } else { String::new() }),
             "EXCLUDE_FROM_BOARD" => Some(if self.symbol_attribute(symbol, VariantAttribute::ExcludedFromBoard, variant_name) { "Excluded from board".to_owned() } else { String::new() }),
             "EXCLUDE_FROM_SIM" => Some(if self.symbol_attribute(symbol, VariantAttribute::ExcludedFromSim, variant_name) { "Excluded from simulation".to_owned() } else { String::new() }),
-            _ => None,
+            _ => self.screen.kicad11.as_ref().and_then(|origin| kelvin_engine::kicad11::symbol_property(origin, symbol, lib, &self.path.path, variant_name, token)),
         };
         if let Some(value) = value {
             *token = value;

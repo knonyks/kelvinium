@@ -154,13 +154,19 @@ impl Design<'_> {
             "EXCLUDE_FROM_BOARD" => flag(self.symbol_flag(symbol, sheet, Attribute::ExcludedFromBoard, variant_name), "Excluded from board"),
             "EXCLUDE_FROM_SIM" => flag(self.symbol_flag(symbol, sheet, Attribute::ExcludedFromSim, variant_name), "Excluded from simulation"),
             "DNP" => flag(self.symbol_flag(symbol, sheet, Attribute::Dnp, variant_name), "DNP"),
-            _ => match self.pin_function(screen, symbol, sheet, token) {
+            _ => match self.pin_function(screen, symbol, sheet, token).or_else(|| self.symbol_property(screen, symbol, sheet, variant_name, token)) {
                 Some(value) => value,
                 None => return self.resolve_path_var(sheet, token, depth + 1),
             },
         };
         *token = value;
         true
+    }
+
+    fn symbol_property(&self, screen: usize, symbol: &Symbol, sheet: usize, variant_name: &str, token: &str) -> Option<String> {
+        let origin = self.schematic.screens[screen].screen.kicad11.as_ref()?;
+        let variant = if variant_name.is_empty() { self.schematic.variants.get_current_variant() } else { variant_name };
+        crate::kicad11::symbol_property(origin, symbol, self.lib_symbol(screen, symbol), &self.sheets[sheet].path, variant, token)
     }
 
     fn symbol_flag(&self, symbol: &Symbol, sheet: usize, attribute: Attribute, variant_name: &str) -> bool {

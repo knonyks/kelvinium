@@ -743,3 +743,34 @@ fn erc_matches_kicad_11(name: &str, checks: &str) {
     rows.sort();
     assert_eq!(rows.concat(), std::fs::read_to_string(data.join(format!("{name}-rc1.txt"))).expect("the KiCad 11 report"));
 }
+
+#[test]
+fn property_variables_show_built_in_fields_and_custom_properties_as_kicad_11_shows_them() {
+    use crate::jobs::{ExportSchPlot, SchPlotFormat};
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let expected = |name: &str| std::fs::read_to_string(data.join(name)).expect("the KiCad 11 texts");
+    let sorted = |mut texts: Vec<String>| {
+        texts.sort_by_key(|text| text.to_lowercase());
+        texts
+    };
+    let lines = |text: String| sorted(text.lines().map(str::to_owned).collect());
+    let board = crate::pcb::parse_board(&std::fs::read_to_string(data.join("properties.kicad_pcb")).expect("the board")).expect("the board parses");
+    let footprint = &board.footprints[0];
+    let texts = footprint.drawings.iter().filter_map(|item| match item {
+        crate::pcb::item::Drawing::Text(text) => Some(crate::pcb::text_vars::shown_text(&board, Some(footprint), text, 0)),
+        _ => None,
+    });
+    assert_eq!(sorted(texts.collect()), lines(expected("properties-pcb.txt")));
+    let dir = folder("properties");
+    let mut job = ExportSchPlot::new(SchPlotFormat::Svg);
+    job.plot.filename = data.join("properties.kicad_sch").to_string_lossy().into_owned();
+    job.plot.plot_drawing_sheet = false;
+    job.base.output_path = format!("{}/", dir.display());
+    crate::sch::plot::job::run_export(&job).expect("an SVG plot");
+    let svg = std::fs::read_to_string(dir.join("properties.svg")).unwrap_or_default();
+    std::fs::remove_dir_all(&dir).ok();
+    let mut shown: Vec<String> = svg.split('[').skip(1).filter_map(|rest| Some(format!("[{}]", rest.split_once(']')?.0))).collect();
+    shown.sort();
+    shown.dedup();
+    assert_eq!(sorted(shown), lines(expected("properties-sch.txt")));
+}

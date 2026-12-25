@@ -381,6 +381,8 @@ impl PlotContext<'_> {
                     attribute.shown(self.symbol_attribute(symbol, attribute, variant))
                 } else if let Some(value) = self.pin_function(symbol, other) {
                     value
+                } else if let Some(value) = self.symbol_property(symbol, variant_name, other) {
+                    value
                 } else {
                     return self.resolve_sheet_token(token, depth + 1);
                 }
@@ -388,6 +390,11 @@ impl PlotContext<'_> {
         };
         *token = value;
         true
+    }
+
+    fn symbol_property(&self, symbol: &Symbol, variant_name: &str, token: &str) -> Option<String> {
+        let variant = if variant_name.is_empty() { self.variant() } else { variant_name };
+        crate::kicad11::symbol_property(self.screen().kicad11.as_ref()?, symbol, self.lib_symbol(symbol), self.instance_path(), variant, token)
     }
 
     pub fn resolve_label_token(&self, label: &Label, token: &mut String, depth: i32) -> bool {

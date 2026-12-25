@@ -248,7 +248,10 @@ pub fn footprint_resolve(board: &Board, footprint: &Footprint, token: &mut Strin
         }
         name => match footprint.fields.iter().find(|field| field.name() == name) {
             Some(field) => *token = field_shown_text(board, footprint, field, depth + 1),
-            None => return board_resolve(board, token, depth + 1),
+            None => match crate::kicad11::footprint_property(board, footprint, name) {
+                Some(value) => *token = value,
+                None => return board_resolve(board, token, depth + 1),
+            },
         },
     }
     true

@@ -3,6 +3,7 @@ mod bold;
 mod library;
 mod merge;
 mod pin_map;
+mod property;
 mod rule_area;
 mod scale;
 #[cfg(test)]
@@ -23,6 +24,8 @@ pub use pin_map::{Mode as PinMapMode, Override as PinMapOverride, PinMaps};
 pub use unseen::{Gap, Output, Unseen, incomplete_check, incomplete_copper, blocks_fill, blocks_route, notice, refusal, unplaceable};
 pub(crate) use alternate::resolve as resolve_variants;
 pub use alternate::effective as effective_lib_symbol;
+pub(crate) use property::footprint as footprint_property;
+pub use property::symbol as symbol_property;
 pub(crate) use alternate::problems as variant_symbol_problems;
 pub(crate) use bold::base_width;
 pub(crate) use view::Kind;
@@ -128,7 +131,7 @@ impl Origin {
     }
 
     pub fn custom_property(&self, uuid: crate::kiid::Kiid, key: &str) -> Option<&str> {
-        self.marks.custom.get(&uuid)?.iter().find(|(name, _)| name == key).map(|(_, value)| value.as_str())
+        self.marks.custom.get(&uuid)?.iter().find(|(name, _)| name.eq_ignore_ascii_case(key)).map(|(_, value)| value.as_str())
     }
 
     pub(crate) fn net_chains(&self) -> Vec<Vec<String>> {
