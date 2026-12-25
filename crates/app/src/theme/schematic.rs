@@ -30,6 +30,7 @@ pub fn sheet_colors(palette: LayerPalette, c: &Colors, user: Option<&HashMap<i32
 }
 
 struct Sheet {
+    ink: Color,
     body: Color,
     body_fill: Color,
     quiet: Color,
@@ -47,6 +48,7 @@ struct Sheet {
 fn sheet(c: &Colors) -> Sheet {
     match c.appearance {
         Appearance::Cold => Sheet {
+            ink: c.ink,
             body: oklch(0.74, 0.025, 250.0),
             body_fill: oklch(0.245, 0.014, 258.0),
             quiet: oklch(0.6, 0.014, 258.0),
@@ -60,7 +62,8 @@ fn sheet(c: &Colors) -> Sheet {
             hidden: oklch(0.45, 0.01, 258.0),
             selection: c.accent.alpha(0.7),
         },
-        Appearance::Porcelain | Appearance::ModernOrange => Sheet {
+        Appearance::Porcelain => Sheet {
+            ink: c.ink,
             body: oklch(0.36, 0.02, 255.0),
             body_fill: oklch(0.945, 0.012, 88.0),
             quiet: oklch(0.6, 0.008, 85.0),
@@ -74,6 +77,21 @@ fn sheet(c: &Colors) -> Sheet {
             hidden: oklch(0.74, 0.005, 85.0),
             selection: c.accent.alpha(0.45),
         },
+        Appearance::ModernOrange => Sheet {
+            ink: oklch(0.22, 0.008, 85.0),
+            body: oklch(0.36, 0.02, 255.0),
+            body_fill: oklch(0.945, 0.012, 88.0),
+            quiet: oklch(0.42, 0.008, 85.0),
+            global: oklch(0.42, 0.1, 62.0),
+            hierarchical: oklch(0.42, 0.13, 300.0),
+            frame: oklch(0.42, 0.02, 255.0),
+            notes: oklch(0.42, 0.08, 240.0),
+            private_notes: oklch(0.42, 0.08, 285.0),
+            drawing_sheet: oklch(0.46, 0.006, 85.0),
+            page_limits: oklch(0.84, 0.005, 85.0),
+            hidden: oklch(0.62, 0.005, 85.0),
+            selection: c.accent.alpha(0.45),
+        },
     }
 }
 
@@ -82,11 +100,11 @@ fn sheet_navy() -> Color {
 }
 
 fn kelvin(c: &Colors) -> Vec<(i32, Color4d)> {
-    let Sheet { body, body_fill, quiet, global, hierarchical, frame, notes, private_notes, drawing_sheet, page_limits, hidden, selection } = sheet(c);
+    let Sheet { ink, body, body_fill, quiet, global, hierarchical, frame, notes, private_notes, drawing_sheet, page_limits, hidden, selection } = sheet(c);
     let severity = if c.appearance == Appearance::Cold { 1.0 } else { 0.8 };
     let muted = match c.appearance {
         Appearance::Cold => oklch(0.715, 0.014, 258.0),
-        Appearance::ModernOrange => oklch(0.52, 0.008, 85.0),
+        Appearance::ModernOrange => oklch(0.38, 0.008, 85.0),
         Appearance::Porcelain => c.ink_muted,
     };
     let (wire, bus) = if c.appearance == Appearance::ModernOrange { (sheet_navy(), sheet_navy()) } else { (c.wire, c.bus) };
@@ -106,17 +124,17 @@ fn kelvin(c: &Colors) -> Vec<(i32, Color4d)> {
         (LAYER_DEVICE_BACKGROUND, body_fill),
         (LAYER_PINNUM, quiet),
         (LAYER_PINNAM, muted),
-        (LAYER_REFERENCEPART, c.ink),
+        (LAYER_REFERENCEPART, ink),
         (LAYER_VALUEPART, muted),
         (LAYER_FIELDS, quiet),
-        (LAYER_LOCLABEL, c.ink),
+        (LAYER_LOCLABEL, ink),
         (LAYER_GLOBLABEL, global),
         (LAYER_HIERLABEL, hierarchical),
         (LAYER_INTERSHEET_REFS, quiet),
         (LAYER_NETCLASS_REFS, quiet),
         (LAYER_SHEET, frame),
         (LAYER_SHEET_BACKGROUND, Color::TRANSPARENT),
-        (LAYER_SHEETNAME, c.ink),
+        (LAYER_SHEETNAME, ink),
         (LAYER_SHEETFILENAME, muted),
         (LAYER_SHEETLABEL, hierarchical),
         (LAYER_SHEETFIELDS, quiet),

@@ -296,6 +296,7 @@ pub(crate) fn seed_split_layout(s: &mut State) {
 
 fn arranged(s: &State, layout: &Layout) -> Layout {
     let mut layout = *layout;
+    layout.inspector_w = professional::right_width(s, layout.inspector_w);
     if professional::arranges(s) && layout.checks {
         layout.bottom = true;
         layout.checks = false;

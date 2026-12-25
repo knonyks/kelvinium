@@ -9,6 +9,7 @@ use crate::theme::{radius, size, space, step, text as ty};
 const TABS_H: f32 = space::ROW_H;
 const FILTER_SHARE: f32 = 0.4;
 const UNDERLINE: f32 = 2.0;
+const RIGHT_MIN_W: f32 = 300.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RightTab {
@@ -44,6 +45,10 @@ pub fn above_canvas(s: &State) -> f32 {
     if s.professional && !s.manager.shown && !crate::project_manager::welcome_shown(s) && s.tour.is_none() { TABS_H } else { 0.0 }
 }
 
+pub fn right_width(s: &State, stored: f32) -> f32 {
+    if arranges(s) { stored.max(RIGHT_MIN_W) } else { stored }
+}
+
 pub fn below_canvas(s: &State) -> f32 {
     if !arranges(s) || crate::project_manager::welcome_shown(s) {
         0.0
@@ -56,10 +61,10 @@ pub fn below_canvas(s: &State) -> f32 {
 
 fn strip_tab(s: &State, key: String, label: &str, on: bool, swatch: Option<Color>) -> El {
     let c = &s.theme.c;
-    let face = row().h(TABS_H - UNDERLINE).px(step::S3).gap(step::S1H).items_center()
+    let face = row().h(TABS_H - UNDERLINE).min_w(0.0).px(step::S2).gap(step::S1H).items_center()
         .children(swatch.map(|fill| el().size(size::STATUS_DOT, size::STATUS_DOT).radius(radius::MARK).fill(fill).a11y_hidden()))
-        .child(text(label.to_owned()).font(if on { ty::LABEL_STRONG } else { ty::LABEL }).color(if on { c.ink } else { c.ink_muted }).max_lines(1));
-    pressable(col().key(key).h(TABS_H).fill(if on { c.overlay } else { c.substrate }), c)
+        .child(text(label.to_owned()).font(if on { ty::LABEL_STRONG } else { ty::LABEL }).color(if on { c.ink } else { c.ink_muted }).truncate().min_w(0.0));
+    pressable(col().key(key).h(TABS_H).min_w(0.0).fill(if on { c.overlay } else { c.substrate }), c)
         .cursor(Cursor::Pointer)
         .role("tab")
         .checked(on)
@@ -68,8 +73,8 @@ fn strip_tab(s: &State, key: String, label: &str, on: bool, swatch: Option<Color
         .child(el().h(UNDERLINE).w_full().fill(if on { c.accent } else { Color::TRANSPARENT }))
 }
 
-fn strip(s: &State, key: &'static str, label: &'static str, tabs: Vec<El>) -> El {
-    row().key(key).role("tablist").label(label).h(TABS_H).w_full().fill(s.theme.c.substrate).scroll_x().child(row().gap(1.0).children(tabs))
+fn strip(s: &State, key: &'static str, label: &'static str, width: f32, tabs: Vec<El>) -> El {
+    row().key(key).role("tablist").label(label).h(TABS_H).w(width).fill(s.theme.c.substrate).scroll_x().child(row().gap(1.0).children(tabs))
 }
 
 pub fn document_tabs(s: &State, frame: &Frame) -> Option<El> {
@@ -96,7 +101,7 @@ pub fn document_tabs(s: &State, frame: &Frame) -> Option<El> {
         strip_tab(s, format!("document-tab-{}", view as usize), &name, s.ui.view == view, None).on_press(move |s: &mut State| s.run(action))
     }).collect();
     let [x, y, w, _] = frame.free();
-    Some(strip(s, "document-tabs", "Documents", tabs).pin(Some(x), Some(y - TABS_H), Some(frame.window[0] - x - w), None))
+    Some(strip(s, "document-tabs", "Documents", w, tabs).pin(Some(x), Some(y - TABS_H), None, None))
 }
 
 pub fn layer_tabs(s: &State, frame: &Frame) -> Option<El> {
@@ -110,7 +115,8 @@ pub fn layer_tabs(s: &State, frame: &Frame) -> Option<El> {
         strip_tab(s, format!("layer-tab-{}", id.0), &layer.name, id == active, Some(s.layer_color(id))).on_press(move |s: &mut State| layers_panel::activate(s, id))
     });
     let tabs = std::iter::once(sets).chain(layers).collect();
-    Some(strip(s, "layer-tabs", "Layers", tabs).pin(Some(frame.sidebar), None, Some(frame.inspector), Some(space::RAIL_H)))
+    let [x, _, w, _] = frame.free();
+    Some(strip(s, "layer-tabs", "Layers", w, tabs).pin(Some(x), None, None, Some(space::RAIL_H)))
 }
 
 fn board_row(s: &State) -> El {
@@ -176,7 +182,7 @@ pub fn right(s: &State, height: f32) -> El {
     col().key("professional-right").h(height).min_h(0.0).min_w(0.0)
         .child(panel_title(s, title))
         .child(body)
-        .child(strip(s, "panel-tabs", "Panels", tabs))
+        .child(row().key("panel-tabs").role("tablist").label("Panels").h(TABS_H).w_full().min_w(0.0).gap(1.0).fill(s.theme.c.substrate).children(tabs))
 }
 
 pub fn panels_button(s: &State) -> Option<El> {
