@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::core::{Call, Engine};
 use crate::core::checks::{DrcInput, erc_input, erc_report_file};
-use crate::jobs::{ExportPcbGerbers, Job};
+use crate::jobs::{ExportPcbGerbers, ExportPcbIpc2581, Job};
 use crate::pcb::drc::provider::RunOptions;
 use crate::pcb::layer::{B_CU, F_CU};
 use crate::sch::erc::describe::Units;
@@ -312,7 +312,7 @@ fn board_and_footprint_ellipses_plot_as_kicad_11_draws_them_and_save_as_ellipses
 }
 
 #[test]
-fn line_end_shapes_plot_as_kicad_11_draws_them_and_save_unchanged() {
+fn line_end_shapes_plot_as_kicad_11_draws_them_save_unchanged_and_stay_out_of_ipc_2581_as_there() {
     front_copper_gerber_matches_kicad_11("line_endings");
     let source = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/line_endings.kicad_pcb")).expect("the board");
     let mut board = crate::pcb::parse_board(&source).expect("the board parses");
@@ -321,6 +321,18 @@ fn line_end_shapes_plot_as_kicad_11_draws_them_and_save_unchanged() {
     let written = crate::pcb::write_board(&board).split_whitespace().collect::<Vec<_>>().join(" ").replace(" )", ")");
     assert!(written.contains("(start_shape square (stroke (width 0.05) (type solid))) (end_shape arrow (length 1.5) (width 1))"), "{written}");
     assert!(written.contains("(end_shape circle (length 1.2) (width 0.8))"), "{written}");
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let dir = folder("line_endings_ipc");
+    let mut job = ExportPcbIpc2581::default();
+    job.filename = data.join("line_endings.kicad_pcb").to_string_lossy().into_owned();
+    job.base.output_path = dir.join("out.xml").to_string_lossy().into_owned();
+    let outcome = crate::pcb::export::jobs::run(&Job::ExportPcbIpc2581(job)).expect("an export job");
+    let xml = std::fs::read_to_string(dir.join("out.xml")).unwrap_or_default();
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(outcome.code, 0, "{:?}", outcome.reporter.messages);
+    let tags = ["<Line ", "<Arc ", "<PolyBegin ", "<PolyStepSegment ", "<PolyStepCurve "];
+    let drawn: String = xml.split('<').skip(1).map(|tag| format!("<{tag}")).filter(|tag| tags.iter().any(|t| tag.starts_with(t))).map(|tag| format!("{}\n", &tag[..=tag.find('>').unwrap()])).collect();
+    assert_eq!(drawn, std::fs::read_to_string(data.join("line_endings-ipc.txt")).expect("the KiCad 11 export"));
 }
 
 #[test]

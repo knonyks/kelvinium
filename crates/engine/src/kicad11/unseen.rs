@@ -60,7 +60,7 @@ pub struct Unseen {
 impl Gap {
     fn label(self) -> &'static str {
         match self {
-            Gap::BoardLineEnding => "line end shapes (IPC-2581, ODB++ and 3D exports do not draw them yet)",
+            Gap::BoardLineEnding => "line end shapes (3D views and exports do not draw them yet)",
             Gap::Thieving => "copper thieving zone fills",
             Gap::Knockout => "knockout table cells",
             Gap::DrillChart => "drill charts and drill maps",
@@ -121,7 +121,7 @@ impl Unseen {
         let gap = self.gap;
         match output {
             Output::Plot(layers) => gap.is_drawn() && self.on_any(layers) || gap == Gap::NonComponentPad && layers.iter().any(|layer| layer.is_external_copper()),
-            Output::Fabrication => gap.is_drawn() || matches!(gap, Gap::FootprintHeight | Gap::NonComponentPad | Gap::DrillTolerance | Gap::BoardLineEnding),
+            Output::Fabrication => gap.is_drawn() || matches!(gap, Gap::FootprintHeight | Gap::NonComponentPad | Gap::DrillTolerance),
             Output::Model3d => matches!(gap, Gap::ExtrudedModel | Gap::BoardLineEnding) || gap.is_drawn() && self.is_on_board_body(),
             Output::DrillFiles => false,
             Output::DrillMap => gap == Gap::DrillSymbol || gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
