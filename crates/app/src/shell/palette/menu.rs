@@ -27,6 +27,7 @@ mod view_rows;
 mod sch_tools;
 pub(crate) mod picked;
 mod measure;
+pub(in crate::shell) mod accel;
 use measure::{height, item_h, row_h, width};
 pub(in crate::shell) use bar::{bar_key, toggle_bar};
 pub(in crate::shell) use sch_tools::is_sheet_tool;
@@ -1055,7 +1056,8 @@ fn sheet(s: &State, key: String, rows: &[Row], path: Option<usize>, level: u8, r
             let off = disabled.is_some();
             let choice = choice.clone();
             let mark = el().w(16.0).children(checked.filter(|on| *on).map(|_| icon(&rune_kit::glyphs::CHECK, 14.0).color(c.ink)));
-            let caption = Cut::Tail.text(crate::shell::chrome::ellipsis(label)).font(ty::BODY).color(if off { c.disabled_ink } else { c.ink }).max_lines(1);
+            let (shown, underline) = accel::caption(label);
+            let caption = accel::underlined(Cut::Tail.text(shown.clone()).font(ty::BODY).color(if off { c.disabled_ink } else { c.ink }).max_lines(1), underline, if off { c.disabled_ink } else { c.ink });
             let cell = match disabled {
                 Some(reason) => col().grow(1.0).min_w(0.0).child(caption).child(Cut::Tail.text(*reason).font(ty::LABEL).color(c.ink_muted).max_lines(1)),
                 None => caption.grow(1.0).min_w(0.0),
@@ -1073,7 +1075,7 @@ fn sheet(s: &State, key: String, rows: &[Row], path: Option<usize>, level: u8, r
                     }
                 })
                 .role("menuitem")
-                .label(crate::shell::chrome::ellipsis(label))
+                .label(shown)
                 .disabled(off)
                 .focusable(!off)
                 .focus_fill(c.hover)
@@ -1090,6 +1092,7 @@ fn sheet(s: &State, key: String, rows: &[Row], path: Option<usize>, level: u8, r
         }
         Row::Submenu { title, .. } => {
             let open = path == Some(i);
+            let (shown, underline) = accel::caption(title);
             row().key(format!("{key}-{i}"))
                 .h(row_h)
                 .px(8.0)
@@ -1097,7 +1100,7 @@ fn sheet(s: &State, key: String, rows: &[Row], path: Option<usize>, level: u8, r
                 .items_center()
                 .radius(radius::ROW)
                 .role("menuitem")
-                .label(*title)
+                .label(shown.clone())
                 .fill(if open { c.selected_wash } else { Color::TRANSPARENT })
                 .hover(c.hover).press(c.pressed)
                 .hover_delays(OPEN_DELAY, std::time::Duration::ZERO)
@@ -1130,7 +1133,7 @@ fn sheet(s: &State, key: String, rows: &[Row], path: Option<usize>, level: u8, r
                     }
                 })
                 .child(el().w(16.0))
-                .child(text(*title).font(ty::BODY).color(c.ink))
+                .child(accel::underlined(text(shown).font(ty::BODY).color(c.ink), underline, c.ink))
                 .child(spacer())
                 .child(icon(&icons::FORWARD, 14.0).color(c.ink_muted))
         }
@@ -1143,7 +1146,7 @@ fn sheet(s: &State, key: String, rows: &[Row], path: Option<usize>, level: u8, r
         .shadow(12.0, 32.0, c.shadow)
         .role("menu")
         .focus_group()
-        .on_key(move |s: &mut State, ev: &rune::KeyEvent, tx: &mut rune::Tx| level > 0 && matches!(ev.key, rune::Key::Left | rune::Key::Escape) && close_level(s, level, tx))
+        .on_key(move |s: &mut State, ev: &rune::KeyEvent, tx: &mut rune::Tx| (level > 0 && matches!(ev.key, rune::Key::Left | rune::Key::Escape) && close_level(s, level, tx)) || accel::key(s, level, ev, tx))
         .transition(motion::at_once());
     let items = col().padding(radius::SHEET_INSET).children(items);
     match room {

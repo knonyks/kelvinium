@@ -7,6 +7,7 @@ mod data_sources;
 mod field_names;
 pub(crate) mod adapter;
 pub(crate) mod appearance;
+pub(crate) mod professional;
 pub(crate) mod wires;
 mod grid_list;
 mod samples;
@@ -88,6 +89,8 @@ pub struct Preferences {
     pub stock_absent: usize,
     pub appearance_before: appearance::Choice,
     pub appearance: appearance::Choice,
+    pub professional: bool,
+    pub professional_running: bool,
     pub move_keeps_wires: bool,
     pub preset_before: crate::shell::keymap::Preset,
     pub work_like: Option<crate::shell::keymap::Preset>,
@@ -625,6 +628,8 @@ impl State {
             stock_absent: kelvin_engine::pcb::model3d::stock::cache_dir().map_or(0, |dir| kelvin_engine::pcb::model3d::stock::read_manifest(&dir).absent.len()),
             appearance_before: self.appearance_choice(),
             appearance: self.appearance_choice(),
+            professional: professional::session_settings_professional(self.professional),
+            professional_running: self.professional,
             move_keeps_wires: self.ui.move_keeps_wires,
             preset_before: self.keymap.preset,
             work_like: None,

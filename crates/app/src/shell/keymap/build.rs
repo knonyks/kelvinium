@@ -4,6 +4,8 @@ impl Keymap {
     pub(in crate::shell) fn with_hotkeys(preset: Preset, user: Option<UserHotkeys>) -> Keymap {
         let (kicad, bound) = user.map(|user| (Some(user.keys), user.bound)).unwrap_or_default();
         let applied = kicad.filter(|_| preset == Preset::KiCad);
+        let mut taken = professional::popup_chords();
+        taken.extend(professional::KEYS.iter().flat_map(|(_, spec)| Keybind::new(spec).chords().to_vec()));
         let binds: Vec<Binding> = ROWS
             .iter()
             .map(|&Row(action, id, label, group, scope, spec)| {
@@ -18,6 +20,12 @@ impl Keymap {
                     let chords: Vec<String> = [primary, alternate].into_iter().filter_map(kicad_chord).collect();
                     let spec = if chords.is_empty() { "none".to_owned() } else { chords.join(", ") };
                     keys = Keybind::new(&spec);
+                }
+                if preset == Preset::Professional {
+                    keys = match professional::spec(id) {
+                        Some(spec) => Keybind::new(spec),
+                        None => professional::without(keys, &taken),
+                    };
                 }
                 if matches!(action, Action::RepeatItem | Action::Command("pcbnew.PointEditor.addCorner")) {
                     keys = keys.on(KeyPlatform::Mac, "f1");

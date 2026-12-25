@@ -10,7 +10,7 @@ use crate::shell::feedback::Kind;
 fn setting(appearance: Appearance) -> &'static str {
     match appearance {
         Appearance::Porcelain => "light",
-        Appearance::Cold => "dark",
+        Appearance::Cold | Appearance::ModernOrange => "dark",
     }
 }
 
@@ -77,11 +77,15 @@ pub fn at_start() -> Appearance {
     if session_only() {
         return Appearance::default();
     }
+    if super::professional::at_start() {
+        return Appearance::ModernOrange;
+    }
     kelvin_engine::project::user_settings_dir().map_or_else(Appearance::default, |dir| load(&dir))
 }
 
 impl State {
     pub fn show_appearance_of_app(&mut self, appearance: Appearance) {
+        let appearance = if self.professional { Appearance::ModernOrange } else { appearance };
         if self.theme.c.appearance == appearance {
             return;
         }
@@ -152,14 +156,14 @@ impl State {
     }
 
     pub fn set_appearance_of_app(&mut self, appearance: Appearance) {
-        self.choose_appearance(if appearance == Appearance::Cold { Choice::Dark } else { Choice::Light });
+        self.choose_appearance(if appearance.is_dark() { Choice::Dark } else { Choice::Light });
     }
 
     pub fn appearance_choice(&self) -> Choice {
         match self.theme.c.appearance {
             _ if self.follow_system => Choice::System,
             Appearance::Porcelain => Choice::Light,
-            Appearance::Cold => Choice::Dark,
+            Appearance::Cold | Appearance::ModernOrange => Choice::Dark,
         }
     }
 

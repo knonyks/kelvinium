@@ -550,6 +550,7 @@ pub struct State {
     Window pub first_run: Option<Box<crate::first_run::FirstRun>>, Window pub tour: Option<Box<tour::Tour>>, Window pub tour_entry: Option<tour::Entry>,
     Window pub retiring_listener: Option<std::sync::Weak<std::sync::atomic::AtomicBool>>,
     Window pub follow_system: bool,
+    Window pub professional: bool,
     Window pub system_dark: std::cell::Cell<Option<bool>>,
     Window pub(crate) reduced_motion: std::cell::Cell<bool>,
     Window pub crash: Option<crate::crash::Crash>, Window pub support: crate::support::Support, Window pub whats_new: whats_new::Notice, Window pub whats_new_held: whats_new::Held,
@@ -869,6 +870,7 @@ impl State {
             first_run: None, tour: None, tour_entry: None,
             retiring_listener: None,
             follow_system: false,
+            professional: crate::preferences::professional::at_start(),
             system_dark: std::cell::Cell::new(None),
             reduced_motion: std::cell::Cell::new(false),
             crash: None, support: Default::default(), whats_new: Default::default(), whats_new_held: Default::default(),
@@ -1430,6 +1432,7 @@ pub fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if !palette::blocks_canvas_keys(s, tx) && !modal {
         if ev.key != rune::Key::Escape && s.auto_repeat.stale(&ev.key, tools::now_ms() as i64) { return true; }
         if tools::on_key(s, ev, tx) { return true; }
+        if palette::menu::accel::popup_key(s, ev, tx) { return true; }
     }
     let mut candidates = s.keymap.actions(ev, tx, s.area());
     candidates.retain(|action| crate::ai_switch::visible(s, *action));

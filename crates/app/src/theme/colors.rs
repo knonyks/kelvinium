@@ -1,3 +1,4 @@
+use rune::color::hex;
 use rune::{Color, oklch, oklcha};
 
 const HUE: f32 = 258.0;
@@ -8,6 +9,7 @@ pub enum Appearance {
     #[default]
     Porcelain,
     Cold,
+    ModernOrange,
 }
 
 impl Appearance {
@@ -15,8 +17,17 @@ impl Appearance {
         match self {
             Appearance::Porcelain => Colors::porcelain(),
             Appearance::Cold => Colors::cold(),
+            Appearance::ModernOrange => Colors::modern_orange(),
         }
     }
+
+    pub fn is_dark(self) -> bool {
+        self != Appearance::Porcelain
+    }
+}
+
+fn srgb(code: &str) -> Color {
+    hex(code).expect("a colour literal of the Modern Orange theme")
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Hash)]
@@ -140,6 +151,40 @@ impl Colors {
             shadow: oklcha(0.3, 0.02, PORCELAIN_HUE, 0.16),
             scrim: oklcha(0.3, 0.01, PORCELAIN_HUE, 0.28),
             axes: [[189, 77, 56], [56, 138, 87], [56, 107, 184]],
+        }
+    }
+
+    pub fn modern_orange() -> Colors {
+        let ground = srgb("#1A1A1A");
+        let ink = srgb("#D8D8D8");
+        let accent = srgb("#FF7A1A");
+        Colors {
+            appearance: Appearance::ModernOrange,
+            ground,
+            substrate: srgb("#111111"),
+            panel: srgb("#171717"),
+            raised: srgb("#1C1C1C"),
+            overlay: srgb("#242424"),
+            well: srgb("#0B0B0B"),
+            hover: srgb("#1E1E1E").mix(ink, 0.04),
+            active: srgb("#262626"),
+            pressed: srgb("#262626"),
+            selected_wash: srgb("#C2560E").alpha(0.35),
+            selected_bar: accent,
+            focus_ring: accent,
+            ink,
+            ink_muted: ink.alpha(0.7),
+            keycap_ink: ink.alpha(0.92),
+            disabled_ink: ink.alpha(0.45),
+            read_only_ink: ink,
+            accent,
+            accent_ink: ground,
+            accent_wash: accent.alpha(0.14),
+            primary_fill: srgb("#D9620F"),
+            primary_ink: srgb("#FFFFFF"),
+            warning: srgb("#FFC040"),
+            error: srgb("#E77878"),
+            ..Colors::cold()
         }
     }
 }

@@ -58,6 +58,7 @@ impl Preset {
         match self {
             Preset::Kelvin => "Kelvin keys",
             Preset::KiCad => "KiCad keys",
+            Preset::Professional => "Professional keys",
         }
     }
 
@@ -65,6 +66,7 @@ impl Preset {
         match self {
             Preset::Kelvin => "kelvin",
             Preset::KiCad => "kicad",
+            Preset::Professional => "professional",
         }
     }
 
@@ -83,7 +85,8 @@ impl Keymap {
     }
 
     pub fn at_start(settings_dir: Option<&Path>) -> Keymap {
-        Keymap::in_settings_dir(settings_dir.map_or(Preset::Kelvin, saved_preset_in), settings_dir)
+        let preset = if crate::preferences::professional::at_start() { Preset::Professional } else { settings_dir.map_or(Preset::Kelvin, saved_preset_in) };
+        Keymap::in_settings_dir(preset, settings_dir)
     }
 
     pub fn in_settings_dir(preset: Preset, settings_dir: Option<&Path>) -> Keymap {

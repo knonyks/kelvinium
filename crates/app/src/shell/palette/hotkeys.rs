@@ -171,6 +171,7 @@ fn differs_note(s: &State, c: &Colors) -> El {
     let note = match s.keymap.preset {
         Preset::Kelvin => format!("Kelvin keeps KiCad's names. {keys} switches to KiCad's keys."),
         Preset::KiCad => "You use KiCad's keys. These are the ones Kelvin had to change.".to_owned(),
+        Preset::Professional => "Professional UI has its own keys. A letter opens its menu, and the underlined letters pick a command.".to_owned(),
     };
     row().px(space::DIALOG_PAD)
         .py(crate::theme::step::S1H)
@@ -555,7 +556,7 @@ pub fn view(s: &State, e: &Editor, window: [f32; 2]) -> El {
     let c = &s.theme.c;
     let preset_note = match s.keymap.preset {
         Preset::KiCad => "KiCad's hotkeys, kept in KiCad's user.hotkeys. The KiCad keys preset uses them.",
-        Preset::Kelvin => "KiCad's hotkeys, kept in KiCad's user.hotkeys. They apply when the KiCad keys preset is on.",
+        Preset::Kelvin | Preset::Professional => "KiCad's hotkeys, kept in KiCad's user.hotkeys. They apply when the KiCad keys preset is on.",
     };
     let mut layer = Vec::new();
     let middle = e.capture.is_some().then(|| prompt(e, &s.theme)).or_else(|| conflict(e, &s.theme));

@@ -298,6 +298,15 @@ pub fn view(s: &State, cx: &Cx<State>, frame: &Frame) -> El {
     let switch_x = ((window_w - switch_w) / 2.0).clamp(switch_start, (switch_end - switch_w).max(switch_start));
     let room = if home { switch_end - title_x } else { switch_x - GAP - title_x };
     let touring = s.tour.is_some();
+    let professional_bar = (s.professional && !home && !touring).then(|| super::palette::menubar::professional::bar(s)).flatten();
+    if let Some(menus) = professional_bar {
+        let sidebar_off = hidden_reason(s, super::dock::Side::Left, frame.sidebar, "This view has no sidebar");
+        let sidebar = editing.then(|| stop(dock_toggle(s, "bar-sidebar", &icons::SIDEBAR, "Sidebar", super::dock::Side::Left, Action::ToggleLeftDock, sidebar_off), 1).absolute(local(toggle_x), ITEM_Y));
+        return band(c, frame.bar_x())
+            .children(sidebar)
+            .child(stop(super::palette::menu::accel::menu_bar(s, menus), 1).absolute(local(title_x), ITEM_Y))
+            .child(right_cluster(s, window_w, editing, frame));
+    }
     let title = if home { home_button(c) } else if touring { super::tour::title(s, room) } else { title_button(s, room) };
     let menu = (!cfg!(target_os = "macos") && !home && !touring).then(|| {
         let open = s.palette.menu.as_ref().is_some_and(|menu| menu.anchor == Some(super::palette::menubar::BUTTON));

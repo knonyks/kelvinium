@@ -599,7 +599,7 @@ pub(super) fn wheel_under_dialog(s: &mut State, e: &rune::WheelEvent, tx: &mut T
 
 pub(super) fn scroll(s: &State) -> canvas::Scroll {
     let common = &s.ui.common;
-    canvas::Scroll {
+    let settings = canvas::Scroll {
         zoom: canvas::ZoomController::from_settings(common.input_zoom_speed_auto, common.input_zoom_acceleration, common.input_zoom_speed),
         zoom_speed: f64::from(common.input_zoom_speed),
         middle_drag: canvas::DragAction::from_setting(common.input_mouse_middle),
@@ -611,11 +611,15 @@ pub(super) fn scroll(s: &State) -> canvas::Scroll {
         horizontal_pan: common.input_horizontal_pan,
         touchpad_pans: s.ui.habits.two_finger_pans,
         steady: s.ui.habits.steady_zoom.then(|| if common.input_zoom_speed_auto { 1.0 } else { f64::from(common.input_zoom_speed) / canvas::NEUTRAL_ZOOM_SPEED }),
+    };
+    if !s.professional {
+        return settings;
     }
+    canvas::Scroll { right_drag: canvas::DragAction::Pan, zoom_modifier: canvas::CONTROL, pan_horizontal_modifier: canvas::SHIFT, touchpad_pans: false, ..settings }
 }
 
 pub(super) fn menu_on_press(s: &State) -> bool {
-    canvas::DragAction::from_setting(s.ui.common.input_mouse_right) == canvas::DragAction::Nothing
+    !s.professional && canvas::DragAction::from_setting(s.ui.common.input_mouse_right) == canvas::DragAction::Nothing
 }
 
 pub(crate) fn slot(s: &State, index: usize) -> El {

@@ -60,7 +60,7 @@ fn sheet(c: &Colors) -> Sheet {
             hidden: oklch(0.45, 0.01, 258.0),
             selection: c.accent.alpha(0.7),
         },
-        Appearance::Porcelain => Sheet {
+        Appearance::Porcelain | Appearance::ModernOrange => Sheet {
             body: oklch(0.36, 0.02, 255.0),
             body_fill: oklch(0.945, 0.012, 88.0),
             quiet: oklch(0.6, 0.008, 85.0),
@@ -77,17 +77,30 @@ fn sheet(c: &Colors) -> Sheet {
     }
 }
 
+fn sheet_navy() -> Color {
+    rune::color::hex("#000080").expect("the wire colour of Modern Orange")
+}
+
 fn kelvin(c: &Colors) -> Vec<(i32, Color4d)> {
     let Sheet { body, body_fill, quiet, global, hierarchical, frame, notes, private_notes, drawing_sheet, page_limits, hidden, selection } = sheet(c);
     let severity = if c.appearance == Appearance::Cold { 1.0 } else { 0.8 };
-    let muted = if c.appearance == Appearance::Cold { oklch(0.715, 0.014, 258.0) } else { c.ink_muted };
+    let muted = match c.appearance {
+        Appearance::Cold => oklch(0.715, 0.014, 258.0),
+        Appearance::ModernOrange => oklch(0.52, 0.008, 85.0),
+        Appearance::Porcelain => c.ink_muted,
+    };
+    let (wire, bus) = if c.appearance == Appearance::ModernOrange { (sheet_navy(), sheet_navy()) } else { (c.wire, c.bus) };
     let overrides = [
-        (LAYER_SCHEMATIC_BACKGROUND, if c.appearance == Appearance::Cold { oklch(0.20, 0.013, 258.0) } else { c.ground }),
-        (LAYER_WIRE, c.wire),
-        (LAYER_JUNCTION, c.wire),
-        (LAYER_BUS, c.bus),
-        (LAYER_BUS_JUNCTION, c.bus),
-        (LAYER_NOCONNECT, c.bus),
+        (LAYER_SCHEMATIC_BACKGROUND, match c.appearance {
+            Appearance::Cold => oklch(0.20, 0.013, 258.0),
+            Appearance::ModernOrange => rune::color::hex("#C5C5C5").expect("the schematic background of Modern Orange"),
+            Appearance::Porcelain => c.ground,
+        }),
+        (LAYER_WIRE, wire),
+        (LAYER_JUNCTION, wire),
+        (LAYER_BUS, bus),
+        (LAYER_BUS_JUNCTION, bus),
+        (LAYER_NOCONNECT, bus),
         (LAYER_DEVICE, body),
         (LAYER_PIN, body),
         (LAYER_DEVICE_BACKGROUND, body_fill),

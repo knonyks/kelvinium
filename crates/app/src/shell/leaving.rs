@@ -19,23 +19,29 @@ pub(crate) struct Resolved {
 #[derive(Default)]
 pub struct Leaving {
     quit: Option<Rc<dyn Fn()>>,
+    relaunch_app: Option<Rc<dyn Fn()>>,
     after_exports: bool,
     after_command: bool,
     restart: Option<Ready>,
     relaunch: Option<Ready>,
+    interface: bool,
 }
 
 impl Leaving {
     pub(super) fn hand_to(&mut self, next: &mut Leaving) {
         next.quit = self.quit.take();
+        next.relaunch_app = self.relaunch_app.take();
         next.restart = self.restart.take();
+        next.interface = std::mem::take(&mut self.interface);
     }
 }
 
 pub fn connect(handle: &AppHandle<State>) {
     let quit = handle.clone();
+    let relaunch = handle.clone();
     handle.update_if(move |s, _| {
         s.leaving.quit = Some(Rc::new(move || quit.quit()));
+        s.leaving.relaunch_app = Some(Rc::new(move || relaunch.relaunch()));
         false
     });
 }
@@ -55,6 +61,7 @@ pub fn holds(s: &State) -> bool {
 
 pub fn asked(s: &mut State, _: &mut Tx) {
     s.leaving.restart = None;
+    s.leaving.interface = false;
     ask(s);
 }
 
@@ -85,11 +92,18 @@ pub(super) fn close_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
 
 pub fn cancel(s: &mut State) {
     s.leaving.restart = None;
+    s.leaving.interface = false;
     super::workspace::forget_quit(s);
 }
 
 pub fn restart(s: &mut State) {
     s.leaving.restart = s.updates.ready.clone();
+    ask(s);
+}
+
+pub fn restart_for_interface(s: &mut State) {
+    s.leaving.restart = None;
+    s.leaving.interface = true;
     ask(s);
 }
 
@@ -200,8 +214,10 @@ fn ask(s: &mut State) {
     s.manager.shown = false;
     super::workspace::ask_before_quit(s, |s| {
         s.leaving.relaunch = s.leaving.restart.take();
-        if let Some(quit) = &s.leaving.quit {
-            quit();
+        let interface = std::mem::take(&mut s.leaving.interface);
+        let leave = if interface { &s.leaving.relaunch_app } else { &s.leaving.quit };
+        if let Some(leave) = leave {
+            leave();
         }
     });
 }

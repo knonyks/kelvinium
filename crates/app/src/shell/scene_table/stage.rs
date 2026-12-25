@@ -596,3 +596,25 @@ pub(super) fn zone_corner(s: &mut State) {
     s.set_selection(std::collections::HashSet::from([s.last_added[0]]));
     s.canvases[crate::shell::BOARD].jump_to(([128_000_000.0, 98_000_000.0], 2e-5));
 }
+
+pub fn professional(s: &mut State, view: View) {
+    s.professional = true;
+    s.show_appearance_of_app(crate::theme::Appearance::ModernOrange);
+    s.keymap = Keymap::new(keymap::Preset::Professional);
+    s.set_view(view);
+}
+
+pub fn professional_popup(s: &mut State, view: View, key: char) {
+    professional(s, view);
+    let Some((_, items)) = palette::menubar::professional::popup(s, key) else { return };
+    let rows = palette::menubar::menu_rows(s, items);
+    s.palette.menu = Some(palette::menu::Menu { at: [420.0, 260.0], rows, open: None, open_sub: None, clear: None, anchor: None });
+}
+
+pub fn professional_menu_bar(s: &mut State, view: View) {
+    professional(s, view);
+    let place = palette::menubar::professional::bar(s).and_then(|menus| menus.iter().position(|menu| menu.0 == "&Place"));
+    if let Some(place) = place {
+        palette::menu::accel::open_bar_menu(s, place);
+    }
+}

@@ -363,7 +363,13 @@ fn body_row(s: &State, p: &Preferences, at: (usize, usize), layer: &mut Vec<El>)
         }
         Row::Appearance => {
             let chips = super::appearance::Choice::ALL.into_iter().map(|choice| chip(format!("preferences-appearance-{}", choice.name()), choice.name().to_owned(), p.appearance == choice, c).on_press(move |s: &mut State| s.show_appearance_choice(choice)));
-            labelled(c, "Appearance", row().role("radiogroup").label("Appearance").gap(6.0).grow(1.0).min_w(0.0).children(chips))
+            let interface = [(false, "Kelvin"), (true, "Professional")].into_iter().map(|(on, name)| chip(format!("preferences-interface-{on}"), name.to_owned(), p.professional == on, c).on_press(move |s: &mut State| s.preferences_professional(on)));
+            let restart = (p.professional != p.professional_running).then(|| {
+                let note = text("The interface changes when Kelvin starts again.").font(ty::LABEL).color(c.ink_muted).wrap().min_w(0.0);
+                row().gap(8.0).items_center().px(space::ROW_PAD).child(note).child(chip("preferences-interface-restart".to_owned(), "Restart now".to_owned(), false, c).on_press(|s: &mut State| s.restart_for_interface()))
+            });
+            let theme = (!p.professional_running).then(|| labelled(c, "Appearance", row().role("radiogroup").label("Appearance").gap(6.0).grow(1.0).min_w(0.0).children(chips)));
+            col().children(theme).child(labelled(c, "Interface", row().role("radiogroup").label("Interface").gap(6.0).grow(1.0).min_w(0.0).children(interface))).children(restart)
         }
         Row::Adapter => {
             let chips = p.adapter_choices().into_iter().enumerate().map(|(n, (name, choice))| {

@@ -8,7 +8,6 @@ use rune::Pixels;
 
 use super::{State, facade};
 use crate::shell::feedback::Kind;
-use crate::theme::Appearance;
 
 pub(in crate::shell) struct RunCard {
     pub session: u64,
@@ -133,7 +132,7 @@ impl State {
         if engine.drafting() {
             return false;
         }
-        let dark = self.theme.c.appearance == Appearance::Cold;
+        let dark = self.theme.c.appearance.is_dark();
         let key = (engine.revision(), engine.modified().is_empty(), dark);
         if card.worker.as_ref().is_some_and(|job| !job.is_finished()) {
             if card.requested != Some(key) {

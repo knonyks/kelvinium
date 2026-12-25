@@ -1,5 +1,6 @@
 mod build; mod binding; pub use binding::Binding;
 mod chord;
+pub(super) mod professional;
 mod dispatch;
 mod import;
 mod lookup;

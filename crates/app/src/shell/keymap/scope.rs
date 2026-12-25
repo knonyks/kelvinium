@@ -27,4 +27,5 @@ pub enum Area {
 pub enum Preset {
     Kelvin,
     KiCad,
+    Professional,
 }

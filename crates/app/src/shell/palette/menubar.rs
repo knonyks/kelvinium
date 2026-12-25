@@ -11,6 +11,7 @@ use super::{Group, Hit, Target, disabled};
 pub enum Item {
     A(&'static str),
     L(&'static str, &'static str),
+    N(&'static str),
     S(&'static str, &'static [Item]),
     Sep,
     Close,
@@ -924,7 +925,12 @@ pub const GERBVIEW: &[Menu] = &[
     HELP,
 ];
 
+pub const NOT_IN_KELVIN: &str = "Kelvin does not have this command yet.";
+
 pub fn bar(s: &State) -> &'static [Menu] {
+    if let Some(menus) = professional::bar(s) {
+        return menus;
+    }
     match s.ui.view {
         View::Schematic => SCHEMATIC,
         View::Board3d => VIEWER3D,
@@ -943,7 +949,7 @@ fn label_of(item: &Item) -> Option<(&'static str, &'static str)> {
         Language => Some(("", "Set Language")),
         Plugins | Layouts => None,
         ViewAsPng => Some(("", "View as PNG...")),
-        S(..) | Sep => None,
+        S(..) | Sep | N(_) => None,
     }
 }
 
@@ -966,7 +972,7 @@ fn item_row(s: &State, label: String, target: Target, checked: Option<bool>) -> 
     Row::Item { label, keys, disabled: disabled(s, &target), pick: Pick::Run(target), checked }
 }
 
-fn menu_rows(s: &State, items: &'static [Item]) -> Vec<Row> {
+pub(in crate::shell) fn menu_rows(s: &State, items: &'static [Item]) -> Vec<Row> {
     let mut rows = Vec::new();
     for item in items {
         match *item {
@@ -979,6 +985,7 @@ fn menu_rows(s: &State, items: &'static [Item]) -> Vec<Row> {
                 }
             }
             Language => rows.push(language_rows(s)),
+            N(label) => rows.push(Row::Item { label: s.tr(label).to_owned(), keys: Vec::new(), pick: Pick::Run(Target::Menu("")), disabled: Some(NOT_IN_KELVIN), checked: None }),
             Layouts => rows.extend(super::super::layouts::submenu(s)),
             Plugins => {
                 for (entry, _) in crate::shell::plugin_runner::ordered(&s.plugins.entries, &s.ui.pcbnew.action_plugins) {
@@ -1032,6 +1039,7 @@ pub fn bar_rows(s: &State) -> Vec<Row> {
 pub use search::groups;
 
 mod focus; mod paths; mod languages;
+pub(in crate::shell) mod professional;
 use {languages::language_rows, super::super::language};
 mod search;
 pub(super) use paths::path_of;

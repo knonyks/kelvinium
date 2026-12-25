@@ -12,7 +12,7 @@ use rune::{Curve, Drag, El, GesturePhase, MagnifyEvent, Phase, PointerButton, Tx
 
 pub use auto_pan::{auto_pan_vector, edge_hold};
 pub use compositor::{CanvasCompositor, slot_rect};
-pub use wheel::{DragAction, Gesture, NEUTRAL_ZOOM_SPEED, STEP_POINTS, Scroll, ZoomController, modifier_held, steady_factor};
+pub use wheel::{CONTROL, SHIFT, DragAction, Gesture, NEUTRAL_ZOOM_SPEED, STEP_POINTS, Scroll, ZoomController, modifier_held, steady_factor};
 
 pub const CANVAS_MARK: u32 = 0x6B76;
 const MIN_POINTS_PER_NM: f64 = 1e-7;
