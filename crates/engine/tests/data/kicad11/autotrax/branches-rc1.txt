@@ -1,0 +1,12 @@
+Autotrax import, line 24: insufficient track fields
+Autotrax import, line 40: insufficient via fields
+Autotrax import, line 63: insufficient pad fields
+Autotrax import, line 121: insufficient text fields
+Autotrax import, line 134: insufficient component fields
+Autotrax import: net 'GND' node 'R1-1' matches pads in more than one footprint and was not connected.
+Autotrax import: net 'GND' node 'X9-1' matches no pad.
+Autotrax import: net 'GND' node 'nodash' matches no pad.
+Autotrax import: 1 pad(s) with a target shape were skipped.
+Autotrax import: 1 pad(s) on unsupported layers were skipped.
+Autotrax import: 1 pad(s) ask for a ground or power plane connection, which is not imported.
+Autotrax import: 4 item(s) on a layer with no KiCad equivalent were skipped.

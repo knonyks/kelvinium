@@ -174,7 +174,7 @@ const CP1251_HIGH: [u16; 64] = [
     0x0458, 0x0405, 0x0455, 0x0457,
 ];
 
-fn from_cp1251(text: &[u8]) -> String {
+pub(crate) fn from_cp1251(text: &[u8]) -> String {
     text.iter()
         .take_while(|&&b| b != 0)
         .map(|&b| match b {

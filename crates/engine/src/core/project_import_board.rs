@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::import::altium::{circuit_maker, circuit_studio, designer, solidworks};
 use crate::import::{cadstar, easyeda, easyedapro, geda_pcb, pads};
-use crate::import::common::board::set_layer_name;
+use crate::import::common::board::{round_up_copper_layer_count, set_layer_name};
 use crate::import::common::layer_mapping::LayerMapping;
 use crate::import::common::pcbnew_jobs_handler::{LoadError, PLUGINS, saved_footprint};
 use crate::import::common::render_cache::fill_footprint_render_caches;
@@ -167,6 +167,7 @@ pub(super) fn import_board(format: SchematicFormat, input: &Path, project_file: 
     let dir = project_file.parent().unwrap_or(Path::new(""));
     let mut log = WxLog::default();
     let (mut board, templates) = load_board(format, input, dir, project_name, schematics, pcb_id, &mut log).map_err(|error| CommandError::Refused(format!("Error loading PCB '{}'.\n{error}", input.display())))?;
+    round_up_copper_layer_count(&mut board);
 
     if format == SchematicFormat::Pads {
         store_loaded_settings(project_file, &mut board)?;
@@ -300,6 +301,7 @@ pub(super) fn import_into_project(input: &Path, project_file: &Path, chosen: Opt
         None => (plugin.load_board)(input, &mut log),
     };
     let mut board = loaded.map_err(|error| loading_error(input, error))?;
+    round_up_copper_layer_count(&mut board);
     if keep_kicad_layer_names {
         for layer in board.enabled_layers.seq() {
             set_layer_name(&mut board, layer, "");
