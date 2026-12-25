@@ -21,7 +21,8 @@ use crate::pcb::trigo::ANGLE_0;
 use crate::pcb::export::{Reporter, Severity};
 use crate::pcb::track::BoardTrack;
 
-use super::super::{allegro, altium, cadstar, eagle, easyeda, easyedapro, fabmaster, geda_pcb, kicad_legacy, pads, pcad};
+use super::super::{allegro, altium, autotrax, cadstar, eagle, easyeda, easyedapro, fabmaster, geda_pcb, kicad_legacy, pads, pcad, sprint_layout};
+use super::board::round_up_copper_layer_count;
 use super::layer_mapping::LayerMapping;
 use super::render_cache::fill_footprint_render_caches;
 use super::string_utils::replace_illegal_file_name_chars;
@@ -161,6 +162,20 @@ pub const PLUGINS: &[ImportPlugin] = &[
         load_board: |path, log| pads::pcb_io_pads::load_board(path, log).map_err(LoadError::Io),
         load_board_mapped: None,
     },
+    ImportPlugin {
+        format: ImportFormat::Auto,
+        name: "Sprint Layout",
+        can_read_board: sprint_layout::can_read_board,
+        load_board: |path, _| sprint_layout::load_board_file(path).map_err(LoadError::Io),
+        load_board_mapped: None,
+    },
+    ImportPlugin {
+        format: ImportFormat::Auto,
+        name: "Protel Autotrax",
+        can_read_board: autotrax::can_read_board,
+        load_board: |path, log| autotrax::load_board_file(path, log).map_err(LoadError::Io),
+        load_board_mapped: None,
+    },
 ];
 
 pub fn run(job: &Job) -> Option<JobOutcome> {
@@ -234,6 +249,12 @@ pub const LIBRARY_PLUGINS: &[LibraryPlugin] = &[
         can_read_library: geda_pcb::can_read_library,
         footprint_enumerate: |path, log| geda_pcb::footprint_enumerate(path, log),
         footprint_load: |path, name, log| geda_pcb::footprint_load(path, name, log),
+    },
+    LibraryPlugin {
+        name: "Sprint Layout",
+        can_read_library: sprint_layout::can_read_library,
+        footprint_enumerate: |path, _| Ok(sprint_layout::footprint_enumerate(path)),
+        footprint_load: |path, name, _| sprint_layout::footprint_load(path, name),
     },
 ];
 
@@ -329,7 +350,7 @@ fn job_import(job: &PcbImport, reporter: &mut Reporter) -> i32 {
         log.error(&format!("Unhandled exception class: {}  what: {}", exception.class, exception.what));
     }
     report_log(&mut log, reporter);
-    let board = match loaded {
+    let mut board = match loaded {
         Ok(board) => board,
         Err(LoadError::Io(error)) => {
             reporter.report(format!("Error during import: {error}\n"), Severity::Error);
@@ -341,6 +362,7 @@ fn job_import(job: &PcbImport, reporter: &mut Reporter) -> i32 {
         }
         Err(LoadError::Unhandled(_)) => return EXIT_UNHANDLED_EXCEPTION,
     };
+    round_up_copper_layer_count(&mut board);
     if let Err(error) = crate::atomic_file::write_text(Path::new(&output_path), &crate::pcb::write_board(&board)) {
         reporter.report(format!("Error during import: {error}\n"), Severity::Error);
         return ERR_UNKNOWN;

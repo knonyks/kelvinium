@@ -1767,3 +1767,29 @@ KiCad 10.0.8 rebuilds net classes, stackup and board finish from the dialog cont
 - Test: `native_tests.rs`, `native_sch_tests.rs` in `crates/engine/src/import/altium/`.
 - Outputs: KiCad files that Kelvin writes are unchanged; only files with Altium extensions differ from KiCad's behaviour.
 - Decided: the user, plan of 2026-12-23 (orchestrator to confirm at the merge).
+
+## Branch plan/etap2f-importery (importers of KiCad 11)
+
+### An imported board gets an even number of copper layers
+
+- Lane: plan/etap2f-importery
+- Reason class: loses or corrupts work
+- KiCad source: `BOARD::SetCopperLayerCount` as the importers of `pcbnew/pcb_io` call it, for example KiCad 11.0.0-rc1 `autotrax/pcb_io_autotrax.cpp` (`PCB_IO_AUTOTRAX::buildBoard`: 2 plus the highest inner layer that the file uses)
+- KiCad does: takes the count of the importer as it is. An odd count (Autotrax: a board that uses the ground plane, the fifth inner layer, and not the sixth) gives a board file that KiCad then refuses to open: "7 is not a valid layer count". The Altium importer rounds up by itself.
+- Kelvin does: `round_up_copper_layer_count` (`crates/engine/src/import/common/board.rs`) adds one empty inner layer to an imported board with an odd count, for every importer.
+- Why: the user would get a board file that neither KiCad nor Kelvin opens.
+- Test: `an_autotrax_board_gets_the_items_nets_and_warnings_of_kicad_11_and_opens_with_an_odd_layer_count`.
+- Outputs: only a board with an odd count differs, by the added layer. This is an exception to rule 2 of this file.
+- Decided: the user, 2026-12-25 (passed on by the orchestrator): round up, for every import, as an exception to rule 2.
+
+### Pads and texts of a turned Sprint Layout component keep the angle of the file
+
+- Lane: plan/etap2f-importery
+- Reason class: loses or corrupts work
+- KiCad source: KiCad 11.0.0-rc1 `pcbnew/pcb_io/sprint_layout/sprint_layout_parser.cpp` (`SPRINT_LAYOUT_PARSER::processPad`, `processText`), with `pcbnew/pad.cpp` (`PAD::Rotate`) and `pcbnew/pcb_text.cpp` (`PCB_TEXT::Rotate`)
+- KiCad does: reads the angle of a pad from its corner points, which are absolute, and adds it to the angle that a new pad has in its footprint. The turn of the component counts twice. The same happens to a text of the component. In `12F629_SM.lay6` of KiCad's own test data the pads of 0.8 x 2.4 mm at a pitch of 1.27 mm then overlap.
+- Kelvin does: a pad and a text get the angle of the file (`process_pad` and `process_text` in `crates/engine/src/import/sprint_layout/board.rs`).
+- Why: the imported copper has shorts between pads that the source board does not have.
+- Test: `sprint_layout_boards_of_every_version_and_a_macro_get_the_items_of_kicad_11_and_turned_parts_keep_their_pad_angles`, the part with `turned.lay6`.
+- Outputs: components at 0 degrees are unchanged. In a turned component the angles of pads and texts differ, and the anchor of the footprint moves with the hull. This is an exception to rule 2 of this file.
+- Decided: the user, 2026-12-25: use the right angle even where KiCad 11 has the fault, as an exception to rule 2.

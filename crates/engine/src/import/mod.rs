@@ -1,5 +1,6 @@
 pub mod allegro;
 pub mod altium;
+pub mod autotrax;
 pub mod cadstar;
 pub mod common;
 pub mod eagle;
@@ -13,3 +14,4 @@ pub mod ltspice;
 pub mod pcad;
 pub mod pads;
 pub mod schematic_format;
+pub mod sprint_layout;
