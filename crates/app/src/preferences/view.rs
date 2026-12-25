@@ -369,7 +369,7 @@ fn body_row(s: &State, p: &Preferences, at: (usize, usize), layer: &mut Vec<El>)
                 row().gap(8.0).items_center().px(space::ROW_PAD).child(note).child(chip("preferences-interface-restart".to_owned(), "Restart now".to_owned(), false, c).on_press(|s: &mut State| s.restart_for_interface()))
             });
             let theme = (!p.professional_running).then(|| labelled(c, "Appearance", row().role("radiogroup").label("Appearance").gap(6.0).grow(1.0).min_w(0.0).children(chips)));
-            col().children(theme).child(labelled(c, "Interface", row().role("radiogroup").label("Interface").gap(6.0).grow(1.0).min_w(0.0).children(interface))).children(restart)
+            col().children(theme).child(labelled(c, "Interface", row().role("radiogroup").label("Interface").gap(crate::theme::step::S1H).grow(1.0).min_w(0.0).children(interface))).children(restart)
         }
         Row::Adapter => {
             let chips = p.adapter_choices().into_iter().enumerate().map(|(n, (name, choice))| {

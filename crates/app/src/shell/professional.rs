@@ -59,22 +59,26 @@ pub fn below_canvas(s: &State) -> f32 {
     }
 }
 
-fn strip_tab(s: &State, key: String, label: &str, on: bool, swatch: Option<Color>) -> El {
+fn strip_tab(s: &State, key: String, label: &str, on: bool, swatch: Option<Color>, open: impl Fn(&mut State) + 'static) -> El {
     let c = &s.theme.c;
     let face = row().h(TABS_H - UNDERLINE).min_w(0.0).px(step::S2).gap(step::S1H).items_center()
         .children(swatch.map(|fill| el().size(size::STATUS_DOT, size::STATUS_DOT).radius(radius::MARK).fill(fill).a11y_hidden()))
-        .child(text(label.to_owned()).font(if on { ty::LABEL_STRONG } else { ty::LABEL }).color(if on { c.ink } else { c.ink_muted }).truncate().min_w(0.0));
+        .child(Cut::Tail.text(label).font(if on { ty::LABEL_STRONG } else { ty::LABEL }).color(if on { c.ink } else { c.ink_muted }).min_w(0.0));
     pressable(col().key(key).h(TABS_H).min_w(0.0).fill(if on { c.overlay } else { c.substrate }), c)
         .cursor(Cursor::Pointer)
         .role("tab")
         .checked(on)
         .label(label.to_owned())
+        .on_press_tx(move |s: &mut State, tx| {
+            tx.instant();
+            open(s);
+        })
         .child(face)
         .child(el().h(UNDERLINE).w_full().fill(if on { c.accent } else { Color::TRANSPARENT }))
 }
 
 fn strip(s: &State, key: &'static str, label: &'static str, width: f32, tabs: Vec<El>) -> El {
-    row().key(key).role("tablist").label(label).h(TABS_H).w(width).fill(s.theme.c.substrate).scroll_x().child(row().gap(1.0).children(tabs))
+    row().key(key).role("tablist").label(label).h(TABS_H).w(width).fill(s.theme.c.substrate).scroll_x().scroll_edge_fade(24.0).child(row().gap(step::HAIR).children(tabs))
 }
 
 pub fn document_tabs(s: &State, frame: &Frame) -> Option<El> {
@@ -98,7 +102,7 @@ pub fn document_tabs(s: &State, frame: &Frame) -> Option<El> {
         _ => {}
     }
     let tabs = documents.into_iter().map(|(view, name, action)| {
-        strip_tab(s, format!("document-tab-{}", view as usize), &name, s.ui.view == view, None).on_press(move |s: &mut State| s.run(action))
+        strip_tab(s, format!("document-tab-{}", view as usize), &name, s.ui.view == view, None, move |s| s.run(action))
     }).collect();
     let [x, y, w, _] = frame.free();
     Some(strip(s, "document-tabs", "Documents", w, tabs).pin(Some(x), Some(y - TABS_H), None, None))
@@ -109,10 +113,10 @@ pub fn layer_tabs(s: &State, frame: &Frame) -> Option<El> {
         return None;
     }
     let active = s.doc.active_layer;
-    let sets = strip_tab(s, "layer-tab-sets".to_owned(), "LS", false, None).help("Layer sets").on_press(|s: &mut State| s.run(Action::LayerPresetSwitcher));
+    let sets = strip_tab(s, "layer-tab-sets".to_owned(), "LS", false, None, |s| s.run(Action::LayerPresetSwitcher)).help("Layer sets");
     let layers = s.doc.layers.iter().filter(|layer| layer.visible || layer.id == active).map(|layer| {
         let id = layer.id;
-        strip_tab(s, format!("layer-tab-{}", id.0), &layer.name, id == active, Some(s.layer_color(id))).on_press(move |s: &mut State| layers_panel::activate(s, id))
+        strip_tab(s, format!("layer-tab-{}", id.0), &layer.name, id == active, Some(s.layer_color(id)), move |s| layers_panel::activate(s, id))
     });
     let tabs = std::iter::once(sets).chain(layers).collect();
     let [x, _, w, _] = frame.free();
@@ -173,16 +177,16 @@ pub fn right(s: &State, height: f32) -> El {
         RightTab::Properties => ("Properties", properties(s, room)),
         RightTab::ViewConfiguration => ("View Configuration", view_configuration(s, room)),
     };
-    let pick = |tab: RightTab, label: &str| strip_tab(s, format!("panel-tab-{label}"), label, shown == tab, None).on_press(move |s: &mut State| s.ui.pro_tab = tab);
+    let pick = |tab: RightTab, label: &str| strip_tab(s, format!("panel-tab-{label}"), label, shown == tab, None, move |s| s.ui.pro_tab = tab);
     let place = if s.ui.view == View::Board { Action::PlaceFootprint } else { Action::PlaceSymbol };
-    let mut tabs = vec![pick(RightTab::Properties, "Properties"), strip_tab(s, "panel-tab-Components".to_owned(), "Components", false, None).on_press(move |s: &mut State| s.run(place))];
+    let mut tabs = vec![pick(RightTab::Properties, "Properties"), strip_tab(s, "panel-tab-Components".to_owned(), "Components", false, None, move |s| s.run(place))];
     if s.ui.view == View::Board {
         tabs.push(pick(RightTab::ViewConfiguration, "View Configuration"));
     }
     col().key("professional-right").h(height).min_h(0.0).min_w(0.0)
         .child(panel_title(s, title))
         .child(body)
-        .child(row().key("panel-tabs").role("tablist").label("Panels").h(TABS_H).w_full().min_w(0.0).gap(1.0).fill(s.theme.c.substrate).children(tabs))
+        .child(row().key("panel-tabs").role("tablist").label("Panels").h(TABS_H).w_full().min_w(0.0).gap(step::HAIR).fill(s.theme.c.substrate).children(tabs))
 }
 
 pub fn panels_button(s: &State) -> Option<El> {
