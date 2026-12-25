@@ -6,7 +6,7 @@ pub mod imported_schematic;
 pub mod layer_mapping;
 pub mod pcbnew_jobs_handler;
 #[cfg(test)]
-pub mod rc1_reference;
+pub mod rc1_test_reference;
 pub mod render_cache;
 pub mod sch_screen;
 pub mod string_utils;

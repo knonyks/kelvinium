@@ -1,5 +1,5 @@
 use crate::import::common::pcbnew_jobs_handler::saved_footprint;
-use crate::import::common::rc1_reference::{assert_same_board, assert_same_footprint, data};
+use crate::import::common::rc1_test_reference::{assert_same_board, assert_same_footprint, data};
 
 #[test]
 fn sprint_layout_boards_of_every_version_and_a_macro_get_the_items_of_kicad_11() {

@@ -1,5 +1,5 @@
 use crate::import::common::pcbnew_jobs_handler::run;
-use crate::import::common::rc1_reference::{assert_same_board, data};
+use crate::import::common::rc1_test_reference::{assert_same_board, data};
 use crate::import::common::wx_log::WxLog;
 use crate::jobs::{Job, PcbImport};
 use crate::pcb::export::jobs::OK;
