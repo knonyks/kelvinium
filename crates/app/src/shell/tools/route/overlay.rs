@@ -5,10 +5,10 @@ const GHOST_CORE: f32 = 1.5;
 
 fn color(s: &State, item: &PreviewItem, alpha: f32) -> Color {
     if item.collision {
-        return s.theme.c.warning;
+        return s.canvas_colors().warning;
     }
     let c = match item.shape {
-        PreviewShape::Via { .. } => s.theme.c.ink_muted,
+        PreviewShape::Via { .. } => s.canvas_colors().ink_muted,
         PreviewShape::Chain { .. } | PreviewShape::Solid { .. } => s.layer_color(LayerId(item.layer.0 as u8)),
     };
     Color { a: alpha, ..c }
@@ -43,12 +43,12 @@ fn quiet(s: &State, item: &PreviewItem) -> Shape {
 
 pub fn tour_rim(s: &State, centre: V2, radius: i64, key: &'static str) -> El {
     let scale = super::super::canvas(s).points_per_nm as f32;
-    let ring = Shape::new().stroke_with(circle(screen(s, editor(s).mirror(s, centre)), radius as f32 * scale + 2.0), true, 2.0, LineCap::Round, s.theme.c.accent);
+    let ring = Shape::new().stroke_with(circle(screen(s, editor(s).mirror(s, centre)), radius as f32 * scale + 2.0), true, 2.0, LineCap::Round, s.canvas_colors().accent);
     canvas(ring).key(key).pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
 }
 
 pub fn overlay(s: &State, r: &Route) -> Vec<El> {
-    let c = &s.theme.c;
+    let c = &s.canvas_colors();
     let scale = super::super::canvas(s).points_per_nm as f32;
     let to_screen = |p: V2| screen(s, editor(s).mirror(s, p));
     let mut out = super::super::courtyard::overlay(s, &r.shades);

@@ -590,7 +590,7 @@ pub fn overlay(s: &State) -> Vec<El> {
     if ghost.stale.is_some() {
         return Vec::new();
     }
-    let c = &s.theme.c;
+    let c = &s.canvas_colors();
     let (add_fill, add_edge) = (c.accent.alpha(0.5), c.accent);
     let cut_edge = c.error;
     let was_edge = c.ink_muted.alpha(0.8);

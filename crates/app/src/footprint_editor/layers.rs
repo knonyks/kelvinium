@@ -74,7 +74,7 @@ impl State {
             self.show_layers();
             return;
         }
-        let palette = self.footprint_palette().board(self.theme.c.appearance);
+        let palette = self.footprint_palette().board();
         let theme = self.footprint_board_theme();
         let layers = visible_layers(&self.footprint_editor.layers);
         let active = i32::from(self.footprint_editor.active_layer.0);

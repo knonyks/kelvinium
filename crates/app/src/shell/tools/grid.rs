@@ -570,7 +570,7 @@ pub fn guides(s: &State, snapper: &Snapper) -> Option<El> {
     if snapper.lines.get_snap_line_origin().is_none() && !snapper.construction.has_active_construction() && !debug {
         return None;
     }
-    let color = s.theme.c.accent;
+    let color = s.canvas_colors().accent;
     let guides = if snapper.lines.get_snap_line_origin().is_some() { snapper.lines.snap_guides(true) } else { Vec::new() };
     let shape = guides.into_iter().fold(Shape::new(), |shape, guide| {
         let width = if guide.highlighted { 2.0 } else { 1.0 };
@@ -633,6 +633,6 @@ fn anchor_debug(s: &State, snapper: &Snapper, shape: Shape) -> (Shape, Vec<El>) 
 }
 
 pub fn marker(s: &State, anchor: Anchor) -> El {
-    canvas(indicator(s, anchor, s.theme.c.accent)).key("snap").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+    canvas(indicator(s, anchor, s.canvas_colors().accent)).key("snap").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
 }
 

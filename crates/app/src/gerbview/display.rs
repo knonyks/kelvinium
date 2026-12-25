@@ -142,7 +142,7 @@ impl State {
         g.page_sheet.then(|| {
             let classic = self.gerber_palette() == LayerPalette::KiCadClassic;
             let (line, limits_color) = match (self.ui.layer_colors, classic) {
-                (LayerPalette::Kelvin, false) => (rgba(&to_color4d(self.theme.c.ink)), rgba(&to_color4d(self.theme.c.ink_muted.alpha(0.6)))),
+                (LayerPalette::Kelvin, false) => (rgba(&to_color4d(self.canvas_colors().ink)), rgba(&to_color4d(self.canvas_colors().ink_muted.alpha(0.6)))),
                 _ => (rgba(&g.theme[&LAYER_GERBVIEW_DRAWINGSHEET]), rgba(&g.theme[&LAYER_GERBVIEW_PAGE_LIMITS])),
             };
             let mut border = DsItem::new(DsItemKind::Rect);

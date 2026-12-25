@@ -23,11 +23,10 @@ pub(super) fn mode_chip(c: &Colors, name: &str, exit: &str) -> El {
         .child(text(exit).font(ty::MICRO).color(c.ink_muted))
 }
 
-pub(super) fn chips(s: &State) -> Vec<El> {
+pub(super) fn chips(s: &State, c: &Colors) -> Vec<El> {
     if s.tour.is_some() {
         return Vec::new();
     }
-    let c = &s.theme.c;
     let lens = s.lens_chip();
     s.active_modes()
         .iter()

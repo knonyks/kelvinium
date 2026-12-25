@@ -361,7 +361,7 @@ impl State {
     pub fn new_footprint_theme(&mut self) {
         let current = match self.footprint_theme_chosen() {
             Some(theme) => (*theme).clone(),
-            None => self.footprint_palette().board(self.theme.c.appearance).theme(),
+            None => self.footprint_palette().board().theme(),
         };
         match create_footprint_theme(&current) {
             Some(theme) => {
@@ -408,7 +408,7 @@ impl State {
     pub fn new_color_theme(&mut self) {
         let mut current = match self.board_theme() {
             Some(theme) => (*theme).clone(),
-            None => self.ui.layer_colors.board(self.theme.c.appearance).theme(),
+            None => self.ui.layer_colors.board().theme(),
         };
         current.extend(sheet_colors(self.ui.layer_colors, &self.theme.c, self.ui.user_theme.as_deref()));
         current.extend(self.gerbview.theme.clone());

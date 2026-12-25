@@ -492,9 +492,8 @@ pub fn card(s: &State) -> Option<El> {
     )
 }
 
-pub fn notice(s: &State) -> Option<El> {
+pub fn notice(s: &State, c: &crate::theme::Colors) -> Option<El> {
     let (release, mode) = mode(&s.updates)?;
-    let c = &s.theme.c;
     let words = match mode {
         Mode::Ready => format!("Restart to update to Kelvin {}", release.version),
         Mode::Downloading => format!("Downloading Kelvin {}", release.version),

@@ -290,6 +290,7 @@ impl Painter<'_> {
 
     pub fn paint_via(&mut self, via: &Via) {
         self.class = ItemClass::Via;
+        self.multi_layer = via.via_type == ViaType::Through;
         self.deps |= deps::VISIBILITY | deps::ACTIVE_LAYER;
         let board = self.st.board;
         let mut layers = vec![LAYER_VIA_HOLES, LAYER_VIA_HOLEWALLS, LAYER_VIA_NETNAMES];

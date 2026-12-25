@@ -415,7 +415,7 @@ impl State {
                 let library_tint = packed(to_color4d(self.theme.c.accent));
                 footprints_preview_tinted(
                     &[(&**board, board_fade, board_tint), (&**library, library_fade, library_tint)],
-                    self.ui.layer_colors.board(self.theme.c.appearance),
+                    self.ui.layer_colors.board(),
                     size,
                 )
             }

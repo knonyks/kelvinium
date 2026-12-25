@@ -681,8 +681,8 @@ impl State {
         protect_user_settings();
         let theme = Theme::of(crate::preferences::appearance::at_start());
         let mut gerbview = Box::<gerbview::Gerbview>::default();
-        gerbview.theme = gerbview::shown_theme(false, LayerPalette::Kelvin, theme.c.appearance, None);
-        gerbview.board_colors = gerbview::board_colors(false, LayerPalette::Kelvin, theme.c.appearance);
+        gerbview.theme = gerbview::effective_theme(false, LayerPalette::Kelvin, None);
+        gerbview.board_colors = gerbview::board_colors(false, LayerPalette::Kelvin);
         State {
             theme,
             keymap: Keymap::at_start(keymap::session_settings_dir().as_deref()),

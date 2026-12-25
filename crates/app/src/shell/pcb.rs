@@ -681,7 +681,7 @@ impl Pcb {
     }
 
     pub fn item_alpha(&self, layer: i32, class: ItemClass) -> f64 {
-        self.builder.settings().get_color(Paint { layer, class, inactive: false, opaque: false, net_color: 0, transparency: 0, tint: 0 }).a
+        self.builder.settings().get_color(Paint { layer, class, inactive: false, opaque: false, multi_layer: false, net_color: 0, transparency: 0, tint: 0 }).a
     }
 
     pub fn element_visible(&self, layer: i32) -> bool {

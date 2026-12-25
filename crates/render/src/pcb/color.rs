@@ -6,7 +6,7 @@ use kelvin_engine::settings::builtin_color_themes::{classic_theme, default_theme
 use kelvin_engine::settings::color4d::Color4d;
 use kelvin_engine::settings::layer_ids::*;
 
-use super::kelvin;
+use super::{standard, kelvin};
 use super::layers::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -14,18 +14,20 @@ pub enum Palette {
     #[default]
     Kelvin,
     Porcelain,
+    Standard,
     KiCad,
     KiCadClassic,
 }
 
 impl Palette {
     pub fn is_kelvin(self) -> bool {
-        matches!(self, Palette::Kelvin | Palette::Porcelain)
+        matches!(self, Palette::Kelvin | Palette::Porcelain | Palette::Standard)
     }
 
     pub fn theme(self) -> HashMap<i32, Color4d> {
         match self {
             Palette::Porcelain => kelvin::porcelain_theme(),
+            Palette::Standard => standard::theme(),
             Palette::KiCad => default_theme().into_iter().collect(),
             Palette::KiCadClassic => classic_theme().into_iter().collect(),
             Palette::Kelvin => kelvin::theme(),
@@ -83,6 +85,7 @@ pub struct Paint {
     pub class: ItemClass,
     pub inactive: bool,
     pub opaque: bool,
+    pub multi_layer: bool,
     pub net_color: u16,
     pub transparency: u8,
     pub tint: u32,
@@ -92,6 +95,7 @@ pub struct Paint {
 pub struct RenderSettings {
     pub colors: HashMap<i32, Color4d>,
     legacy_text: bool,
+    multi_layer: Option<Color4d>,
     pub background: Color4d,
     pub high_contrast: HighContrastMode,
     pub high_contrast_layers: HashSet<i32>,
@@ -147,6 +151,7 @@ impl RenderSettings {
         RenderSettings {
             colors,
             legacy_text: false,
+            multi_layer: (palette == Palette::Standard).then(standard::multi_layer),
             background,
             high_contrast: HighContrastMode::Normal,
             high_contrast_layers: HashSet::new(),
@@ -198,16 +203,24 @@ impl RenderSettings {
         } else if is_track_border_layer(layer) {
             layer -= TRACK_BORDER_START;
         } else if layer == LAYER_PAD_HOLEWALLS {
-            layer = LAYER_VIA_HOLES;
+            layer = if self.multi_layer.is_some() { LAYER_PAD_PLATEDHOLES } else { LAYER_VIA_HOLES };
         }
         let mut color = self.layer_color(layer);
+        let multi_layer = self.multi_layer.as_ref().filter(|_| paint.multi_layer);
+        if let Some(multi_layer) = multi_layer {
+            if is_copper_layer(layer) && !is_clearance_layer(original) {
+                color = multi_layer.clone();
+            } else if layer == LAYER_PAD_NETNAMES {
+                color = contrast_ink(multi_layer);
+            }
+        }
         if paint.net_color != 0 && is_copper_layer(layer) {
             if let Some(net_color) = self.net_color_table.get(usize::from(paint.net_color) - 1) {
                 color = net_color.clone();
             }
         }
         if paint.opaque && is_netname_layer(layer) && matches!(paint.class, ItemClass::Pad | ItemClass::PadKeyline) {
-            let ink = contrast_ink(&self.layer_color(layer - NETNAMES_LAYER_ID_START));
+            let ink = contrast_ink(multi_layer.unwrap_or(&self.layer_color(layer - NETNAMES_LAYER_ID_START)));
             color = if paint.class == ItemClass::Pad {
                 ink
             } else if ink.relative_luminance() < 0.5 {

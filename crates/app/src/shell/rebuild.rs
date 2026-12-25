@@ -229,7 +229,7 @@ impl State {
         let a = &self.appearance;
         let visibility = Visibility { layers: visible_layers(&self.doc.layers), hidden_elements: a.hidden.iter().copied().filter(|&layer| layer != kelvin_engine::settings::layer_ids::LAYER_RATSNEST).collect() };
         let active_layer = i32::from(self.doc.active_layer.0);
-        let view = ViewOptions { visibility, active_layer, palette: self.ui.layer_colors.board(self.theme.c.appearance), high_contrast: a.high_contrast, flipped: a.flipped, display: self.board_display_options(), opacity: a.opacities(), hi_contrast_factor: 1.0 - self.ui.common.appearance_hicontrast_dimming_factor, theme: self.board_theme(), drawing_sheet, file_name, stepped_alphas: self.pcb.as_ref().map(|pcb| pcb.stepped_alphas()).unwrap_or_default(), ..ViewOptions::default() };
+        let view = ViewOptions { visibility, active_layer, palette: self.ui.layer_colors.board(), high_contrast: a.high_contrast, flipped: a.flipped, display: self.board_display_options(), opacity: a.opacities(), hi_contrast_factor: 1.0 - self.ui.common.appearance_hicontrast_dimming_factor, theme: self.board_theme(), drawing_sheet, file_name, stepped_alphas: self.pcb.as_ref().map(|pcb| pcb.stepped_alphas()).unwrap_or_default(), ..ViewOptions::default() };
         let rules = self.ratsnest_rules();
         let hidden_nets = self.hidden_net_codes();
         let emphasis = self.board_emphasis();

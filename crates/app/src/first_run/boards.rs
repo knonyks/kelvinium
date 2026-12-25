@@ -139,7 +139,7 @@ pub struct Preview {
 
 fn show(s: &mut State, (board, low, high): Loaded) {
     let visibility = Visibility { hidden_elements: [LAYER_RATSNEST, LAYER_ANCHOR, LAYER_CURSOR, LAYER_POINTS, LAYER_DRAWINGSHEET, LAYER_DRAWINGSHEET_PAGE1, LAYER_DRAWINGSHEET_PAGEN, LAYER_PAGE_LIMITS].into_iter().collect(), ..Visibility::all() };
-    let options = ViewOptions { visibility, palette: s.ui.layer_colors.board(s.theme.c.appearance), display: s.board_display_options(), theme: s.board_theme(), ..ViewOptions::default() };
+    let options = ViewOptions { visibility, palette: s.ui.layer_colors.board(), display: s.board_display_options(), theme: s.board_theme(), ..ViewOptions::default() };
     let canvas = &mut s.canvases[BOARD];
     let viewport = canvas.viewport();
     let scale = if viewport[0] > 0.0 { fit_scale(low, high, viewport, fit_margin_px(viewport)) } else { 1e-5 };

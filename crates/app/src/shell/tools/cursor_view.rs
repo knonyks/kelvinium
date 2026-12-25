@@ -57,12 +57,12 @@ pub fn view(s: &State) -> Option<El> {
             return None;
         }
         return Some(rune::el().pin(Some(0.0), Some(0.0), None, None).size(w, h).clip_rounded(0.0)
-            .inert().child(paint(mode, viewport, p, s.theme.c.ink, tool_runs)));
+            .inert().child(paint(mode, viewport, p, s.canvas_colors().ink, tool_runs)));
     }
     if s.tools.snapped.pointer(s).is_some_and(|at| s.tour_disc_at(at).is_some()) {
         return None;
     }
-    Some(paint(mode, viewport, p, s.theme.c.ink, tool_runs))
+    Some(paint(mode, viewport, p, s.canvas_colors().ink, tool_runs))
 }
 
 pub fn paint(mode: i32, [width, height]: [f64; 2], [px, py]: [f32; 2], ink: Color, tool_runs: bool) -> El {

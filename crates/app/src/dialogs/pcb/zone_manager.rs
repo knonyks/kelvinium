@@ -99,7 +99,7 @@ fn visible(s: &State, form: &Form) -> Vec<usize> {
 pub fn draw_preview(s: &mut State) {
     let Some(form) = s.palette.form.as_ref().filter(|form| form.dialog.is_some_and(|dialog| std::ptr::eq(dialog, &ZONE_MANAGER))) else { return };
     let Some(chosen) = form.cursor.and_then(|cursor| zone_id(form, cursor)).and_then(|id| kelvin_engine::kiid::Kiid::parse(&id)) else { return };
-    let Some(shown) = board(s).and_then(|board| kelvin_render::library::zone_preview(board, &manager_zones(board), chosen, s.ui.layer_colors.board(s.theme.c.appearance), PREVIEW_SIZE)) else { return };
+    let Some(shown) = board(s).and_then(|board| kelvin_render::library::zone_preview(board, &manager_zones(board), chosen, s.ui.layer_colors.board(), PREVIEW_SIZE)) else { return };
     let canvas = &mut s.canvases[crate::shell::PREVIEW];
     canvas.scene = shown.scene;
     canvas.jump_to((shown.camera.center, shown.camera.pixels_per_nm));

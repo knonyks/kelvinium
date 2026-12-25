@@ -458,7 +458,7 @@ impl State {
         let visibility = Visibility { layers: visible_layers(&rows), hidden_elements: appearance.hidden.clone(), ..Visibility::all() };
         let active_layer = i32::from(self.footprint_editor.active_layer.0);
         let stepped_alphas = self.footprint_editor.pcb.as_ref().map(|pcb| pcb.stepped_alphas()).unwrap_or_default();
-        let view = ViewOptions { visibility, active_layer, stepped_alphas, palette: self.footprint_palette().board(self.theme.c.appearance), theme: self.footprint_board_theme(), display: self.footprint_display_options(), hi_contrast_factor: 1.0 - self.ui.common.appearance_hicontrast_dimming_factor, opacity: appearance.opacities(), high_contrast: appearance.high_contrast, flipped: appearance.flipped, ..ViewOptions::default() };
+        let view = ViewOptions { visibility, active_layer, stepped_alphas, palette: self.footprint_palette().board(), theme: self.footprint_board_theme(), display: self.footprint_display_options(), hi_contrast_factor: 1.0 - self.ui.common.appearance_hicontrast_dimming_factor, opacity: appearance.opacities(), high_contrast: appearance.high_contrast, flipped: appearance.flipped, ..ViewOptions::default() };
         let canvas = &mut self.canvases[FOOTPRINT];
         let (pcb, scene) = Pcb::new(&std::sync::Arc::new(board.clone()), view, canvas.viewport());
         canvas.scene = scene;

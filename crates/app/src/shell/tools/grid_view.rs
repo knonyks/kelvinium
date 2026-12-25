@@ -122,7 +122,7 @@ pub fn view_of(s: &State, view: View) -> Option<El> {
     let (o, ux, uy) = (screen_on(canvas, V2::ZERO), screen_on(canvas, V2::new(1_000_000, 0)), screen_on(canvas, V2::new(0, 1_000_000)));
     let (per_x, per_y) = (f64::from(ux[0] - o[0]) / 1e6, f64::from(uy[1] - o[1]) / 1e6);
     let lattice = Lattice { viewport, o, per: (per_x, per_y), size: grid_nm as f64 / nm_per_iu, origin: (f64::from(origin.x), f64::from(origin.y)) };
-    paint(settings, &lattice, s.theme.c.ink.alpha(0.28))
+    paint(settings, &lattice, s.canvas_colors().ink.alpha(0.28))
 }
 
 pub struct Lattice {

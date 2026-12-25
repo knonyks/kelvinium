@@ -8,7 +8,7 @@ use super::keymap::Action;
 use super::model::length;
 use super::status_flash::{Field, lit, mark, transient};
 use super::{State, View, icons, mode_chip, tools, view_strip, viewer3d};
-use crate::theme::{LayerPalette, motion, radius, space, step, text as ty};
+use crate::theme::{Colors, LayerPalette, motion, radius, space, step, text as ty};
 
 const GAP: f32 = step::S4 + step::HALF;
 const PAD_L: f32 = step::S4;
@@ -104,10 +104,9 @@ fn active_mode(s: &State) -> Option<String> {
     }
 }
 
-fn corner_chips(s: &State) -> Vec<El> {
-    let c = &s.theme.c;
-    let mut chips = mode_chip::chips(s);
-    if let Some(note) = transient(s) {
+fn corner_chips(s: &State, c: &Colors) -> Vec<El> {
+    let mut chips = mode_chip::chips(s, c);
+    if let Some(note) = transient(s, c) {
         chips.push(note);
     } else if s.chooser.is_none() && let Some(mode) = active_mode(s) {
         chips.push(text(mode).key("status-tool").font(ty::LABEL_STRONG).color(c.ink)
@@ -122,14 +121,14 @@ fn corner_chips(s: &State) -> Vec<El> {
         chips.push(mode_chip::mode_chip(c, &format!("{name} hidden"), "Show layers").cursor(Cursor::Pointer).hover(c.active).press(c.pressed).on_press(|s: &mut State| s.run(Action::ToggleLayers)));
     }
     if s.tools.active.is_none() && !super::agentbar::occupies_palette(s) && chips.is_empty() {
-        chips.extend(crate::update_notice::notice(s));
+        chips.extend(crate::update_notice::notice(s, c));
     }
-    chips.extend(super::background_jobs::status_item(s, true));
+    chips.extend(super::background_jobs::status_item(s, c, true));
     chips
 }
 
 fn corners(s: &State, frame: &Frame) -> El {
-    let c = &s.theme.c;
+    let c = &s.canvas_colors();
     let drawn = match s.ui.view {
         View::Board => s.board_drawn(),
         View::Schematic => s.sheets.is_some(),
@@ -177,7 +176,7 @@ fn corners(s: &State, frame: &Frame) -> El {
         );
     }
     let bar = row().key("status-bar").w_full().h(space::ROW_H).gap(step::S2).items_center().children(left).child(spacer()).children(right);
-    let chips = corner_chips(s);
+    let chips = corner_chips(s, c);
     let modes = (!chips.is_empty()).then(|| row().key("status-modes").w_full().gap(step::S2).items_center().child(spacer()).children(chips));
     let stack = col().key("status-corners").w((frame.focus_rect(s)[2] - 2.0 * space::EDGE).max(0.0)).gap(space::BUTTON_GAP).children(modes).child(bar);
     frame.pin_in_focus(s, stack, None, Some(space::EDGE), Some(frame::PALETTE_BOTTOM + (space::CONTROL - space::ROW_H) / 2.0), Some(space::EDGE))
@@ -229,7 +228,7 @@ pub fn view(s: &State, frame: &Frame) -> El {
     };
     let viewer = viewer3d::status(s);
     let show_keymap = s.keymap.preset != super::keymap::Preset::Kelvin;
-    let update = crate::update_notice::notice(s);
+    let update = crate::update_notice::notice(s, c);
     let last = if s.ui.view == View::Board3d { None } else { history::last_action(s) };
     let undo_caps: Vec<String> = if last.is_some() { s.keymap.caps(Action::Undo) } else { Vec::new() };
     let saved = if hud::unsaved(s) { "Edited" } else { "Saved" };
@@ -259,7 +258,7 @@ pub fn view(s: &State, frame: &Frame) -> El {
     if board {
         widths.push((Slot::Layer, measured("status-layer", SWATCH + step::S2 + est(&active))));
     }
-    if transient(s).is_some() {
+    if transient(s, c).is_some() {
         widths.push((Slot::Transient, measured("status-note", TRANSIENT_W)));
     }
     let modes = if canvas { s.active_modes() } else { Vec::new() };
@@ -354,7 +353,7 @@ pub fn view(s: &State, frame: &Frame) -> El {
             .on_press(|s: &mut State| s.run(Action::RouteLayerPair)));
     }
     if has(Slot::Transient) {
-        if let Some(note) = transient(s) {
+        if let Some(note) = transient(s, c) {
             items.push(note);
         }
     }
@@ -363,10 +362,10 @@ pub fn view(s: &State, frame: &Frame) -> El {
     }
     items.push(spacer());
     if canvas {
-        items.extend(super::mode_chip::chips(s));
+        items.extend(super::mode_chip::chips(s, c));
     }
     if job.is_some() {
-        if let Some(item) = super::background_jobs::status_item(s, has(Slot::JobsText)) {
+        if let Some(item) = super::background_jobs::status_item(s, c, has(Slot::JobsText)) {
             items.push(item);
         }
     }

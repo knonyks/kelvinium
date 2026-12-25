@@ -53,8 +53,8 @@ pub(super) fn paint(s: &State, slanted: &Slanted, shape: Shape) -> (Shape, Vec<E
     if *slanted == Slanted::default() {
         return (shape, Vec::new());
     }
-    let color = s.theme.c.guide;
-    let casing = s.theme.c.ground;
+    let color = s.canvas_colors().guide;
+    let casing = s.canvas_colors().ground;
     let [lo, hi] = slanted.placed.map(|corner| screen(s, corner));
     let [centre_x, centre_y] = screen(s, slanted.at);
     let reach = (hi[0] - lo[0]).hypot(hi[1] - lo[1]) / 2.0 + MARGIN;

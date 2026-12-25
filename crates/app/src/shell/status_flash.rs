@@ -85,8 +85,7 @@ pub fn mark(field: El, on: bool, c: &Colors) -> El {
     field.mx(-PAD).px(PAD).py(2.0).radius(radius::ROW).fill(if on { c.accent_wash } else { Color::TRANSPARENT }).motion(motion::FAST)
 }
 
-pub fn transient(s: &State) -> Option<El> {
+pub fn transient(s: &State, c: &crate::theme::Colors) -> Option<El> {
     let field = s.ui.status_flash.map(|(field, _)| field).filter(|field| matches!(field, Field::Lines | Field::Snap | Field::Contrast))?;
-    let c = &s.theme.c;
     Some(mark(text(words(s, field)).key("status-note").font(ty::LABEL).color(c.ink), true, c).transition(motion::fade(motion::FAST, motion::FAST_EXIT)))
 }

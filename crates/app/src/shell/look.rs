@@ -9,7 +9,7 @@ impl State {
         let viewport = self.canvases[BOARD].viewport();
         Look {
             sheet_colors: sheet_colors(self.ui.layer_colors, &self.theme.c, self.ui.user_theme.as_deref()),
-            palette: self.ui.layer_colors.board(self.theme.c.appearance),
+            palette: self.ui.layer_colors.board(),
             theme: self.board_theme(),
             viewport: if viewport[0] > 0.0 { viewport } else { DEFAULT_VIEWPORT },
             eeschema: (*self.ui.eeschema).clone(),
@@ -18,6 +18,12 @@ impl State {
             ratsnest_global: self.ui.pcbnew.pcb_display_ratsnest_global,
             ratsnest_curved: self.ui.pcbnew.pcb_display_ratsnest_curved,
         }
+    }
+
+    pub(crate) fn canvas_colors(&self) -> crate::theme::Colors {
+        let shown = &self.canvases[tools::grid_view::frame(self).0].scene.background;
+        let dark_canvas = shown.iter().sum::<f32>() < 1.0;
+        if dark_canvas && !self.theme.c.appearance.is_dark() { crate::theme::Appearance::Cold.colors() } else { self.theme.c }
     }
 
     pub(crate) fn board_view_after_rebuild(&mut self) -> bool {
@@ -33,7 +39,7 @@ impl State {
         let Some(pcb) = self.pcb.as_mut() else { return };
         let board = pcb.board().clone();
         let layers = visible_layers(&self.doc.layers);
-        pcb.show(&mut self.canvases[BOARD].scene, &board, layers, i32::from(self.doc.active_layer.0), self.ui.layer_colors.board(self.theme.c.appearance), theme);
+        pcb.show(&mut self.canvases[BOARD].scene, &board, layers, i32::from(self.doc.active_layer.0), self.ui.layer_colors.board(), theme);
         self.read_layer_alphas();
     }
 
@@ -61,7 +67,7 @@ impl State {
         let look = pcb::Look {
             layers: visible_layers(&self.doc.layers),
             active: i32::from(self.doc.active_layer.0),
-            palette: self.ui.layer_colors.board(self.theme.c.appearance),
+            palette: self.ui.layer_colors.board(),
             theme: self.board_theme(),
             hidden: self.hidden_view_layers(),
             opacity: a.opacities(),

@@ -485,7 +485,7 @@ pub fn overlay(s: &State) -> Vec<El> {
     if handles.is_empty() {
         let Some((id, _)) = editable_item(s) else { return Vec::new() };
         let Some(count) = group_members(s, id) else { return Vec::new() };
-        let c = &s.theme.c;
+        let c = &s.canvas_colors();
         let mut shape = Shape::new();
         if let Some((lo, hi)) = s.selection_bounds() {
             let corners = [lo, V2::new(hi.x, lo.y), hi, V2::new(lo.x, hi.y)].map(|p| screen(s, p)).to_vec();
@@ -497,7 +497,7 @@ pub fn overlay(s: &State) -> Vec<El> {
             draw_marks::value_pill(s, format!("Editing group · {count} members · Esc to exit"), [at_x + 12.0, at_y + 12.0]),
         ];
     }
-    let c = &s.theme.c;
+    let c = &s.canvas_colors();
     let (hover, pressed) = (hovered(s), pressed(s));
     let points: Vec<V2> = handles.iter().filter(|(target, _)| matches!(target, Target::Point(_))).map(|&(_, at)| at).collect();
     let is_image = editable_item(s).is_some_and(|(id, _)| reference_image_points(s, id));

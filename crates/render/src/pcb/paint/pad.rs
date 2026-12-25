@@ -313,6 +313,7 @@ fn is_no_connect_pad(pad: &Pad) -> bool {
 impl Painter<'_> {
     pub fn paint_pad(&mut self, pad: &Pad, fp: &Footprint) {
         self.class = ItemClass::Pad;
+        self.multi_layer = pad.attribute == PadAttrib::Pth && pad.padstack.layer_set.copper_only().and(self.st.board.enabled_layers).count() > 1;
         self.deps |= deps::VISIBILITY | deps::ACTIVE_LAYER;
         let board = self.st.board;
         let mut layers = Vec::new();

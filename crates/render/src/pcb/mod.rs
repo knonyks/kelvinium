@@ -6,6 +6,7 @@ pub mod kelvin;
 pub mod layers;
 mod page;
 pub mod paint;
+pub mod standard;
 #[cfg(test)]
 mod run_tests;
 mod rebuild;

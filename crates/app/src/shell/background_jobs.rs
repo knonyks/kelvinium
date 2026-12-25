@@ -17,9 +17,8 @@ fn gauge(c: &Colors, key: String, width: f32, fraction: f32) -> El {
     el().h(4.0).w(width).radius(radius::FULL).fill(c.ink.alpha(0.1)).child(el().key(key).pin(Some(0.0), Some(0.0), None, Some(0.0)).w(width * fraction).radius(radius::FULL).fill(c.ink_muted))
 }
 
-pub fn status_item(s: &State, show_text: bool) -> Option<El> {
+pub fn status_item(s: &State, c: &Colors, show_text: bool) -> Option<El> {
     let job = s.background_jobs.front()?;
-    let c = &s.theme.c;
     let status = job.status.clone();
     Some(
         row().key(ITEM_KEY)

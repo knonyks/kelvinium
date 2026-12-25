@@ -25,14 +25,14 @@ use kelvin_engine::settings::color4d::Color4d;
 use kelvin_engine::settings::gerbview_settings::{GerbviewSettings, new_gerbview_settings};
 use kelvin_engine::settings::layer_ids::{B_ADHES, B_CU, B_FAB, B_MASK, B_PASTE, B_SILKS, EDGE_CUTS, F_ADHES, F_CU, F_FAB, F_MASK, F_PASTE, F_SILKS, GERBVIEW_LAYER_ID_START, IN1_CU, IN30_CU, LAYER_GERBVIEW_BACKGROUND, LAYER_NEGATIVE_OBJECTS, LAYER_VIA_HOLEWALLS};
 use kelvin_render::gerber::{DisplayOptions, Gerbers, Look, Page};
-use kelvin_render::pcb::kelvin::{ground, porcelain_ground};
+use kelvin_render::pcb::standard::ground;
 use kelvin_render::{Rgb, Scene};
 use rune::{FileDialogOptions, Tx};
 
 use super::keymap::Action;
 use super::{GERBER, State, View};
 use crate::dialogs::app_settings;
-use crate::theme::{Appearance, LayerPalette};
+use crate::theme::LayerPalette;
 
 #[cfg(windows)]
 mod pick;
@@ -197,11 +197,6 @@ pub fn effective_theme(classic: bool, palette: LayerPalette, user: Option<&HashM
     theme
 }
 
-const PORCELAIN_LIGHTNESS: f64 = 0.44;
-const SLOT_LIGHTNESS: f64 = 0.6;
-const SLOT_CHROMA: f64 = 0.13;
-const SLOT_HUE_STEP: f64 = 137.5;
-
 fn board_layer(function: &kelvin_engine::gerber::FileFunction) -> Option<i32> {
     let side = |top: i32, bottom: i32| if function.brd_layer_side().eq_ignore_ascii_case("Bot") { bottom } else { top };
     match function.file_type().to_ascii_lowercase().as_str() {
@@ -221,30 +216,12 @@ fn board_layer(function: &kelvin_engine::gerber::FileFunction) -> Option<i32> {
     }
 }
 
-pub fn board_colors(classic: bool, palette: LayerPalette, appearance: Appearance) -> Option<HashMap<i32, Color4d>> {
+pub fn board_colors(classic: bool, palette: LayerPalette) -> Option<HashMap<i32, Color4d>> {
     (palette == LayerPalette::Kelvin && !classic).then(|| {
-        let theme = palette.board(appearance).theme();
+        let theme = palette.board().theme();
         let ground = theme[&kelvin_engine::settings::layer_ids::LAYER_PCB_BACKGROUND].clone();
         theme.into_iter().map(|(layer, color)| (layer, color.mix(&ground, color.a).with_alpha(1.0))).collect()
     })
-}
-
-pub fn shown_theme(classic: bool, palette: LayerPalette, appearance: Appearance, user: Option<&HashMap<i32, Color4d>>) -> HashMap<i32, Color4d> {
-    let mut theme = effective_theme(classic, palette, user);
-    if (palette, classic, appearance) == (LayerPalette::Kelvin, false, Appearance::Porcelain) {
-        for layer in crate::shell::layers_panel::colors::valid_gerber_layers().filter(|layer| *layer != LAYER_GERBVIEW_BACKGROUND) {
-            let slot = layer - GERBVIEW_LAYER_ID_START;
-            if let Some(color) = theme.get_mut(&layer) {
-                if (0..GERBER_DRAWLAYERS_COUNT as i32).contains(&slot) {
-                    *color = kelvin_render::pcb::kelvin::oklch(SLOT_LIGHTNESS, SLOT_CHROMA, (f64::from(slot) * SLOT_HUE_STEP) % 360.0);
-                } else {
-                    let (hue, saturation, lightness) = color.to_hsl();
-                    color.from_hsl(hue, saturation, lightness.min(PORCELAIN_LIGHTNESS));
-                }
-            }
-        }
-    }
-    theme
 }
 
 impl State {
@@ -258,8 +235,8 @@ impl State {
 
     pub fn sync_gerber_theme(&mut self) {
         let classic = self.gerber_palette() == LayerPalette::KiCadClassic;
-        self.gerbview.theme = shown_theme(classic, self.ui.layer_colors, self.theme.c.appearance, self.ui.user_theme.as_deref());
-        self.gerbview.board_colors = board_colors(classic, self.ui.layer_colors, self.theme.c.appearance);
+        self.gerbview.theme = effective_theme(classic, self.ui.layer_colors, self.ui.user_theme.as_deref());
+        self.gerbview.board_colors = board_colors(classic, self.ui.layer_colors);
         self.show_gerbers();
     }
 }
@@ -272,9 +249,8 @@ fn chosen_theme(classic: bool) -> HashMap<i32, Color4d> {
     if classic { kelvin_engine::settings::builtin_color_themes::classic_theme().into_iter().collect() } else { theme() }
 }
 
-pub(crate) fn background(palette: LayerPalette, classic: bool, appearance: Appearance, theme: &HashMap<i32, Color4d>) -> Rgb {
+pub(crate) fn background(palette: LayerPalette, classic: bool, theme: &HashMap<i32, Color4d>) -> Rgb {
     match (palette, classic) {
-        (LayerPalette::Kelvin, false) if appearance == Appearance::Porcelain => to_rgb(&porcelain_ground()),
         (LayerPalette::Kelvin, false) => to_rgb(&ground()),
         _ => to_rgb(&theme[&LAYER_GERBVIEW_BACKGROUND]),
     }
@@ -636,7 +612,7 @@ impl State {
 
     pub fn rebuild_gerbers(&mut self) {
         let images: Vec<&GerberImage> = self.gerbview.files.iter().map(|f| &*f.image).collect();
-        let (mut scene, drawn) = kelvin_render::gerber::build(&images, background(self.ui.layer_colors, self.gerber_palette() == LayerPalette::KiCadClassic, self.theme.c.appearance, &self.gerbview.theme), &self.gerbview.display);
+        let (mut scene, drawn) = kelvin_render::gerber::build(&images, background(self.ui.layer_colors, self.gerber_palette() == LayerPalette::KiCadClassic, &self.gerbview.theme), &self.gerbview.display);
         scene.mirror = self.gerbview.flip;
         self.canvases[GERBER].scene = scene;
         self.gerbview.drawn = Some(drawn);
@@ -669,7 +645,7 @@ impl State {
         let ghost = g.ghost.then(|| to_rgb(&g.theme[&LAYER_NEGATIVE_OBJECTS]));
         let dcodes = g.show_dcodes.then(|| display::dcode_color(&g.theme));
         let scene: &mut Scene = &mut self.canvases[GERBER].scene;
-        scene.background = background(self.ui.layer_colors, classic, self.theme.c.appearance, &g.theme);
+        scene.background = background(self.ui.layer_colors, classic, &g.theme);
         let diff = g.diff_layers();
         let opacity = if g.force_opacity { g.opacity } else { 1.0 };
         drawn.show(scene, &Look { colors: &colors, opacity, visible: &visible, diff: &diff, order: &order, ghost, dcodes, page: &page });

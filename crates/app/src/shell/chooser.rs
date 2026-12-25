@@ -447,7 +447,7 @@ pub(super) fn draw_block_preview(s: &mut State, block: Option<String>) -> bool {
     let size = (PREVIEW_W as u32, PREVIEW_H as u32);
     let shown = file.and_then(|file| {
         if on_board {
-            return board_preview(&file, s.ui.layer_colors.board(s.theme.c.appearance), size);
+            return board_preview(&file, s.ui.layer_colors.board(), size);
         }
         schematic_preview(&file, size, |render| {
             render.apply_appearance(appearance);
@@ -502,7 +502,7 @@ pub(super) fn refresh_preview(s: &mut State) {
                     }
                 }
             }
-            footprint_preview(&footprint, s.ui.layer_colors.board(s.theme.c.appearance), (PREVIEW_W as u32, PREVIEW_H as u32))
+            footprint_preview(&footprint, s.ui.layer_colors.board(), (PREVIEW_W as u32, PREVIEW_H as u32))
         });
         let drawn = shown.is_some();
         if let Some(shown) = shown {
@@ -546,7 +546,7 @@ pub(super) fn refresh_preview(s: &mut State) {
     let fitted = (s.ui.eeschema.appearance_footprint_preview && footprint_status.is_empty() && !footprint.is_empty())
         .then(|| s.engine.as_ref().and_then(|engine| engine.libraries().footprint(&footprint).ok()))
         .flatten()
-        .and_then(|footprint| footprint_preview(&footprint, s.ui.layer_colors.board(s.theme.c.appearance), (PREVIEW_W as u32, FOOTPRINT_H as u32)));
+        .and_then(|footprint| footprint_preview(&footprint, s.ui.layer_colors.board(), (PREVIEW_W as u32, FOOTPRINT_H as u32)));
     let footprint_drawn = show_preview(s, PREVIEW_FOOTPRINT, fitted);
     if let Some(chooser) = s.chooser.as_mut() {
         chooser.footprint = footprint;

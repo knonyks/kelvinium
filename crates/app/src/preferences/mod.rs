@@ -182,7 +182,7 @@ fn shown(value: f64) -> String {
 
 impl State {
     fn board_colors(&self) -> BoardColors {
-        let theme = self.board_theme().map_or_else(|| self.ui.layer_colors.board(self.theme.c.appearance).theme(), |theme| (*theme).clone());
+        let theme = self.board_theme().map_or_else(|| self.ui.layer_colors.board().theme(), |theme| (*theme).clone());
         let layers = crate::shell::layers_panel::colors::valid_layers()
             .map(|layer| (layer, board_layer_name(layer), theme.get(&layer).cloned().unwrap_or(Color4d::UNSPECIFIED)))
             .collect();
@@ -193,10 +193,10 @@ impl State {
         let gerber = self.preferences.as_ref().map_or(&self.gerbview.settings, |p| &p.gerbview.values);
         let classic = gerber.base.params.appearance_color_theme == "_builtin_classic";
         let colors = (classic != (self.gerbview.settings.base.params.appearance_color_theme == "_builtin_classic"))
-            .then(|| crate::shell::gerbview::shown_theme(classic, self.ui.layer_colors, self.theme.c.appearance, self.ui.user_theme.as_deref()));
+            .then(|| crate::shell::gerbview::effective_theme(classic, self.ui.layer_colors, self.ui.user_theme.as_deref()));
         let gerber = crate::shell::layers_panel::colors::valid_gerber_layers()
             .map(|layer| (layer, gerber_layer_name(layer), colors.as_ref().and_then(|theme| theme.get(&layer)).cloned().unwrap_or_else(|| self.gerbview.theme_color(layer)))).collect();
-        let footprint_theme = self.footprint_theme_chosen().map_or_else(|| self.footprint_palette().board(self.theme.c.appearance).theme(), |theme| (*theme).clone());
+        let footprint_theme = self.footprint_theme_chosen().map_or_else(|| self.footprint_palette().board().theme(), |theme| (*theme).clone());
         let footprint = crate::shell::layers_panel::colors::valid_layers()
             .map(|layer| (layer, board_layer_name(layer), footprint_theme.get(&layer).cloned().unwrap_or(Color4d::UNSPECIFIED)))
             .collect();
@@ -221,7 +221,7 @@ impl State {
         let Some(page) = self.preferences.as_ref().map(|p| &PAGES[p.page]).filter(|page| page.group == "Colors") else { return };
         let file = page.file;
         let board = || {
-            let view = ViewOptions { palette: self.ui.layer_colors.board(self.theme.c.appearance), theme: self.board_theme(), ..ViewOptions::default() };
+            let view = ViewOptions { palette: self.ui.layer_colors.board(), theme: self.board_theme(), ..ViewOptions::default() };
             color_preview(view, COLOR_PREVIEW_SIZE)
         };
         let shown = if file == File::Eeschema {
@@ -261,10 +261,10 @@ impl State {
                 })
                 .or_else(board)
         } else if file == File::FootprintEditor {
-            let view = ViewOptions { palette: self.footprint_palette().board(self.theme.c.appearance), theme: self.footprint_theme_chosen(), ..ViewOptions::default() };
+            let view = ViewOptions { palette: self.footprint_palette().board(), theme: self.footprint_theme_chosen(), ..ViewOptions::default() };
             color_preview(view, COLOR_PREVIEW_SIZE)
         } else if file == File::Gerbview && self.preferences.as_ref().is_some_and(|p| p.gerbview.values.base.params.appearance_color_theme == "_builtin_classic") {
-            color_preview(ViewOptions { palette: LayerPalette::KiCadClassic.board(self.theme.c.appearance), ..ViewOptions::default() }, COLOR_PREVIEW_SIZE)
+            color_preview(ViewOptions { palette: LayerPalette::KiCadClassic.board(), ..ViewOptions::default() }, COLOR_PREVIEW_SIZE)
         } else {
             board()
         };

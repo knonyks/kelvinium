@@ -407,7 +407,7 @@ pub fn overlay(s: &State, guided: &Guided) -> Vec<El> {
     if guided.lines.is_empty() && guided.gaps.is_empty() && guided.slanted == Slanted::default() {
         return Vec::new();
     }
-    let color = s.theme.c.guide;
+    let color = s.canvas_colors().guide;
     let mut bands = Shape::new();
     let mut strokes: Vec<([f32; 2], [f32; 2])> = Vec::new();
     let mut ticked = |from: [f32; 2], to: [f32; 2], axis: usize| {
@@ -449,7 +449,7 @@ pub fn overlay(s: &State, guided: &Guided) -> Vec<El> {
         ticked(from, to, gap.axis);
         label(from, to, gap.axis, i64::from(gap.to) - i64::from(gap.from), Some(i64::from(gap.pitch)));
     }
-    let casing = s.theme.c.ground;
+    let casing = s.canvas_colors().ground;
     let under = strokes.iter().fold(bands, |shape, &(a, b)| shape.line(a, b, CASING, LineCap::Round, casing));
     let shape = strokes.iter().fold(under, |shape, &(a, b)| shape.line(a, b, LINE, LineCap::Butt, color));
     let (shape, pills) = slants::paint(s, &guided.slanted, shape);

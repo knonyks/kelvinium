@@ -37,7 +37,7 @@ impl Gal {
         Gal {
             out: Vec::new(),
             layer: 0,
-            paint: Paint { layer: 0, class: crate::pcb::color::ItemClass::Other, inactive: false, opaque: false, net_color: 0, transparency: 0, tint: 0 },
+            paint: Paint { layer: 0, class: crate::pcb::color::ItemClass::Other, inactive: false, opaque: false, multi_layer: false, net_color: 0, transparency: 0, tint: 0 },
             lod: 0.0,
             fade: 0.0,
             fill: true,

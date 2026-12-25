@@ -3,8 +3,6 @@ use kelvin_engine::settings::color_settings::{ColorSettings, create_builtin_colo
 use kelvin_render::pcb::Palette;
 use kelvin_render::pcb::kelvin::{oklch, oklcha};
 
-use super::Appearance;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum LayerPalette {
     Kelvin,
@@ -25,10 +23,9 @@ impl LayerPalette {
         }
     }
 
-    pub fn board(self, appearance: Appearance) -> Palette {
+    pub fn board(self) -> Palette {
         match self {
-            LayerPalette::Kelvin if appearance == Appearance::Porcelain => Palette::Porcelain,
-            LayerPalette::Kelvin => Palette::Kelvin,
+            LayerPalette::Kelvin => Palette::Standard,
             LayerPalette::KiCad | LayerPalette::User => Palette::KiCad,
             LayerPalette::KiCadClassic => Palette::KiCadClassic,
         }

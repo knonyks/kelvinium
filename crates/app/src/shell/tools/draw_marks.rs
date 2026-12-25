@@ -16,7 +16,7 @@ pub(super) fn stroke(model_nm: f32, scale: f32) -> f32 {
 
 pub(super) fn preview_and_cross(s: &State, preview: Shape, [x, y]: [f32; 2]) -> Vec<El> {
     const ARM: f32 = 9.0;
-    let ink = s.theme.c.accent;
+    let ink = s.canvas_colors().accent;
     let cross = Shape::new().line([x - ARM, y], [x + ARM, y], 1.0, LineCap::Butt, ink).line([x, y - ARM], [x, y + ARM], 1.0, LineCap::Butt, ink);
     let over_the_canvas = |shape: Shape, key: &'static str| canvas(shape).key(key).pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0));
     vec![over_the_canvas(preview, "draw-preview"), over_the_canvas(cross, "draw-cursor")]
@@ -92,7 +92,7 @@ pub fn point(s: &State, d: &Draw, mut out: Vec<El>) -> Vec<El> {
     if d.cursor.is_none() {
         return out;
     }
-    let c = &s.theme.c;
+    let c = &s.canvas_colors();
     let scale = super::canvas(s).points_per_nm as f32;
     let [centre_x, centre_y] = screen(s, editor(s).mirror(s, d.end));
     let arm = (1_000_000.0 / 2.0 * scale).max(5.0);
@@ -109,7 +109,7 @@ const START_RING: f32 = 7.0;
 const START_DOT: f32 = 2.5;
 
 pub fn start_mark(s: &State, at: [f32; 2]) -> El {
-    let c = &s.theme.c;
+    let c = &s.canvas_colors();
     let halo = rune::Color { a: 0.7, ..c.ground };
     let shape = Shape::new().fill(circle(at, START_DOT), c.accent);
     let shape = halo_stroke(shape, circle(at, START_RING), true, 1.5, c.accent, halo);
@@ -125,7 +125,7 @@ pub fn via(s: &State, d: &Draw, mut out: Vec<El>) -> Vec<El> {
     if d.cursor.is_none() {
         return out;
     }
-    let c = &s.theme.c;
+    let c = &s.canvas_colors();
     let scale = super::canvas(s).points_per_nm as f32;
     let (diameter, drill) = d.via_size;
     let centre = screen(s, editor(s).mirror(s, d.end));

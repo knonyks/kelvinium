@@ -197,6 +197,7 @@ pub struct Painter<'a> {
     pub hole_plating_thickness: i32,
     pub locked_shadow_margin: i32,
     pub class: ItemClass,
+    multi_layer: bool,
     pub net_color: u16,
     pub transparency: u8,
     pub tint: u32,
@@ -215,6 +216,7 @@ impl<'a> Painter<'a> {
             hole_plating_thickness: (0.020 * pcb_iu_per_mm()).round() as i32,
             locked_shadow_margin: ((0.1 * pcb_iu_per_mm()).round() as i32) * 4,
             class: ItemClass::Other,
+            multi_layer: false,
             net_color: 0,
             transparency: 0,
             tint: 0,
@@ -233,7 +235,7 @@ impl<'a> Painter<'a> {
 
     pub fn on(&mut self, layer: i32, color_layer: i32, lod: f64) {
         self.gal.layer = layer;
-        self.gal.paint = Paint { layer: color_layer, class: self.class, inactive: false, opaque: false, net_color: if takes_net_color(color_layer) { self.net_color } else { 0 }, transparency: self.transparency, tint: self.tint };
+        self.gal.paint = Paint { layer: color_layer, class: self.class, inactive: false, opaque: false, multi_layer: self.multi_layer && matches!(self.class, ItemClass::Pad | ItemClass::Via), net_color: if takes_net_color(color_layer) { self.net_color } else { 0 }, transparency: self.transparency, tint: self.tint };
         self.gal.lod = lod;
         self.gal.fade = 0.0;
     }

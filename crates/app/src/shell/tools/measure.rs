@@ -211,7 +211,7 @@ pub fn tick_format(pixels_per_iu: f64, units: EdaUnits) -> (f64, i32, i32) {
 }
 
 pub fn overlay(s: &State, m: &Measure) -> Vec<El> {
-    let c = &s.theme.c;
+    let c = &s.canvas_colors();
     let mut out = Vec::new();
     out.extend(grid::guides(s, &m.snapper));
     if let Some((_, Some(anchor))) = m.cursor {
