@@ -10,6 +10,7 @@ use kelvin_engine::geom::eda_angle::ANGLE_90;
 use kelvin_engine::geom::trigo::rotate_point_around;
 use kelvin_engine::geom::{V2, V2D};
 use kelvin_engine::kiid::Kiid;
+use kelvin_engine::sch::variants::Attribute;
 use kelvin_engine::sch::bounding_box::text_item;
 use kelvin_engine::sch::common::{EdaText, HAlign, VAlign};
 use kelvin_engine::sch::format::mils_to_iu;
@@ -404,7 +405,7 @@ impl Painter<'_> {
     }
 
     pub fn draw_symbol(&self, out: &mut Vec<Prim>, item: usize, symbol: &Symbol, layers: &[i32]) {
-        let cached = self.sheet.screen.lib_symbols.get(&symbol.sch_symbol_library_name());
+        let cached = self.sheet.lib_symbol(symbol);
         let dummy;
         let lib = match cached {
             Some(lib) => lib,
@@ -413,8 +414,8 @@ impl Painter<'_> {
                 &dummy
             }
         };
-        let dnp = symbol.dnp;
-        let mark_exclusion = self.settings.mark_sim_exclusions && symbol.excluded_from_sim;
+        let dnp = self.sheet.symbol_attribute(symbol, Attribute::Dnp, self.sheet.variant());
+        let mark_exclusion = self.settings.mark_sim_exclusions && self.sheet.symbol_attribute(symbol, Attribute::ExcludedFromSim, self.sheet.variant());
         let unit = self.sheet.unit_selection(symbol);
         let mut placed: Option<(Vec<Placed>, PinParent)> = None;
         for &layer in layers {

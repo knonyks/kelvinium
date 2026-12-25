@@ -3,6 +3,7 @@
 
 use kelvin_engine::geom::box2::Box2I;
 use kelvin_engine::geom::V2D;
+use kelvin_engine::sch::variants::Attribute;
 use kelvin_engine::sch::bounding_box::{sheet_bbox, sheet_body_bbox, DrawingSettings};
 use kelvin_engine::sch::format::mils_to_iu;
 use kelvin_engine::sch::sheet::Sheet;
@@ -33,8 +34,9 @@ impl Painter<'_> {
 
     pub fn draw_sheet(&self, out: &mut Vec<Prim>, item: usize, sheet: &Sheet, layer: i32) {
         let shadows = layer == LAYER_SELECTION_SHADOWS;
-        let dnp = sheet.dnp;
-        let mark_exclusion = self.settings.mark_sim_exclusions && sheet.excluded_from_sim;
+        let flag = |attribute| sheet.get_attribute(attribute, Some(&self.sheet.path.path), self.sheet.variant());
+        let dnp = flag(Attribute::Dnp);
+        let mark_exclusion = self.settings.mark_sim_exclusions && flag(Attribute::ExcludedFromSim);
         if self.settings.is_printing && shadows {
             return;
         }

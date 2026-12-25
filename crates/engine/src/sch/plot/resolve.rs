@@ -493,6 +493,12 @@ impl PlotContext<'_> {
                 return value.clone();
             }
         }
+        if let FieldOwner::Sheet(sheet) = owner
+            && self.schematic.is_kicad11()
+            && let Some(value) = sheet.variant_field(&field.display_name(), self.instance_path(), self.variant())
+        {
+            return value.clone();
+        }
         text
     }
 
@@ -512,7 +518,7 @@ impl PlotContext<'_> {
             };
             text = self.resolve_text(&text, &resolver, depth);
         }
-        if field.id == FieldId::SheetFilename && allow_extra_text && !field.show_name {
+        if field.id == FieldId::SheetFilename && allow_extra_text && !field.show_name && !self.schematic.is_kicad11() {
             text = format!("File: {text}");
         }
         restore_escaped_markers(&text)

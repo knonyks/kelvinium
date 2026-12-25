@@ -1,0 +1,7 @@
+(kicad_sch (version 20261130) (generator "eeschema") (generator_version "11.0") (uuid "55555555-5555-5555-5555-555555555558") (paper "A4") (lib_symbols)
+(sheet (at 100 100) (size 30 20) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (stroke (width 0) (type solid)) (fill (color 0 0 0 0)) (uuid "55555555-5555-5555-5555-5555555555a1")
+ (property "Sheetname" "Child" (at 100 99 0) (effects (font (size 1.27 1.27)) (justify left bottom)))
+ (property "Sheetfile" "sheet_variant_child.kicad_sch" (at 100 121 0) (effects (font (size 1.27 1.27)) (justify left top)))
+ (property "Note" "BASE" (at 100 110 0) (effects (font (size 1.27 1.27)) (justify left)))
+ (instances (project "sheet_variant" (path "/55555555-5555-5555-5555-555555555558" (page "2") (variant (name "V") (dnp yes) (field (name "Note") (value "OWN")))))))
+(sheet_instances (path "/" (page "1"))))

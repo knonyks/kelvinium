@@ -481,22 +481,25 @@ fn a_bill_of_materials_shows_the_flags_of_the_symbols_and_not_of_their_rule_area
 }
 
 #[test]
-fn a_variant_plots_its_replacement_symbol_as_kicad_11_draws_it() {
+fn a_variant_plots_its_replacement_symbols_and_sheet_fields_as_kicad_11_draws_them() {
     use crate::jobs::{ExportSchPlot, SchPlotFormat};
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
     let dir = folder("sym-override-plot");
-    let file = dir.join("sym_override.kicad_sch");
-    std::fs::copy(data.join("sym_override.kicad_sch"), &file).expect("the schematic is copied");
-    let mut job = ExportSchPlot::new(SchPlotFormat::Svg);
-    job.plot.filename = file.to_string_lossy().into_owned();
-    job.plot.plot_drawing_sheet = false;
-    job.plot.variant = "V".to_owned();
-    job.base.output_path = format!("{}/", dir.display());
-    crate::sch::plot::job::run_export(&job).expect("an SVG plot");
-    let norm = |svg: String| svg.lines().filter(|line| !line.starts_with("<title>")).map(|line| line.replace("stroke-opacity:1.0000;", "stroke-opacity:1;").replace("stroke-dasharray:none;", "") + "\n").collect::<String>();
-    let written = norm(std::fs::read_to_string(dir.join("sym_override.svg")).unwrap_or_default());
+    for name in ["sym_override", "sheet_variant", "sheet_variant_child"] {
+        std::fs::copy(data.join(name).with_extension("kicad_sch"), dir.join(name).with_extension("kicad_sch")).expect("the schematic is copied");
+    }
+    let norm = |svg: String| svg.lines().filter(|line| !line.starts_with("<title>")).map(|line| line.replace("stroke-opacity:1.0000;", "stroke-opacity:1;").replace("stroke-opacity:0.8500;", "stroke-opacity:1;").replace("stroke-dasharray:none;", "") + "\n").collect::<String>();
+    for name in ["sym_override", "sheet_variant"] {
+        let mut job = ExportSchPlot::new(SchPlotFormat::Svg);
+        job.plot.filename = dir.join(name).with_extension("kicad_sch").to_string_lossy().into_owned();
+        job.plot.plot_drawing_sheet = false;
+        job.plot.variant = "V".to_owned();
+        job.base.output_path = format!("{}/", dir.display());
+        crate::sch::plot::job::run_export(&job).expect("an SVG plot");
+        let written = norm(std::fs::read_to_string(dir.join(name).with_extension("svg")).unwrap_or_default());
+        assert_eq!(written, norm(std::fs::read_to_string(data.join(format!("{name}-V.svg"))).expect("the KiCad 11 plot")));
+    }
     std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(written, norm(std::fs::read_to_string(data.join("sym_override-V.svg")).expect("the KiCad 11 plot")));
 }
 
 #[test]

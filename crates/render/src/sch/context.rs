@@ -65,6 +65,18 @@ impl<'a> SheetContext<'a> {
         SheetContext { schematic, path, screen, sheet, sheet_names, project, clock, drawing_sheet }
     }
 
+    pub(super) fn variant(&self) -> &'a str {
+        self.schematic.variants.get_current_variant()
+    }
+
+    pub(super) fn lib_symbol(&self, symbol: &Symbol) -> Option<&'a LibSymbol> {
+        kelvin_engine::kicad11::effective_lib_symbol(&self.screen.lib_symbols, symbol, &self.path.path, self.variant())
+    }
+
+    fn variant_field<'s>(&self, symbol: &'s Symbol, name: &str, variant: &str) -> Option<&'s String> {
+        symbol.instance(&self.path.path)?.variants.get(variant).filter(|_| !variant.is_empty())?.field(name)
+    }
+
     pub fn page_info(&self) -> PageInfo {
         let page = &self.screen.page;
         PageInfo::new(page.page_type, page.portrait, (page.width_mils, page.height_mils))
@@ -108,7 +120,8 @@ impl<'a> SheetContext<'a> {
                 Some(first.and_then(|f| f.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
             }
             "PROJECTNAME" => Some(self.schematic.project_name.clone()),
-            "VARIANTNAME" | "VARIANT" | "VARIANT_DESC" => Some(String::new()),
+            "VARIANTNAME" | "VARIANT" => Some(self.variant().to_string()),
+            "VARIANT_DESC" => Some(self.schematic.variants.get_variant_description(self.variant()).to_string()),
             _ => None,
         };
         if let Some(value) = value {
@@ -179,6 +192,7 @@ impl<'a> SheetContext<'a> {
     }
 
     pub(super) fn resolve_symbol_var_in_variant(&self, symbol: &Symbol, lib: Option<&LibSymbol>, token: &mut String, variant_name: &str, depth: i32) -> bool {
+        let variant_name = if variant_name.is_empty() { self.variant() } else { variant_name };
         if token.contains(':') && self.resolve_cross_reference(token, depth) {
             return true;
         }
@@ -191,7 +205,7 @@ impl<'a> SheetContext<'a> {
             if token.eq_ignore_ascii_case(&name) {
                 *token = if field.id == FieldId::Reference {
                     self.reference(symbol, lib, true)
-                } else if let Some(value) = symbol.instance(&self.path.path).and_then(|instance| instance.variants.get(variant_name)).and_then(|variant| variant.field(&name)).filter(|_| !variant_name.is_empty()) {
+                } else if let Some(value) = self.variant_field(symbol, &name, variant_name) {
                     value.clone()
                 } else {
                     self.field_text(field, Owner::Symbol(symbol, lib), false, depth + 1)
@@ -221,7 +235,7 @@ impl<'a> SheetContext<'a> {
         self.resolve_sheet_var(self.sheet, token, depth)
     }
 
-    fn symbol_attribute(&self, symbol: &Symbol, attribute: VariantAttribute, variant_name: &str) -> bool {
+    pub(super) fn symbol_attribute(&self, symbol: &Symbol, attribute: VariantAttribute, variant_name: &str) -> bool {
         symbol.get_attribute(attribute, Some(&self.path.path), variant_name)
     }
 
@@ -271,6 +285,14 @@ impl<'a> SheetContext<'a> {
         let mut text = unescape_string(&field.text.text);
         if let (true, Owner::Symbol(symbol, lib), FieldId::Reference) = (symbol_parent, owner, field.id) {
             text = self.reference(symbol, lib, true);
+        } else if let (true, Owner::Symbol(symbol, _)) = (symbol_parent, owner)
+            && let Some(own) = self.variant_field(symbol, &field.display_name(), self.variant())
+        {
+            text = own.clone();
+        } else if let (true, Owner::Sheet(sheet)) = (self.schematic.is_kicad11(), owner)
+            && let Some(own) = sheet.variant_field(&field.display_name(), &self.path.path, self.variant())
+        {
+            text = own.clone();
         }
         if field.show_name && allow_extra_text {
             text = format!("{}: {}", field.display_name(), text);
@@ -278,7 +300,7 @@ impl<'a> SheetContext<'a> {
         if text.contains("${") {
             text = self.expand(&text, owner, depth);
         }
-        if field.id == FieldId::SheetFilename && allow_extra_text && !field.show_name {
+        if field.id == FieldId::SheetFilename && allow_extra_text && !field.show_name && !self.schematic.is_kicad11() {
             text = format!("File: {text}");
         }
         text.replace("<<<ESC_DOLLAR:", "${").replace("<<<ESC_AT:", "@{")
@@ -358,6 +380,36 @@ mod tests {
         let owner = Owner::Symbol(symbol, Some(&lib));
         assert_eq!(context.library_field_text(field, owner, true, 0), "U");
         assert_eq!(context.field_text(field, owner, true, 0), "UA");
+    }
+
+    #[test]
+    fn the_sheet_shows_the_symbols_the_fields_and_the_flags_of_the_current_variant() {
+        let shown = |name: &str, variant: &str| {
+            let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/tests/data/kicad11").join(name).with_extension("kicad_sch");
+            let mut schematic = kelvin_engine::sch::eeschema_helpers::load_schematic(&file).unwrap().schematic;
+            schematic.variants.set_current_variant(variant);
+            let context = SheetContext::new(&schematic, 0, &[]);
+            let text = |field: &Field, owner| context.field_text(field, owner, true, 0);
+            let mut lines: Vec<String> = Vec::new();
+            for item in context.items() {
+                match item {
+                    SchItem::Symbol(symbol) => {
+                        let lib = context.lib_symbol(symbol);
+                        let value = symbol.fields.iter().find(|field| field.id == FieldId::Value).map(|field| text(field, Owner::Symbol(symbol, lib)));
+                        let dnp = context.symbol_attribute(symbol, VariantAttribute::Dnp, context.variant());
+                        lines.push(format!("{} {} {dnp}", lib.map(|lib| lib.name.as_str()).unwrap_or_default(), value.unwrap_or_default()));
+                    }
+                    SchItem::Sheet(sheet) => lines.extend(sheet.fields.iter().map(|field| text(field, Owner::Sheet(sheet)))),
+                    _ => {}
+                }
+            }
+            lines
+        };
+        assert_eq!(shown("variants", ""), ["R 10k false", "R 10k false", "R 10k false"]);
+        assert_eq!(shown("variants", "V"), ["R VV false", "R 10k true", "R 10k false"]);
+        assert_eq!(shown("sym_override", "V")[0], "R2 ALT false");
+        assert_eq!(shown("sheet_variant", ""), ["Child", "sheet_variant_child.kicad_sch", "BASE"]);
+        assert_eq!(shown("sheet_variant", "V"), ["Child", "sheet_variant_child.kicad_sch", "OWN"]);
     }
 
     #[test]

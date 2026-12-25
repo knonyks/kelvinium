@@ -77,14 +77,13 @@ impl Sheet {
         self.fields.iter().position(|field| field.display_name() == name)
     }
 
+    pub fn variant_field(&self, name: &str, path: &KiidPath, variant: &str) -> Option<&String> {
+        self.instance(path)?.variants.get(variant).filter(|_| !variant.is_empty())?.fields.get(name)
+    }
+
     pub fn get_field_text(&self, name: &str, path: Option<&KiidPath>, variant: &str) -> Option<String> {
         let field = &self.fields[self.field_index(name)?];
-        if !variant.is_empty()
-            && let Some(value) = path.and_then(|path| self.instance(path)).and_then(|instance| instance.variants.get(variant)?.fields.get(name))
-        {
-            return Some(value.clone());
-        }
-        Some(field.text.text.clone())
+        Some(path.and_then(|path| self.variant_field(name, path, variant)).unwrap_or(&field.text.text).clone())
     }
 
     pub fn set_field_text(&mut self, name: &str, text: &str, path: Option<&KiidPath>, variant: &str) -> bool {
