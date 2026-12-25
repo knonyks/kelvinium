@@ -332,7 +332,7 @@ impl Builder<'_> {
         target.base.set_text_size(V2::new(height, height));
         target.base.stroke_width = to_iu(text.width).max(1);
         let angle = 90.0 * f64::from(text.direction);
-        target.base.set_text_angle(EdaAngle(if text.mirrored { -angle } else { angle }));
+        target.base.set_text_angle(EdaAngle(if text.mirrored { -angle } else { angle }).normalized());
         target.base.mirrored = text.mirrored;
         target.base.keep_upright = false;
         true
@@ -500,8 +500,9 @@ pub fn build_board(data: &BoardData, log: &mut WxLog) -> Board {
         }
     }
     let mut board = Board::default();
-    if board.copper_layer_count < 2 + survey.inner_needed {
-        board.set_copper_layer_count(2 + survey.inner_needed);
+    let copper_layers = 2 + survey.inner_needed;
+    if board.copper_layer_count < copper_layers {
+        board.set_copper_layer_count(copper_layers);
     }
     let keepout_is_edge = survey.keepout_box.is_valid() && !survey.board_layer_used && (!survey.drilled_box.is_valid() || contains(&survey.keepout_box, &survey.drilled_box));
     if keepout_is_edge {

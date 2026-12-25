@@ -1767,3 +1767,17 @@ KiCad 10.0.8 rebuilds net classes, stackup and board finish from the dialog cont
 - Test: `native_tests.rs`, `native_sch_tests.rs` in `crates/engine/src/import/altium/`.
 - Outputs: KiCad files that Kelvin writes are unchanged; only files with Altium extensions differ from KiCad's behaviour.
 - Decided: the user, plan of 2026-12-23 (orchestrator to confirm at the merge).
+
+## Branch plan/etap2f-importery (importers of KiCad 11)
+
+### An imported board gets an even number of copper layers
+
+- Lane: plan/etap2f-importery
+- Reason class: loses or corrupts work
+- KiCad source: `BOARD::SetCopperLayerCount` as the importers of `pcbnew/pcb_io` call it, for example KiCad 11.0.0-rc1 `autotrax/pcb_io_autotrax.cpp` (`PCB_IO_AUTOTRAX::buildBoard`: 2 plus the highest inner layer that the file uses)
+- KiCad does: takes the count of the importer as it is. An odd count (Autotrax: a board that uses the ground plane, the fifth inner layer, and not the sixth) gives a board file that KiCad then refuses to open: "7 is not a valid layer count". The Altium importer rounds up by itself.
+- Kelvin does: `round_up_copper_layer_count` (`crates/engine/src/import/common/board.rs`) adds one empty inner layer to an imported board with an odd count, for every importer.
+- Why: the user would get a board file that neither KiCad nor Kelvin opens.
+- Test: `an_autotrax_board_gets_the_items_nets_and_warnings_of_kicad_11_and_opens_with_an_odd_layer_count`.
+- Outputs: only a board with an odd count differs, by the added layer. This is an exception to rule 2 of this file.
+- Decided: the user, 2026-12-25 (passed on by the orchestrator): round up, for every import, as an exception to rule 2.

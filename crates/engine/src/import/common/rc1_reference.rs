@@ -58,17 +58,33 @@ fn assert_same_items(ours: &str, theirs: &str) {
     assert_eq!(ours.len(), theirs.len());
 }
 
-pub fn assert_same_board(imported: &Board, reference: &str) {
-    let mut expected = crate::pcb::parse_board(reference).expect("the KiCad 11 board parses");
-    expected.kicad11 = None;
-    for footprint in &mut expected.footprints {
+fn board_as_read(text: &str) -> String {
+    let mut board = crate::pcb::parse_board(text).expect("the board parses");
+    board.kicad11 = None;
+    for footprint in &mut board.footprints {
         footprint.kicad11 = None;
     }
-    assert_same_items(&crate::pcb::write_board(imported), &crate::pcb::write_board(&expected));
+    crate::pcb::write_board(&board)
+}
+
+fn footprint_of_library_file(text: &str) -> String {
+    let Some((header, body)) = text.split_once("\n\t(footprint ") else { return text.to_string() };
+    let version = header.lines().find(|line| line.contains("(version ")).expect("the library has a version");
+    let body = body.trim_end().trim_end_matches(')').trim_end();
+    let (name, rest) = body.split_once('\n').expect("the footprint has items");
+    format!("(footprint {name}\n{version}\n{})\n", rest.replace("\n\t", "\n").trim_start_matches('\t').trim_end_matches(')'))
+}
+
+fn footprint_as_read(text: &str) -> String {
+    let mut footprint = crate::pcb::parse_footprint(&footprint_of_library_file(text)).expect("the footprint parses");
+    footprint.kicad11 = None;
+    crate::pcb::write_footprint(&footprint)
+}
+
+pub fn assert_same_board(imported: &Board, reference: &str) {
+    assert_same_items(&board_as_read(&crate::pcb::write_board(imported)), &board_as_read(reference));
 }
 
 pub fn assert_same_footprint(imported: &Footprint, reference: &str) {
-    let mut expected = crate::pcb::parse_footprint(reference).expect("the KiCad 11 footprint parses");
-    expected.kicad11 = None;
-    assert_same_items(&crate::pcb::write_footprint(imported), &crate::pcb::write_footprint(&expected));
+    assert_same_items(&footprint_as_read(&crate::pcb::write_footprint(imported)), &footprint_as_read(reference));
 }

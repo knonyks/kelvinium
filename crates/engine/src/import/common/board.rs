@@ -13,6 +13,12 @@ pub fn set_layer_name(board: &mut Board, layer: PcbLayerId, name: &str) {
     }
 }
 
+pub fn round_up_copper_layer_count(board: &mut Board) {
+    if board.copper_layer_count % 2 != 0 {
+        board.set_copper_layer_count(board.copper_layer_count + 1);
+    }
+}
+
 pub fn line_thickness(layer: PcbLayerId) -> i32 {
     if layer == F_SILKS || layer == B_SILKS {
         mm_to_iu(0.1)

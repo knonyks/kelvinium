@@ -22,6 +22,7 @@ use crate::pcb::export::{Reporter, Severity};
 use crate::pcb::track::BoardTrack;
 
 use super::super::{allegro, altium, autotrax, cadstar, eagle, easyeda, easyedapro, fabmaster, geda_pcb, kicad_legacy, pads, pcad, sprint_layout};
+use super::board::round_up_copper_layer_count;
 use super::layer_mapping::LayerMapping;
 use super::render_cache::fill_footprint_render_caches;
 use super::string_utils::replace_illegal_file_name_chars;
@@ -349,7 +350,7 @@ fn job_import(job: &PcbImport, reporter: &mut Reporter) -> i32 {
         log.error(&format!("Unhandled exception class: {}  what: {}", exception.class, exception.what));
     }
     report_log(&mut log, reporter);
-    let board = match loaded {
+    let mut board = match loaded {
         Ok(board) => board,
         Err(LoadError::Io(error)) => {
             reporter.report(format!("Error during import: {error}\n"), Severity::Error);
@@ -361,6 +362,7 @@ fn job_import(job: &PcbImport, reporter: &mut Reporter) -> i32 {
         }
         Err(LoadError::Unhandled(_)) => return EXIT_UNHANDLED_EXCEPTION,
     };
+    round_up_copper_layer_count(&mut board);
     if let Err(error) = crate::atomic_file::write_text(Path::new(&output_path), &crate::pcb::write_board(&board)) {
         reporter.report(format!("Error during import: {error}\n"), Severity::Error);
         return ERR_UNKNOWN;
