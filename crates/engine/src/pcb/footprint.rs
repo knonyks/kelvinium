@@ -33,6 +33,7 @@ pub const FP_EXCLUDE_FROM_POS_FILES: i32 = 0x0004;
 pub const FP_EXCLUDE_FROM_BOM: i32 = 0x0008;
 pub const FP_BOARD_ONLY: i32 = 0x0010;
 pub const FP_DNP: i32 = 0x0040;
+pub const FP_EXCLUDE_FROM_SIM: i32 = 0x0080;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct LibId {
@@ -402,6 +403,7 @@ impl Parser<'_> {
                             "board_only" => attributes |= FP_BOARD_ONLY,
                             "exclude_from_pos_files" => attributes |= FP_EXCLUDE_FROM_POS_FILES,
                             "exclude_from_bom" => attributes |= FP_EXCLUDE_FROM_BOM,
+                            "exclude_from_sim" => attributes |= FP_EXCLUDE_FROM_SIM,
                             "allow_missing_courtyard" => fp.allow_missing_courtyard = true,
                             "dnp" => attributes |= FP_DNP,
                             "allow_soldermask_bridges" => fp.allow_solder_mask_bridges = true,
@@ -857,10 +859,10 @@ impl Out<'_> {
         if fp.zone_connection != ZONE_CONNECTION_INHERITED {
             self.print(&format!("(zone_connect {})", fp.zone_connection));
         }
-        if fp.attributes != 0 || fp.allow_missing_courtyard || fp.allow_solder_mask_bridges {
+        let a = if self.kicad11 { fp.attributes } else { fp.attributes & !FP_EXCLUDE_FROM_SIM };
+        if a != 0 || fp.allow_missing_courtyard || fp.allow_solder_mask_bridges {
             self.print("(attr");
-            let a = fp.attributes;
-            for (flag, name) in [(FP_SMD, " smd"), (FP_THROUGH_HOLE, " through_hole"), (FP_BOARD_ONLY, " board_only"), (FP_EXCLUDE_FROM_POS_FILES, " exclude_from_pos_files"), (FP_EXCLUDE_FROM_BOM, " exclude_from_bom")] {
+            for (flag, name) in [(FP_SMD, " smd"), (FP_THROUGH_HOLE, " through_hole"), (FP_BOARD_ONLY, " board_only"), (FP_EXCLUDE_FROM_POS_FILES, " exclude_from_pos_files"), (FP_EXCLUDE_FROM_BOM, " exclude_from_bom"), (FP_EXCLUDE_FROM_SIM, " exclude_from_sim")] {
                 if a & flag != 0 {
                     self.print(name);
                 }

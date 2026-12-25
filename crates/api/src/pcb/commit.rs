@@ -11,7 +11,7 @@ use kelvin_engine::import::common::render_cache::{fill_drawing_render_cache, fil
 use kelvin_engine::kiid::Kiid;
 use kelvin_engine::pcb::board::Board;
 use kelvin_engine::pcb::expr::item::find_by_uuid;
-use kelvin_engine::pcb::footprint::Footprint;
+use kelvin_engine::pcb::footprint::{FP_EXCLUDE_FROM_SIM, Footprint};
 use kelvin_engine::pcb::group::Group;
 use kelvin_engine::pcb::item::Drawing;
 use kelvin_engine::pcb::layer::{Lset, PcbLayerId, UNDEFINED_LAYER};
@@ -306,7 +306,12 @@ fn deserialize(kind: KicadT, any: &Any, container: Container, board: &Board, boa
         },
         KicadT::PcbFootprint => match unpack_any::<bt::FootprintInstance>(any) {
             Some(msg) => match unpack_footprint(msg, board.copper_layer_count, nets) {
-                Ok(Some(footprint)) => Unpacked::Item(NewItem::Footprint(footprint)),
+                Ok(Some(mut footprint)) => {
+                    if let Some(shown) = board.footprints.iter().find(|shown| shown.uuid == footprint.uuid) {
+                        keep_simulation_exclusion(&mut footprint, shown);
+                    }
+                    Unpacked::Item(NewItem::Footprint(footprint))
+                }
                 Ok(None) => Unpacked::Undecodable,
                 Err(error) => Unpacked::Invalid(error.to_string()),
             },
@@ -339,6 +344,14 @@ fn deserialize(kind: KicadT, any: &Any, container: Container, board: &Board, boa
             Ok(None) => Unpacked::Undecodable,
             Err(error) => Unpacked::Invalid(error.to_string()),
         },
+    }
+}
+
+// Forced by KiCad: the messages of the KiCad 10 API have no field for this attribute of KiCad 11 boards.
+fn keep_simulation_exclusion(footprint: &mut Footprint, shown: &Footprint) {
+    footprint.attributes |= shown.attributes & FP_EXCLUDE_FROM_SIM;
+    for variant in &mut footprint.variants {
+        variant.excluded_from_sim = shown.excluded_from_sim_for_variant(&variant.name);
     }
 }
 

@@ -26,7 +26,6 @@ pub enum Gap {
     Dielectric,
     Generator,
     CustomProperty,
-    SimulationExclusion,
     Locked,
     GridItem,
 }
@@ -73,7 +72,6 @@ impl Gap {
             Gap::Dielectric => "frequency-dependent dielectric settings",
             Gap::Generator => "via generators",
             Gap::CustomProperty => "custom properties",
-            Gap::SimulationExclusion => "exclude-from-simulation marks",
             Gap::Locked => "locks (Kelvin refuses to move, turn or delete a locked item, but does not show the lock)",
             Gap::GridItem => "grid items",
         }
@@ -84,7 +82,7 @@ impl Gap {
     }
 
     fn matters_to_checks(self) -> bool {
-        self.is_drawn() || matches!(self, Gap::NonComponentPad | Gap::NetChain | Gap::SimulationExclusion | Gap::PinMap)
+        self.is_drawn() || matches!(self, Gap::NonComponentPad | Gap::NetChain | Gap::PinMap)
     }
 }
 
@@ -196,7 +194,6 @@ fn walk(list: &List, parent: &str, kind: Kind, version: i32, layer: Option<&str>
     for node in &list.items {
         match node {
             Node::List(child) => walk(child, name, kind, version, layer, place, found),
-            Node::Atom(atom) if name == "attr" && atom.raw == "exclude_from_sim" && matches!(kind, Kind::Board | Kind::Footprint) => add(found, Gap::SimulationExclusion, None, place),
             Node::Atom(atom) if name == "pad" && atom.raw == "non_component" => add(found, Gap::NonComponentPad, None, place),
             Node::Atom(_) => {}
         }

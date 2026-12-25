@@ -76,12 +76,7 @@ impl<'a> Merger<'a> {
             *out = out.replacen(" connect ", " non_component ", 1);
         }
         for atom in o.items.iter().filter_map(Node::as_atom) {
-            let hidden = match o.name() {
-                "attr" => atom.raw == "exclude_from_sim",
-                "members" => self.hidden_ids.contains(atom.raw),
-                _ => false,
-            };
-            if hidden && !n.items.iter().filter_map(Node::as_atom).any(|kept| kept.raw == atom.raw) {
+            if o.name() == "members" && self.hidden_ids.contains(atom.raw) && !n.items.iter().filter_map(Node::as_atom).any(|kept| kept.raw == atom.raw) {
                 out.pop();
                 out.push(' ');
                 out.push_str(&self.o[atom.span()]);
@@ -100,12 +95,7 @@ impl<'a> Merger<'a> {
             let text = match base.get(key) {
                 None => self.o[child.span.clone()].to_owned(),
                 Some(was) => match next.get(key) {
-                    None => {
-                        if !child.items.iter().any(|node| node.as_atom().is_some_and(|atom| child.name() == "attr" && atom.raw == "exclude_from_sim")) {
-                            continue;
-                        }
-                        "(attr exclude_from_sim)".to_owned()
-                    }
+                    None => continue,
                     Some(now) => {
                         let mut text = String::new();
                         self.list(child, was, now, &mut text);

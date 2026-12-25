@@ -6,7 +6,7 @@ use crate::geom::vector2d::V2;
 use crate::libeval::units::wild_compare_string;
 
 use super::super::board::Board;
-use super::super::footprint::{FP_BOARD_ONLY, FP_DNP, FP_EXCLUDE_FROM_BOM};
+use super::super::footprint::{FP_BOARD_ONLY, FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_SIM};
 use super::super::layer::UNDEFINED_LAYER;
 use super::super::netlist_reader::{ComponentNet, Netlist};
 use super::super::text::FieldId;
@@ -81,7 +81,8 @@ pub fn test_netlist(board: &Board, netlist: &Netlist) -> Vec<Violation> {
         }
 
         let attribute_differs = |property: &str, flag: i32| component.properties.contains_key(property) != (footprint.attributes & flag != 0);
-        for (property, flag, setting) in [("dnp", FP_DNP, "Do not populate"), ("exclude_from_bom", FP_EXCLUDE_FROM_BOM, "Exclude from bill of materials")] {
+        let simulation = board.kicad11.is_some().then_some(("exclude_from_sim", FP_EXCLUDE_FROM_SIM, "Exclude from simulation"));
+        for (property, flag, setting) in [("dnp", FP_DNP, "Do not populate"), ("exclude_from_bom", FP_EXCLUDE_FROM_BOM, "Exclude from bill of materials")].into_iter().chain(simulation) {
             if attribute_differs(property, flag) {
                 let message = format!("{}: '{setting}' settings differ", DrcCode::SchematicParity.title());
                 out.push(marker(DrcCode::SchematicParity, item.clone(), at, message));

@@ -29,6 +29,7 @@ pub struct Out<'b> {
     pub group_locked: std::collections::HashSet<Kiid>,
     pub legacy: Option<&'b super::legacy_settings::LegacySettings>,
     pub board: Option<&'b super::board::Board>,
+    pub kicad11: bool,
 }
 
 pub fn quote(value: &str) -> String {
@@ -72,7 +73,7 @@ pub fn yes_no(value: bool) -> &'static str {
 
 impl<'b> Out<'b> {
     pub fn new(ctl: u32, copper_layer_count: Option<i32>, nets: &'b [String]) -> Out<'b> {
-        Out { w: Writer::new(), ctl, copper_layer_count, board_layers: None, nets, group_locked: Default::default(), legacy: None, board: None }
+        Out { w: Writer::new(), ctl, copper_layer_count, board_layers: None, nets, group_locked: Default::default(), legacy: None, board: None, kicad11: false }
     }
 
     pub fn format_in_parallel<T: Sync>(&mut self, items: &[T], chunk: usize, format: impl Fn(&mut Out<'b>, &T) + Sync) {

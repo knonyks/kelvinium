@@ -213,9 +213,6 @@ fn collect_hidden(kind: Kind, list: &List, edits: &mut Vec<(Range<usize>, String
         match node {
             Node::List(child) if is_hidden(kind, list.name(), child) => edits.push((child.span.clone(), String::new())),
             Node::List(child) => collect_hidden(kind, child, edits),
-            Node::Atom(atom) if list.name() == "attr" && atom.raw == "exclude_from_sim" && kind.has_footprint_transforms() => {
-                edits.push((atom.span(), String::new()));
-            }
             Node::Atom(atom) if list.name() == "pad" && atom.raw == "non_component" => edits.push((atom.span(), "connect".to_owned())),
             Node::Atom(_) => {}
         }

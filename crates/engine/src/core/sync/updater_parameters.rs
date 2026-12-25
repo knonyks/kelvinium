@@ -1,6 +1,6 @@
 // Port of KiCad 10.0.8 pcbnew/netlist_reader/board_netlist_updater.cpp (updateFootprintParameters).
 
-use crate::pcb::footprint::{FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES};
+use crate::pcb::footprint::{FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES, FP_EXCLUDE_FROM_SIM};
 use crate::pcb::layer::{B_FAB, F_CU, F_FAB};
 use crate::pcb::netlist_reader::{Component, ComponentVariant, ordered_insert};
 use crate::pcb::text::{Field, FieldId, Text};
@@ -28,12 +28,14 @@ impl Updater<'_> {
             return;
         }
         let reference = footprint.reference().to_string();
-        let message = match (self.dry_run, target) {
-            (true, true) => format!("Add {reference} '{name}' fabrication attribute."),
-            (true, false) => format!("Remove {reference} '{name}' fabrication attribute."),
-            (false, true) => format!("Added {reference} '{name}' fabrication attribute."),
-            (false, false) => format!("Removed {reference} '{name}' fabrication attribute."),
+        let what = if flag == FP_EXCLUDE_FROM_SIM { "attribute" } else { "fabrication attribute" };
+        let verb = match (self.dry_run, target) {
+            (true, true) => "Add",
+            (true, false) => "Remove",
+            (false, true) => "Added",
+            (false, false) => "Removed",
         };
+        let message = format!("{verb} {reference} '{name}' {what}.");
         let row = ReportRow::new(Severity::Action, kind, message).on(footprint).change(if target { "" } else { name }, if target { name } else { "" });
         if !self.dry_run {
             let footprint = self.fp_mut(fp);
@@ -138,6 +140,10 @@ impl Updater<'_> {
         };
         let exclude_from_bom = flag("exclude_from_bom", |v| v.has_excluded_from_bom.then_some(v.excluded_from_bom));
         self.update_attribute(fp, FP_EXCLUDE_FROM_BOM, exclude_from_bom, "exclude from BOM", "exclude_from_bom");
+        if self.board.kicad11.is_some() {
+            let exclude_from_sim = flag("exclude_from_sim", |v| v.has_excluded_from_sim.then_some(v.excluded_from_sim));
+            self.update_attribute(fp, FP_EXCLUDE_FROM_SIM, exclude_from_sim, "exclude from simulation", "exclude_from_sim");
+        }
         let dnp = flag("dnp", |v| v.has_dnp.then_some(v.dnp));
         self.update_attribute(fp, FP_DNP, dnp, "Do not place", "dnp");
         let exclude_from_pos_files = flag("exclude_from_pos_files", |v| v.has_excluded_from_pos_files.then_some(v.excluded_from_pos_files));

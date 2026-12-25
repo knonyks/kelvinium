@@ -2,7 +2,7 @@ use crate::core::pcb_item::move_footprint;
 use crate::geom::V2;
 use crate::geom::box2::Box2I;
 use crate::pcb::board::Board;
-use crate::pcb::footprint::{Footprint, FP_BOARD_ONLY, FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES, FP_SMD, FP_THROUGH_HOLE};
+use crate::pcb::footprint::{Footprint, FP_BOARD_ONLY, FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES, FP_EXCLUDE_FROM_SIM, FP_SMD, FP_THROUGH_HOLE};
 use crate::pcb::footprint_flip::flip_footprint;
 use crate::pcb::footprint_rotate::set_footprint_orientation;
 use crate::pcb::item::Drawing;
@@ -268,6 +268,7 @@ fn compare_identity(was: &Footprint, is: &Footprint, parts: &mut Parts) {
     for (bit, on, off) in [
         (FP_DNP, "marked do not populate", "populated again"),
         (FP_EXCLUDE_FROM_BOM, "excluded from BOM", "included in BOM"),
+        (FP_EXCLUDE_FROM_SIM, "excluded from simulation", "included in simulation"),
         (FP_EXCLUDE_FROM_POS_FILES, "excluded from position files", "included in position files"),
         (FP_BOARD_ONLY, "marked board only", "no longer board only"),
     ] {

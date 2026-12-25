@@ -351,7 +351,7 @@ pub static COMMANDS: &[CommandDef] = &[
         description: "Sets DNP or an exclusion of a symbol or sheet instance, or of a footprint, for one design variant, \
                       as KiCad's setters do: a variant that the instance lacks is made only when the value differs from \
                       the item's own. An empty variant sets the item's own attribute. A sheet's board exclusion has no \
-                      variant; a footprint has dnp, exclude_from_bom, and exclude_from_pos_files.",
+                      variant; a footprint has dnp, exclude_from_bom, exclude_from_pos_files, and on a KiCad 11 board exclude_from_sim.",
         args: &[
             ArgDef::new("id", ArgKind::Id, "A symbol, sheet, or footprint.").required(),
             ArgDef::new("variant", ArgKind::Text, "The variant name; empty for the item's own attribute.").default("\"\""),

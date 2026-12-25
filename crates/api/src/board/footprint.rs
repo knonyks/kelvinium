@@ -390,7 +390,7 @@ pub fn unpack_footprint(msg: bt::FootprintInstance, copper_layer_count: i32, net
         let entry = match footprint.variants.iter().position(|existing| existing.name == variant.name) {
             Some(at) => &mut footprint.variants[at],
             None => {
-                footprint.variants.push(FootprintVariant { name: variant.name, dnp: false, excluded_from_bom: false, excluded_from_pos_files: false, fields: Default::default() });
+                footprint.variants.push(FootprintVariant { name: variant.name, dnp: false, excluded_from_bom: false, excluded_from_sim: false, excluded_from_pos_files: false, fields: Default::default() });
                 footprint.variants.last_mut().expect("just pushed")
             }
         };

@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::pcb::board::Board;
-use crate::pcb::footprint::{FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES, Footprint};
+use crate::pcb::footprint::{FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES, FP_EXCLUDE_FROM_SIM, Footprint};
 use crate::pcb::footprint_variant::cmp_no_case;
 use crate::sch::common::KiidPath;
 use crate::sch::field::strip_whitespace;
@@ -284,12 +284,13 @@ fn attribute_arg(args: &Args) -> Attribute {
     Attribute::from_name(args.text("attribute")).expect("the argument table lists the attribute names")
 }
 
-fn footprint_flag(attribute: Attribute) -> Option<i32> {
+fn footprint_flag(attribute: Attribute, kicad11: bool) -> Option<i32> {
     match attribute {
         Attribute::Dnp => Some(FP_DNP),
         Attribute::ExcludedFromBom => Some(FP_EXCLUDE_FROM_BOM),
         Attribute::ExcludedFromPosFiles => Some(FP_EXCLUDE_FROM_POS_FILES),
-        Attribute::ExcludedFromSim | Attribute::ExcludedFromBoard => None,
+        Attribute::ExcludedFromSim => kicad11.then_some(FP_EXCLUDE_FROM_SIM),
+        Attribute::ExcludedFromBoard => None,
     }
 }
 
@@ -315,7 +316,7 @@ pub fn variant_set_attribute(commit: &mut Commit, args: &Args) -> Result<(), Com
             }
         }
         Item::Board(BoardItem::Footprint(fp)) => {
-            let flag = footprint_flag(attribute).ok_or_else(|| CommandError::argument("attribute", format!("a footprint has no {} attribute", attribute.name())))?;
+            let flag = footprint_flag(attribute, commit.design().pcb().kicad11.is_some()).ok_or_else(|| CommandError::argument("attribute", format!("a footprint has no {} attribute", attribute.name())))?;
             if variant.is_empty() {
                 fp.attributes = if value { fp.attributes | flag } else { fp.attributes & !flag };
             } else {
@@ -323,6 +324,7 @@ pub fn variant_set_attribute(commit: &mut Commit, args: &Args) -> Result<(), Com
                 match attribute {
                     Attribute::Dnp => added.dnp = value,
                     Attribute::ExcludedFromBom => added.excluded_from_bom = value,
+                    Attribute::ExcludedFromSim => added.excluded_from_sim = value,
                     _ => added.excluded_from_pos_files = value,
                 }
             }
@@ -426,6 +428,7 @@ pub fn variant_item(engine: &Engine, args: &Args) -> Result<Value, CommandError>
             let attributes = flags(&|attribute| match attribute {
                 Attribute::Dnp => Some(fp.dnp_for_variant(&variant)),
                 Attribute::ExcludedFromBom => Some(fp.excluded_from_bom_for_variant(&variant)),
+                Attribute::ExcludedFromSim => design.pcb().kicad11.is_some().then(|| fp.excluded_from_sim_for_variant(&variant)),
                 Attribute::ExcludedFromPosFiles => Some(fp.excluded_from_pos_files_for_variant(&variant)),
                 _ => None,
             });

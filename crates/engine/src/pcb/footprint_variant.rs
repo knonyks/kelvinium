@@ -3,7 +3,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
-use super::footprint::{Footprint, FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES};
+use super::footprint::{Footprint, FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES, FP_EXCLUDE_FROM_SIM};
 use super::lexer::{Result, Tok};
 use super::out::{quote, Out};
 use super::parser::Parser;
@@ -15,6 +15,7 @@ pub struct FootprintVariant {
     pub name: String,
     pub dnp: bool,
     pub excluded_from_bom: bool,
+    pub excluded_from_sim: bool,
     pub excluded_from_pos_files: bool,
     pub fields: BTreeMap<String, String>,
 }
@@ -35,6 +36,7 @@ impl Footprint {
                     name: name.to_string(),
                     dnp: self.attributes & FP_DNP != 0,
                     excluded_from_bom: self.attributes & FP_EXCLUDE_FROM_BOM != 0,
+                    excluded_from_sim: self.attributes & FP_EXCLUDE_FROM_SIM != 0,
                     excluded_from_pos_files: self.attributes & FP_EXCLUDE_FROM_POS_FILES != 0,
                     fields: BTreeMap::new(),
                 };
@@ -49,7 +51,7 @@ impl Footprint {
 impl Parser<'_> {
     pub fn parse_footprint_variant(&mut self, fp: &mut Footprint) -> Result<()> {
         let mut name = String::new();
-        let (mut dnp, mut excluded_from_bom, mut excluded_from_pos_files) = (None, None, None);
+        let (mut dnp, mut excluded_from_bom, mut excluded_from_sim, mut excluded_from_pos_files) = (None, None, None, None);
         let mut fields = Vec::new();
         while self.next()? != Tok::Right {
             if self.lx.cur_tok() == Tok::Left {
@@ -63,6 +65,7 @@ impl Parser<'_> {
                 }
                 "dnp" => dnp = Some(self.parse_maybe_absent_bool(true)?),
                 "exclude_from_bom" => excluded_from_bom = Some(self.parse_maybe_absent_bool(true)?),
+                "exclude_from_sim" => excluded_from_sim = Some(self.parse_maybe_absent_bool(true)?),
                 "exclude_from_pos_files" => excluded_from_pos_files = Some(self.parse_maybe_absent_bool(true)?),
                 "field" => {
                     let (mut field_name, mut field_value) = (String::new(), String::new());
@@ -95,6 +98,9 @@ impl Parser<'_> {
         if let Some(excluded) = excluded_from_bom {
             variant.excluded_from_bom = excluded;
         }
+        if let Some(excluded) = excluded_from_sim {
+            variant.excluded_from_sim = excluded;
+        }
         if let Some(excluded) = excluded_from_pos_files {
             variant.excluded_from_pos_files = excluded;
         }
@@ -112,6 +118,9 @@ impl Out<'_> {
             }
             if variant.excluded_from_bom != (fp.attributes & FP_EXCLUDE_FROM_BOM != 0) {
                 self.format_bool("exclude_from_bom", variant.excluded_from_bom);
+            }
+            if self.kicad11 && variant.excluded_from_sim != (fp.attributes & FP_EXCLUDE_FROM_SIM != 0) {
+                self.format_bool("exclude_from_sim", variant.excluded_from_sim);
             }
             if variant.excluded_from_pos_files != (fp.attributes & FP_EXCLUDE_FROM_POS_FILES != 0) {
                 self.format_bool("exclude_from_pos_files", variant.excluded_from_pos_files);

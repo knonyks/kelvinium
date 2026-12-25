@@ -124,7 +124,7 @@ pub fn parse_footprint(source: &str) -> Result<Footprint, PcbError> {
     if footprint.file_format_version_at_load >= EXACT_IMAGE_PPI {
         image::use_exact_ppi(&mut footprint.drawings);
     }
-    let base = footprint_text(&footprint);
+    let base = footprint_text(&footprint, true);
     footprint.kicad11 = Some(Arc::new(view.origin(source, base)));
     Ok(footprint)
 }
@@ -176,7 +176,7 @@ pub(crate) fn parse_board_from(source: &str, board: board::Board, piece_bytes: u
             image::use_exact_ppi(&mut footprint.drawings);
         }
     }
-    let base = board_text(&board, false);
+    let base = board_text(&board, false, true);
     board.kicad11 = Some(Arc::new(view.origin(source, base)));
     Ok(board)
 }
@@ -204,7 +204,7 @@ pub fn is_valid_board_header(source: &str) -> bool {
 }
 
 pub fn write_board(board: &board::Board) -> String {
-    let written = board_text(board, false);
+    let written = board_text(board, false, board.kicad11.is_some());
     match &board.kicad11 {
         Some(origin) => origin.save(written, FormatMode::Normal),
         None => written,
@@ -225,7 +225,7 @@ impl Footprint {
 
 pub fn board_matches_after_reload(open: &board::Board, saved: &board::Board) -> bool {
     if !saved.footprints.iter().any(|fp| !fp.generated_field_ids.is_empty()) {
-        return board_text(open, true) == board_text(saved, true);
+        return board_text(open, true, open.kicad11.is_some()) == board_text(saved, true, saved.kicad11.is_some());
     }
     let originals: std::collections::BTreeMap<_, _> = open.footprints.iter().filter(|fp| !fp.generated_field_ids.is_empty()).map(|fp| (fp.uuid, fp)).collect();
     let mut normalized = saved.clone();
@@ -240,14 +240,15 @@ pub fn board_matches_after_reload(open: &board::Board, saved: &board::Board) -> 
             }
         }
     }
-    board_text(open, true) == board_text(&normalized, true)
+    board_text(open, true, open.kicad11.is_some()) == board_text(&normalized, true, normalized.kicad11.is_some())
 }
 
-fn board_text(board: &board::Board, by_net_name: bool) -> String {
+fn board_text(board: &board::Board, by_net_name: bool, kicad11: bool) -> String {
     let mut out = Out::new(CTL_FOR_BOARD, Some(board.copper_layer_count), &board.nets);
     out.board_layers = Some(board.enabled_layers);
     out.legacy = Some(&board.legacy);
     out.board = Some(board);
+    out.kicad11 = kicad11;
     out.format_board(board, by_net_name);
     out.w.finish(FormatMode::Normal)
 }
@@ -262,15 +263,16 @@ pub fn write_board_for_clipboard(board: &board::Board) -> String {
 }
 
 pub fn write_footprint(footprint: &Footprint) -> String {
-    let written = footprint_text(footprint);
+    let written = footprint_text(footprint, footprint.kicad11.is_some());
     match &footprint.kicad11 {
         Some(origin) => origin.save(written, FormatMode::Normal),
         None => written,
     }
 }
 
-fn footprint_text(footprint: &Footprint) -> String {
+fn footprint_text(footprint: &Footprint, kicad11: bool) -> String {
     let mut out = Out::new(CTL_FOR_LIBRARY, None, &[]);
+    out.kicad11 = kicad11;
     out.format_footprint(footprint, None);
     out.w.finish(FormatMode::Normal)
 }

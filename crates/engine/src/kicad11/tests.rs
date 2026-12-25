@@ -110,9 +110,37 @@ fn a_rewritten_footprint_attribute_keeps_exclude_from_sim() {
     footprint.attributes |= crate::pcb::footprint::FP_BOARD_ONLY;
     let changed = crate::pcb::write_footprint(&footprint);
     assert!(changed.contains("board_only") && changed.contains("exclude_from_sim"), "{changed}");
-    footprint.attributes = 0;
+    footprint.attributes = crate::pcb::footprint::FP_EXCLUDE_FROM_SIM;
     let cleared = crate::pcb::write_footprint(&footprint);
     assert!(cleared.contains("(attr exclude_from_sim)"), "{cleared}");
+}
+
+#[test]
+fn a_footprint_excluded_from_simulation_shows_it_per_variant_and_a_kicad_10_board_never_gets_the_mark() {
+    use crate::pcb::footprint::FP_EXCLUDE_FROM_SIM;
+    let source = r#"(kicad_pcb (version 20261031) (generator "pcbnew") (general (thickness 1.6)) (paper "A4")
+(layers (0 "F.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user)) (setup)
+(footprint "X" (layer "F.Cu") (uuid "11111111-1111-4111-8111-111111111111") (at 10 10) (property "Reference" "R1" (at 0 0 0) (layer "F.SilkS") (uuid "11111111-1111-4111-8111-111111111112"))
+(attr smd exclude_from_sim) (variant (name "V") (exclude_from_sim no))))
+"#;
+    let mut board = crate::pcb::parse_board(source).expect("a board");
+    let shown = |board: &crate::pcb::board::Board| {
+        let mut token = "EXCLUDE_FROM_SIM".to_owned();
+        crate::pcb::text_vars::footprint_resolve(board, &board.footprints[0], &mut token, 0).then_some(token)
+    };
+    assert_eq!(shown(&board).as_deref(), Some("Excluded from simulation"));
+    board.current_variant = "V".to_owned();
+    assert_eq!(shown(&board).as_deref(), Some(""));
+    assert!(board.unread().is_empty());
+    let mut changed = (*board.footprints[0]).clone();
+    changed.attributes &= !FP_EXCLUDE_FROM_SIM;
+    changed.variants[0].excluded_from_sim = true;
+    board.footprints[0] = changed.into();
+    let marks = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ").matches("exclude_from_sim").count();
+    let written = crate::pcb::write_board(&board);
+    assert!(written.contains("(attr smd)") && written.contains("(exclude_from_sim yes)") && marks(&written) == 1, "{written}");
+    board.kicad11 = None;
+    assert_eq!(marks(&crate::pcb::write_board(&board)), 0);
 }
 
 #[test]

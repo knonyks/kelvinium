@@ -11,7 +11,7 @@ use crate::sch::connectivity::design::Design as Resolver;
 use crate::pcb::board::Board;
 use crate::font::strings::escape_html;
 use crate::pcb::drc::engine::describe_ref;
-use crate::pcb::footprint::{FP_BOARD_ONLY, FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES};
+use crate::pcb::footprint::{FP_BOARD_ONLY, FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES, FP_EXCLUDE_FROM_SIM};
 use crate::sch::annotate::{self, MultiUnitMap, Reference, SymbolFilter};
 use crate::sch::common::KiidPath;
 use crate::sch::field::{Field, FieldId};
@@ -74,6 +74,7 @@ pub(super) struct PcbFootprint {
     value: String,
     dnp: bool,
     exclude_from_bom: bool,
+    exclude_from_sim: Option<bool>,
     exclude_from_pos_files: bool,
     fields: BTreeMap<String, String>,
     pub(super) pin_map: BTreeMap<String, String>,
@@ -154,6 +155,7 @@ fn pcb_footprints(board: &Board, match_by_reference: bool, reporter: &mut Report
             value: footprint.value().to_string(),
             dnp: footprint.attributes & FP_DNP != 0,
             exclude_from_bom: footprint.attributes & FP_EXCLUDE_FROM_BOM != 0,
+            exclude_from_sim: board.kicad11.is_some().then_some(footprint.attributes & FP_EXCLUDE_FROM_SIM != 0),
             exclude_from_pos_files: footprint.attributes & FP_EXCLUDE_FROM_POS_FILES != 0,
             fields,
             pin_map: footprint
@@ -259,6 +261,7 @@ struct SymbolChanges {
     value: Option<String>,
     dnp: Option<bool>,
     exclude_from_bom: Option<bool>,
+    exclude_from_sim: Option<bool>,
     exclude_from_pos_files: Option<bool>,
     field_texts: Vec<(String, String)>,
     new_fields: Vec<(String, String)>,
@@ -295,6 +298,7 @@ fn plan_changes(
             value: None,
             dnp: None,
             exclude_from_bom: None,
+            exclude_from_sim: None,
             exclude_from_pos_files: None,
             field_texts: Vec::new(),
             new_fields: Vec::new(),
@@ -327,6 +331,7 @@ fn plan_changes(
             for (old, new, name, slot) in [
                 (symbol.dnp, data.dnp, "Do not populate", &mut plan.dnp),
                 (symbol.excluded_from_bom, data.exclude_from_bom, "Exclude from bill of materials", &mut plan.exclude_from_bom),
+                (symbol.excluded_from_sim, data.exclude_from_sim.unwrap_or(symbol.excluded_from_sim), "Exclude from simulation", &mut plan.exclude_from_sim),
                 (symbol.excluded_from_pos_files, data.exclude_from_pos_files, "Exclude from position files", &mut plan.exclude_from_pos_files),
             ] {
                 if old != new {
@@ -439,6 +444,7 @@ fn apply_plan(commit: &mut Commit, plan: SymbolChanges) -> Result<(), CommandErr
         }
         set_if_given(&mut symbol.dnp, plan.dnp);
         set_if_given(&mut symbol.excluded_from_bom, plan.exclude_from_bom);
+        set_if_given(&mut symbol.excluded_from_sim, plan.exclude_from_sim);
         set_if_given(&mut symbol.excluded_from_pos_files, plan.exclude_from_pos_files);
         for (name, value) in &plan.field_texts {
             if let Some(at) = symbol.field_by_name(name) {

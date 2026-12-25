@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use crate::pcb::board::BoardVariant;
-use crate::pcb::footprint::{FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES, LibId};
+use crate::pcb::footprint::{FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES, FP_EXCLUDE_FROM_SIM, LibId};
 use crate::pcb::netlist_reader::{Component, ComponentVariant, Netlist};
 
 use super::board_netlist_updater::{Fp, ReportRow, Severity, Updater, fpids_equivalent, lib_id_empty};
@@ -98,6 +98,11 @@ impl Updater<'_> {
                 let target = if variant.has_excluded_from_bom { variant.excluded_from_bom } else { excluded_from_bom };
                 if current.as_ref().map_or(excluded_from_bom, |current| current.excluded_from_bom) != target {
                     self.set_variant_flag(fp, name, "exclude from BOM", target, several, |v, flag| v.excluded_from_bom = flag);
+                }
+                let excluded_from_sim = attributes & FP_EXCLUDE_FROM_SIM != 0;
+                let target = if variant.has_excluded_from_sim { variant.excluded_from_sim } else { excluded_from_sim };
+                if self.board.kicad11.is_some() && current.as_ref().map_or(excluded_from_sim, |current| current.excluded_from_sim) != target {
+                    self.set_variant_flag(fp, name, "exclude from simulation", target, several, |v, flag| v.excluded_from_sim = flag);
                 }
                 let attributes = self.fp(fp).attributes;
                 let excluded_from_pos = attributes & FP_EXCLUDE_FROM_POS_FILES != 0;

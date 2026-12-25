@@ -1,6 +1,6 @@
 // Port of KiCad 10.0.8 pcbnew/footprint.cpp: the field, attribute and variant getters that exporters read.
 
-use super::footprint::{Footprint, FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES};
+use super::footprint::{Footprint, FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES, FP_EXCLUDE_FROM_SIM};
 use super::footprint_variant::FootprintVariant;
 use super::layer::*;
 
@@ -59,6 +59,14 @@ impl Footprint {
             return self.is_excluded_from_bom();
         }
         self.variant(variant).map_or(self.is_excluded_from_bom(), |v| v.excluded_from_bom)
+    }
+
+    pub fn excluded_from_sim_for_variant(&self, variant: &str) -> bool {
+        let base = self.attributes & FP_EXCLUDE_FROM_SIM != 0;
+        if is_default_variant(variant) {
+            return base;
+        }
+        self.variant(variant).map_or(base, |v| v.excluded_from_sim)
     }
 
     pub fn excluded_from_pos_files_for_variant(&self, variant: &str) -> bool {

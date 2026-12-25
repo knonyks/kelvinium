@@ -5,7 +5,7 @@
 
 use super::super::board::Board;
 use super::super::footprint::{
-    FP_BOARD_ONLY, FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES, FP_SMD, FP_THROUGH_HOLE, Footprint, StackupMode, cmp_drawings, cmp_pads,
+    FP_BOARD_ONLY, FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_POS_FILES, FP_EXCLUDE_FROM_SIM, FP_SMD, FP_THROUGH_HOLE, Footprint, StackupMode, cmp_drawings, cmp_pads,
 };
 use super::super::footprint_flip::flip_footprint;
 use super::super::footprint_rotate::set_footprint_orientation;
@@ -239,6 +239,7 @@ impl Comparison<'_, '_> {
                 (FP_BOARD_ONLY, "Not in schematic"),
                 (FP_EXCLUDE_FROM_POS_FILES, "Exclude from position files"),
                 (FP_EXCLUDE_FROM_BOM, "Exclude from bill of materials"),
+                (FP_EXCLUDE_FROM_SIM, "Exclude from simulation"),
                 (FP_DNP, "Do not populate"),
             ] {
                 test!(self, diff, footprint.attributes & flag != temp.attributes & flag, format!("'{what}' settings differ."));

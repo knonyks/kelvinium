@@ -235,6 +235,17 @@ pub fn footprint_resolve(board: &Board, footprint: &Footprint, token: &mut Strin
                 pad.pin_function.clone()
             };
         }
+        "EXCLUDE_FROM_BOM" | "EXCLUDE_FROM_POS_FILES" | "EXCLUDE_FROM_BOARD" | "EXCLUDE_FROM_SIM" | "DNP" if board.kicad11.is_some() => {
+            let variant = &board.current_variant;
+            let (set, shown) = match token.as_str() {
+                "EXCLUDE_FROM_BOM" => (footprint.excluded_from_bom_for_variant(variant), "Excluded from BOM"),
+                "EXCLUDE_FROM_POS_FILES" => (footprint.excluded_from_pos_files_for_variant(variant), "Excluded from position files"),
+                "EXCLUDE_FROM_SIM" => (footprint.excluded_from_sim_for_variant(variant), "Excluded from simulation"),
+                "DNP" => (footprint.dnp_for_variant(variant), "DNP"),
+                _ => (false, ""),
+            };
+            *token = if set { shown.to_string() } else { String::new() };
+        }
         name => match footprint.fields.iter().find(|field| field.name() == name) {
             Some(field) => *token = field_shown_text(board, footprint, field, depth + 1),
             None => return board_resolve(board, token, depth + 1),
