@@ -57,6 +57,8 @@ jobs:
           persist-credentials: false
       - run: bash tools/release/ci-kicad.sh stock qa demos resources template api utils pcbnew/dialogs
       - run: bash tools/release/ngspice-linux.sh stock/ngspice
+      - name: Install a software Vulkan driver for the drawing tests
+        run: sudo apt-get update -q && sudo apt-get install -yq mesa-vulkan-drivers libvulkan1
       - name: Test
         env:
           KELVIN_NGSPICE: ${{ github.workspace }}/stock/ngspice/lib/libngspice.so.0
@@ -94,7 +96,7 @@ jobs:
           persist-credentials: false
       - name: Install a 7-Zip that reads the KiCad installer
         if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -yq 7zip
+        run: sudo apt-get update -q && sudo apt-get install -yq 7zip libxkbcommon-dev
       - run: bash tools/release/ci-kicad.sh stock demos
       - name: Build ngspice
         if: runner.os == 'Linux'
