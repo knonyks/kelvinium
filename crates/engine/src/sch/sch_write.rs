@@ -72,7 +72,7 @@ pub fn write_schematic(screen: &Screen) -> String {
 pub fn write_screen(screen: &Screen, ctx: &SaveContext) -> String {
     let written = screen_text(screen, ctx);
     match &screen.kicad11 {
-        Some(origin) => origin.save(written, FormatMode::Normal),
+        Some(origin) => origin.save_schematic(written, screen),
         None => written,
     }
 }

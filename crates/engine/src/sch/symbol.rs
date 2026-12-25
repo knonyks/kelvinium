@@ -109,6 +109,7 @@ pub struct Variant {
     pub excluded_from_board: bool,
     pub excluded_from_pos_files: bool,
     pub fields: BTreeMap<String, String>,
+    pub stored: Option<String>,
     pub symbol_override: Option<String>,
     pub alternate: Option<Vec<(String, String)>>,
 }

@@ -146,6 +146,11 @@ fn identity<'a>(list: &List<'a>) -> Cow<'a, str> {
     if let Some(id) = list.child("uuid").or_else(|| list.child("tstamp")).and_then(|id| id.atom(0)) {
         return id.raw.into();
     }
+    if matches!(list.name(), "variant" | "field")
+        && let Some(name) = list.child("name").and_then(|name| name.atom(0))
+    {
+        return name.raw.into();
+    }
     if list.name() == "zone" {
         return outline(list).into();
     }

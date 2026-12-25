@@ -463,6 +463,44 @@ fn a_package_that_repeats_its_model_for_each_unit_gets_the_wrapper_subcircuit_of
 }
 
 #[test]
+fn renamed_copied_and_deleted_variants_keep_the_replacement_symbols_pin_maps_and_rule_area_flags_of_kicad_11() {
+    let source = include_str!("../../tests/data/kicad11/rule_areas.kicad_sch");
+    let instance = r#"(reference "R1") (unit 1)"#;
+    let hidden = r#"(pin_map_override (mode identity)) (symbol_override "d:R2")"#;
+    let source = source.replace(instance, &format!(r#"{instance} (variant (name "V") {hidden}) (variant (name "W") (dnp yes))"#));
+    let dir = folder("variant-names");
+    let file = dir.join("rule_areas.kicad_sch");
+    std::fs::write(&file, &source).expect("the schematic is written");
+    let mut engine = Engine::open(&file).expect("the schematic opens");
+    let saved = |engine: &mut Engine, command: &str, args: serde_json::Value| {
+        engine.apply_batch(&[Call { command: command.to_owned(), args }]).expect("the variants change");
+        engine.save().expect("the schematic saves");
+        let text = std::fs::read_to_string(&file).unwrap_or_default();
+        let tree = crate::sexpr::parse(&text).expect("a schematic");
+        let mut found = Vec::new();
+        for path in tree.children().filter(|item| matches!(item.name(), "symbol" | "rule_area")).filter_map(|item| item.child("instances")?.child("project")?.child("path")) {
+            found.extend(path.children().filter(|child| child.name() == "variant").map(|variant| text[variant.span.clone()].split_whitespace().collect::<Vec<_>>().join(" ").replace("( ", "(").replace(" )", ")")));
+        }
+        found
+    };
+    let area = |name: &str| [format!(r#"(variant (name "{name}") (dnp yes) (exclude_from_sim yes) (in_bom no))"#), format!(r#"(variant (name "{name}") (dnp no) (in_bom yes))"#)];
+    let symbol = |name: &str| format!(r#"(variant (name "{name}") {hidden})"#);
+    let (w, w_area) = (r#"(variant (name "W") (dnp yes))"#.to_owned(), r#"(variant (name "W") (exclude_from_sim yes))"#.to_owned());
+    let [x1, x2] = area("X");
+    let renamed = saved(&mut engine, "variant.rename", serde_json::json!({ "editor": "schematic", "name": "V", "new_name": "X" }));
+    assert_eq!(renamed, [symbol("X"), w.clone(), x1.clone(), w_area.clone(), x2.clone()]);
+    let copied = saved(&mut engine, "variant.copy", serde_json::json!({ "editor": "schematic", "name": "X", "new_name": "Y" }));
+    let [y1, y2] = area("Y");
+    assert_eq!(copied, [symbol("X"), symbol("Y"), w.clone(), x1, y1.clone(), w_area.clone(), x2, y2.clone()]);
+    let deleted = saved(&mut engine, "variant.delete", serde_json::json!({ "editor": "schematic", "name": "X" }));
+    assert_eq!(deleted, [symbol("Y"), w, y1, w_area, y2]);
+    while engine.undo().is_some() {}
+    engine.save().expect("the schematic saves");
+    assert_eq!(std::fs::read_to_string(&file).unwrap_or_default(), source);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn a_bill_of_materials_shows_the_flags_of_the_symbols_and_not_of_their_rule_areas_as_kicad_11_does() {
     use crate::jobs::{ExportSchBom, Job};
     let dir = folder("rule-area-bom");

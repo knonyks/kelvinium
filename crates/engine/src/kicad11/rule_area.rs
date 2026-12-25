@@ -17,9 +17,11 @@ pub(super) fn read(tree: &List) -> HashMap<Kiid, Vec<RuleAreaVariant>> {
         let variants = paths.filter(|path| path.name() == "path").flat_map(|path| {
             path.children().filter(|child| child.name() == "variant").map(|variant| {
                 let flag = |name: &str| variant.child(name).map(|flag| flag.atom(0).is_none_or(|atom| atom.raw == "yes"));
+                let name = variant.child("name").map(text).unwrap_or_default();
                 RuleAreaVariant {
                     path: KiidPath::parse(&text(path)),
-                    name: variant.child("name").map(text).unwrap_or_default(),
+                    stored: name.clone(),
+                    name,
                     dnp: flag("dnp"),
                     excluded_from_sim: flag("exclude_from_sim"),
                     excluded_from_bom: flag("in_bom").map(|in_bom| !in_bom),

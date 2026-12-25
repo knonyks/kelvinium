@@ -84,6 +84,7 @@ pub struct RuleArea {
 pub struct RuleAreaVariant {
     pub path: KiidPath,
     pub name: String,
+    pub stored: String,
     pub dnp: Option<bool>,
     pub excluded_from_sim: Option<bool>,
     pub excluded_from_bom: Option<bool>,

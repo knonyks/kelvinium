@@ -58,6 +58,7 @@ pub(crate) fn resolve(screen: &mut Screen) {
         let base = lib_symbols.get(&symbol.sch_symbol_library_name());
         for instance in &mut symbol.instances {
             for (name, variant) in &mut instance.variants {
+                variant.stored = Some(name.clone());
                 variant.symbol_override = maps.symbol_override(uuid, &instance.path, name).map(str::to_owned);
                 let alternate = variant.symbol_override.as_ref().filter(|id| **id != own_id).and_then(|id| lib_symbols.get(id));
                 variant.alternate = alternate

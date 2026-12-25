@@ -85,6 +85,10 @@ impl Symbol {
         true
     }
 
+    pub fn stored_variant(&self, path: &KiidPath, name: &str) -> &str {
+        self.get_variant(path, name).and_then(|variant| variant.stored.as_deref()).unwrap_or_default()
+    }
+
     pub fn get_variant(&self, path: &KiidPath, name: &str) -> Option<&Variant> {
         self.instance(path)?.variants.get(name)
     }

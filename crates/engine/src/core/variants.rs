@@ -113,7 +113,7 @@ fn change_sch_items(commit: &mut Commit, change: impl Fn(&mut SchItem) -> bool) 
         if let DocId::Screen(_) = doc {
             for item in &commit.design().screen(doc).items {
                 let mut probe = item.clone();
-                if matches!(item, SchItem::Symbol(_) | SchItem::Sheet(_)) && change(&mut probe) {
+                if matches!(item, SchItem::Symbol(_) | SchItem::Sheet(_) | SchItem::RuleArea(_)) && change(&mut probe) {
                     targets.push((doc, item.uuid()));
                 }
             }

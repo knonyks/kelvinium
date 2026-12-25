@@ -8,6 +8,7 @@ mod scale;
 #[cfg(test)]
 mod tests;
 mod unseen;
+mod variants;
 mod view;
 
 use crate::pcb::export::{Reporter, Severity};
@@ -134,8 +135,21 @@ impl Origin {
         if written == self.base {
             return self.library.as_ref().unwrap_or(&self.original).clone();
         }
+        self.merged(&self.renamed, &self.base, &written, mode)
+    }
+
+    pub(crate) fn save_schematic(&self, written: String, screen: &crate::sch::screen::Screen) -> String {
+        let current = variants::current(screen);
+        let (renamed, base) = (variants::follow(&self.renamed, &current), variants::follow(&self.base, &current));
+        if renamed == self.renamed && base == self.base {
+            return self.save(written, FormatMode::Normal);
+        }
+        self.merged(&renamed, &base, &written, FormatMode::Normal)
+    }
+
+    fn merged(&self, renamed: &str, base: &str, written: &str, mode: FormatMode) -> String {
         let stored = |text: &str| if self.bold { bold::unbake(text, self.kind) } else { text.to_owned() };
-        let merged = merge::merge(&self.renamed, &stored(&self.base), &stored(&written), self.kind, mode)
+        let merged = merge::merge(renamed, &stored(base), &stored(written), self.kind, mode)
             .expect("the original and both written texts parsed when the file was opened or written");
         let restored = view::restore(&merged, &self.original, self.kind, mode).expect("the merged text is balanced");
         if self.library.is_some() { library::wrap(&restored, mode).expect("the restored text is balanced") } else { restored }

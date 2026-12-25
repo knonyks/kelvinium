@@ -66,7 +66,7 @@ impl Gap {
             Gap::FootprintHeight => "footprint heights",
             Gap::Image => "faded images or images turned by other than quarter turns (the schematic plot cannot show them)",
             Gap::PinMap => "pin-to-pad maps (shown and used by netlists and checks; Kelvin cannot edit them)",
-            Gap::VariantOverride => "symbol replacements in variants (the canvas shows the base symbol)",
+            Gap::VariantOverride => "symbol replacements in variants (shown and used by netlists and checks; Kelvin cannot edit them)",
             Gap::Constraint => "geometric constraints",
             Gap::NetChain => "net chain settings",
             Gap::PadSimulation => "pad simulation settings",

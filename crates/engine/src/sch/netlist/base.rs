@@ -220,7 +220,7 @@ impl Design<'_> {
     pub fn pin_map_override(&self, screen: usize, index: usize, sheet: usize, variant: &str) -> Option<(&PinMaps, PinMapOverride)> {
         let maps = self.screen(screen).kicad11.as_deref().map(|origin| origin.pin_maps()).filter(|maps| !maps.is_empty())?;
         let symbol = self.symbol(screen, index);
-        let mut found = maps.override_of(symbol.uuid, &self.sheets[sheet].path, variant);
+        let mut found = maps.override_of(symbol.uuid, &self.sheets[sheet].path, symbol.stored_variant(&self.sheets[sheet].path, variant));
         if found.mode == PinMapMode::Delegate {
             found = self.unit_one_override(symbol, sheet, variant);
         }
@@ -238,7 +238,7 @@ impl Design<'_> {
                     continue;
                 }
                 let Some(maps) = d.screen(info.screen).kicad11.as_deref().map(|origin| origin.pin_maps()) else { return PinMapOverride::default() };
-                let unit_one = maps.override_of(sibling.uuid, &info.path, variant);
+                let unit_one = maps.override_of(sibling.uuid, &info.path, sibling.stored_variant(&info.path, variant));
                 return if unit_one.mode == PinMapMode::Delegate { PinMapOverride::default() } else { unit_one };
             }
         }

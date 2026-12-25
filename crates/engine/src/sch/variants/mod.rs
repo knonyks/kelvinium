@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use super::common::KiidPath;
 use super::hierarchy::Schematic;
+use super::items::RuleAreaVariant;
 use super::lib_symbol::str_num_cmp;
 use super::screen::{SchItem, Screen};
 use super::sheet::Sheet;
@@ -227,13 +228,29 @@ fn insert_renamed(variants: &mut Variants, mut variant: Variant, new: &str) {
     variants.entry(new.to_string()).or_insert(variant);
 }
 
+fn change_area_variants(item: &mut SchItem, name: &str, change: impl Fn(&mut Vec<RuleAreaVariant>)) -> Option<bool> {
+    let SchItem::RuleArea(area) = item else { return None };
+    let holds = area.variants.iter().any(|variant| variant.name == name);
+    if holds {
+        change(&mut area.variants);
+    }
+    Some(holds)
+}
+
 pub fn delete_item_variant(item: &mut SchItem, name: &str) -> bool {
+    if let Some(changed) = change_area_variants(item, name, |variants| variants.retain(|variant| variant.name != name)) {
+        return changed;
+    }
     change_variants_holding(item, name, |variants| {
         variants.remove(name);
     })
 }
 
 pub fn rename_item_variant(item: &mut SchItem, old: &str, new: &str) -> bool {
+    let rename = |variants: &mut Vec<RuleAreaVariant>| variants.iter_mut().filter(|variant| variant.name == old).for_each(|variant| variant.name = new.to_string());
+    if let Some(changed) = change_area_variants(item, old, rename) {
+        return changed;
+    }
     change_variants_holding(item, old, |variants| {
         if let Some(variant) = variants.remove(old) {
             insert_renamed(variants, variant, new);
@@ -242,6 +259,13 @@ pub fn rename_item_variant(item: &mut SchItem, old: &str, new: &str) -> bool {
 }
 
 pub fn copy_item_variant(item: &mut SchItem, source: &str, new: &str) -> bool {
+    let copy = |variants: &mut Vec<RuleAreaVariant>| {
+        let copied: Vec<_> = variants.iter().filter(|variant| variant.name == source).map(|variant| RuleAreaVariant { name: new.to_string(), ..variant.clone() }).collect();
+        variants.extend(copied);
+    };
+    if let Some(changed) = change_area_variants(item, source, copy) {
+        return changed;
+    }
     change_variants_holding(item, source, |variants| {
         if let Some(variant) = variants.get(source).cloned() {
             insert_renamed(variants, variant, new);
