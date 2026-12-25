@@ -85,6 +85,7 @@ pub struct Footprint {
     pub orient: EdaAngle,
     pub lib_description: String,
     pub keywords: String,
+    pub height: i32,
     pub fields: Vec<Field>,
     pub generated_field_ids: Vec<(Kiid, Kiid)>,
     pub kicad11: Option<std::sync::Arc<crate::kicad11::Origin>>,
@@ -140,6 +141,7 @@ impl Footprint {
             orient: ANGLE_0,
             lib_description: String::new(),
             keywords: String::new(),
+            height: 0,
             generated_field_ids: Vec::new(),
             fields: vec![
                 field(FieldId::Reference, F_SILKS, true),
@@ -314,6 +316,7 @@ impl Parser<'_> {
                 }
                 "descr" => fp.lib_description = self.closing(Self::parse_text)?,
                 "tags" => fp.keywords = self.closing(Self::parse_text)?,
+                "height" => fp.height = self.closing(|parser| parser.parse_board_units("footprint height"))?,
                 "property" => self.parse_footprint_property(&mut fp)?,
                 "path" => {
                     self.lx.need_symbol_or_number()?;
@@ -805,6 +808,9 @@ impl Out<'_> {
         }
         if !fp.keywords.is_empty() {
             self.print(&format!("(tags {})", quote(&fp.keywords)));
+        }
+        if self.kicad11 && fp.height != 0 {
+            self.print(&format!("(height {})", iu(fp.height)));
         }
         let frame = fp.frame();
         for field in &fp.fields {

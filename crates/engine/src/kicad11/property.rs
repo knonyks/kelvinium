@@ -43,6 +43,7 @@ pub fn footprint(board: &Board, footprint: &Footprint, token: &str) -> Option<St
     let origin = board.kicad11.as_ref()?;
     match name.to_ascii_lowercase().as_str() {
         "exclude from simulation" => return Some((footprint.attributes & FP_EXCLUDE_FROM_SIM != 0).to_string()),
+        "height" => return Some(crate::properties::units::string_from_value(&PCB_IU_SCALE, EdaUnits::Mm, f64::from(footprint.height), true, EdaDataType::Distance)),
         "footprint type" => return Some(footprint_type(footprint).to_string()),
         _ => {}
     }

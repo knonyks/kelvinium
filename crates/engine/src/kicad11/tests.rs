@@ -809,3 +809,18 @@ fn property_variables_show_built_in_fields_and_custom_properties_as_kicad_11_sho
     shown.dedup();
     assert_eq!(sorted(shown), lines(expected("properties-sch.txt")));
 }
+
+// Without this test, a user could lose the height of a footprint on save, or get IDF files without the bodies that KiCad 11 makes from it.
+#[test]
+fn a_footprint_height_is_saved_and_stops_only_the_idf_export() {
+    let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/properties.kicad_pcb");
+    let engine = Engine::open(&file).expect("the board opens");
+    let mut board = engine.design().pcb().clone();
+    assert_eq!(refusal(&board.unread(), Output::Fabrication), None);
+    let reply = format!("{:?}", engine.query("board.export_idf", &serde_json::json!({})));
+    assert!(reply.contains("R1 has a height"), "{reply}");
+    board.footprints[0].height = 4_250_000;
+    assert!(crate::pcb::write_board(&board).contains("(height 4.25)"));
+    board.kicad11 = None;
+    assert!(!crate::pcb::write_board(&board).contains("(height"));
+}

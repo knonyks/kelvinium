@@ -303,6 +303,7 @@ fn compare_identity(was: &Footprint, is: &Footprint, parts: &mut Parts) {
     parts.whole_part("zone connection", zone_connection(was.zone_connection), zone_connection(is.zone_connection));
     parts.whole_part("library description", was.lib_description.clone(), is.lib_description.clone());
     parts.whole_part("keywords", was.keywords.clone(), is.keywords.clone());
+    parts.whole_part("height", length(was.height), length(is.height));
     parts.whole_part("footprint filters", was.filters.clone(), is.filters.clone());
     parts.whole_part("sheet name", was.sheetname.clone(), is.sheetname.clone());
     let groups = |footprint: &Footprint| footprint.net_tie_pad_groups.join("; ");

@@ -15,7 +15,6 @@ pub enum Gap {
     StackupTable,
     LinkedPlacement,
     ExtrudedModel,
-    FootprintHeight,
     Image,
     PinMap,
     VariantOverride,
@@ -60,7 +59,6 @@ impl Gap {
             Gap::StackupTable => "stackup tables",
             Gap::LinkedPlacement => "links between placement rule areas",
             Gap::ExtrudedModel => "extruded 3D bodies",
-            Gap::FootprintHeight => "footprint heights",
             Gap::Image => "faded images or images turned by other than quarter turns (the schematic plot cannot show them)",
             Gap::PinMap => "pin-to-pad maps (shown and used by netlists and checks; Kelvin cannot edit them)",
             Gap::VariantOverride => "symbol replacements in variants (shown and used by netlists and checks; Kelvin cannot edit them)",
@@ -107,7 +105,7 @@ impl Unseen {
         let gap = self.gap;
         match output {
             Output::Plot(layers) => gap.is_drawn() && self.on_any(Lset::of(layers)),
-            Output::Fabrication => gap.is_drawn() || matches!(gap, Gap::FootprintHeight | Gap::DrillTolerance),
+            Output::Fabrication => gap.is_drawn() || gap == Gap::DrillTolerance,
             Output::Model3d => gap == Gap::ExtrudedModel || gap.is_drawn() && self.is_on_board_body(),
             Output::DrillFiles => false,
             Output::DrillMap => gap == Gap::DrillSymbol || gap.is_drawn() && self.on_any(Lset::of(&[EDGE_CUTS])),
@@ -229,7 +227,6 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
             "link" => Gap::LinkedPlacement,
             "grid_item" => Gap::GridItem,
             "net_chains" | "net_chain" | "passthrough" => Gap::NetChain,
-            "height" => Gap::FootprintHeight,
             "sim_electrical_type" => Gap::PadSimulation,
             "knockout" => Gap::Knockout,
             "thieving" => Gap::Thieving,

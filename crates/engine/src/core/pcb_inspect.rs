@@ -142,6 +142,9 @@ fn idf(engine: &Engine, args: &Args) -> Result<Json, CommandError> {
     if let Some(message) = refusal(&board.unread(), Output::BoardOutline) {
         return Err(CommandError::Refused(message));
     }
+    if let Some(footprint) = board.footprints.iter().find(|footprint| footprint.height != 0) {
+        return Err(CommandError::Refused(format!("{} has a height, and KiCad 11 makes an IDF body from it. Kelvin cannot do that yet. Export the IDF files in KiCad 11.", footprint.reference())));
+    }
     let models = IdfModels { resolver: &resolver, footprint_libraries: &footprint_libraries };
     let files = export_idf3(board, board_path, &options, &models, &DateTime::now()).map_err(|error| CommandError::Refused(format!("IDF Export Failed:\n{error}")))?;
     Ok(json!({ "emn": files.board, "emp": files.library }))

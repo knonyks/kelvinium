@@ -4,6 +4,7 @@
 [Exclude_From_Bill_of_Materials=true]
 [Exclude_From_Simulation=false]
 [Footprint_Type=SMD]
+[Height=3.5 mm]
 [Keywords=kw one]
 [Layer=F.Cu]
 [Library_Description=a descr]
