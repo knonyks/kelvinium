@@ -10,7 +10,7 @@ use crate::sexpr::{self, List, Node};
 use super::common::{EdaText, LibId, Stroke, unescape_string};
 use super::embedded::parse_embedded;
 use super::field::{Field, FieldId, MANDATORY_FIELDS};
-use super::lib_symbol::{LibItem, LibSymbol, Pin, PinAlt, PinOrientation, PinShape, PinType, PowerKind, SymbolLib};
+use super::lib_symbol::{LibItem, LibSymbol, NumberDisplay, Pin, PinAlt, PinOrientation, PinShape, PinType, PowerKind, SymbolLib};
 use super::read::{
     new_ellipse, parse_ellipse_param, parse_line_ending, R, Reader, bool_arg, child_lists, lists_named, convert_to_new_overbar_notation, expect_list, f64_arg, int_arg, iu_arg,
     maybe_absent_bool, parse_err, parse_fill, parse_header, parse_stroke, raw_arg, string_arg, token, xy_arg,
@@ -658,13 +658,18 @@ fn parse_symbol_pin(r: &Reader, list: &List<'_>) -> R<Pin> {
                     pin.number_text_size = size;
                 }
             }
+            "number_display" => {
+                let token = raw_arg(child, 0)?;
+                pin.number_display = NumberDisplay::TOKENS.iter().find(|(name, _)| *name == token).map(|(_, display)| *display).ok_or_else(|| parse_err(child.span.start, "Expecting all, first, first_and_icon, first_and_count, or icon_only"))?;
+            }
+            "stack_icon_on_name" => pin.stack_icon_on_name = bool_arg(child, 0)?,
             "alternate" => {
                 let name = string_arg(child, 0)?;
                 let kind = pin_type(child.args().get(1), child.span.start)?;
                 let shape = pin_shape(child.args().get(2), child.span.start)?;
                 pin.alternates.insert(name.clone(), PinAlt { name, kind, shape });
             }
-            _ => return Err(parse_err(child.span.start, "Expecting at, name, number, hide, length, or alternate")),
+            _ => return Err(parse_err(child.span.start, "Expecting at, name, number, number_display, stack_icon_on_name, hide, length, or alternate")),
         }
     }
     Ok(pin)

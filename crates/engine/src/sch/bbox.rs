@@ -24,7 +24,7 @@ use crate::sch::text::TextBox;
 use crate::sch::plot::eda_text::{self, effective_text_pen_width, rotate_point, text_angle};
 use crate::sch::plot::field::field_bounding_box;
 use crate::sch::bounding_box::{self, lib_item_selected, pin_draw_orient};
-use crate::sch::plot::pin::{format_stacked_pin_for_display, wx_string_split};
+use crate::sch::plot::pin::wx_string_split;
 use crate::sch::plot::resolve::FieldOwner;
 use crate::sch::plot::shape::SCH_MAX_ERROR;
 use crate::sch::plot::{DEFAULT_TEXT_OFFSET_RATIO, MILS, PlotContext, transform_coordinate};
@@ -114,7 +114,7 @@ fn pin_text_boxes(pin: &Pin, lib: &LibSymbol, font: &Font) -> Vec<Box2I> {
         boxes.push(name_box);
     }
     if !pin.number.is_empty() && lib.show_pin_numbers {
-        let number = format_stacked_pin_for_display(&pin.number, pin.length, pin.number_text_size, font, &Metrics::DEFAULT);
+        let number = crate::sch::stacked_pin::format_for_display(&pin.number, pin.length, pin.number_text_size, font, &Metrics::DEFAULT, pin.number_display);
         let extents = pin_text_extents(&number, pin.number_text_size, font);
         let mut number_box = Box2I::by_center(V2::new(pin.length / 2, 0), extents.to_v2l());
         let show_both = name_offset == 0 && !pin.name.is_empty() && lib.show_pin_names;

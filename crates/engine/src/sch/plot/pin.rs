@@ -1,4 +1,4 @@
-// Port of KiCad 10.0.8 eeschema/sch_pin.cpp (Plot, PlotPinType, PlotPinTexts, PinDrawOrient, FormatStackedPinForDisplay).
+// Port of KiCad 11.0.0-rc1 eeschema/sch_pin.cpp (Plot, PlotPinType, PlotPinTexts, PinDrawOrient).
 
 use crate::font::{self, Angle, Font, TextAttributes};
 use crate::geom::V2;
@@ -12,6 +12,7 @@ use crate::settings::color4d::Color4d;
 use crate::settings::layer_ids::*;
 
 use super::shape::dim;
+use crate::sch::stacked_pin;
 use super::{MILS, PlotContext, effective_lib_pen_width, transform_coordinate};
 
 const PIN_TEXT_MARGIN_MILS: i32 = 4;
@@ -160,25 +161,6 @@ pub fn wx_string_split(text: &str, splitter: char) -> Vec<String> {
     parts
 }
 
-pub(crate) fn format_stacked_pin_for_display(number: &str, pin_length: i32, text_size: i32, font: &Font, metrics: &font::Metrics) -> String {
-    if !number.starts_with('[') || !number.ends_with(']') {
-        return number.to_string();
-    }
-    let max_pin_text_width = pin_length.max(50 * MILS);
-    let pen_width = font::text::pen_size_for_normal(text_size);
-    let extents = font.string_boundary_limits(number, V2::new(text_size, text_size), pen_width, false, false, metrics);
-    if extents.x <= max_pin_text_width {
-        return number.to_string();
-    }
-    let inner = &number[1..number.len() - 1];
-    let parts = wx_string_split(inner, ',');
-    if parts.is_empty() {
-        return number.to_string();
-    }
-    let lines: Vec<&str> = parts.iter().map(|part| part.trim_matches([' ', '\t', '\r', '\n'])).collect();
-    format!("[{}]", lines.join("\n"))
-}
-
 fn stacked_text_side_flipped(orientation: PinOrientation, transform: &Transform) -> bool {
     let rule_side = |orient: PinOrientation| -> V2 {
         if matches!(orient, PinOrientation::Up | PinOrientation::Down) { V2::new(-1, 0) } else { V2::new(0, -1) }
@@ -229,12 +211,13 @@ fn plot_pin_texts(
     let name = plot_pin.name.as_str();
     let mut number = pin.number.clone();
     if draw_pin_num && !number.is_empty() {
-        number = format_stacked_pin_for_display(&number, pin.length, pin.number_text_size, &text.font, metrics);
+        number = stacked_pin::format_for_display(&number, pin.length, pin.number_text_size, &text.font, metrics, pin.number_display);
     }
+    let summary = if draw_pin_num { stacked_pin::summary(&pin.number, pin.number_display) } else { None };
     if name.is_empty() || pin.name_text_size == 0 {
         draw_pin_name = false;
     }
-    if number.is_empty() || pin.number_text_size == 0 {
+    if (number.is_empty() || pin.number_text_size == 0) && summary.is_none() {
         draw_pin_num = false;
     }
     if !draw_pin_num && !draw_pin_name {
@@ -261,7 +244,40 @@ fn plot_pin_texts(
     let flip_stacked = number.contains('\n') && stacked_text_side_flipped(pin.orientation, transform);
     let number_size = pin.number_text_size;
     let name_size = pin.name_text_size;
+    let bars = |plotter: &mut dyn Plotter, centre: V2, size: i32, vertical: bool, color: &Color4d| {
+        plotter.set_color(color);
+        for bar in stacked_pin::icon_bars(size, vertical) {
+            plotter.rect(bar.position() + centre, bar.end() + centre, FillT::FilledShape, 0, 0);
+        }
+    };
+    let plot_summary = |plotter: &mut dyn Plotter, summary: &stacked_pin::Summary, anchor_x: i32, anchor_y: i32, vertical: bool, valign: VAlign| {
+        let icon_size = stacked_pin::icon_size(pin);
+        let layout = stacked_pin::layout(summary, number_size, icon_size, pin.length, &text.font, metrics);
+        let across = match valign {
+            VAlign::Bottom => -layout.extents.y / 2,
+            VAlign::Top => layout.extents.y / 2,
+            VAlign::Center => 0,
+        };
+        let shift = if matches!(pin_orient, PinOrientation::Left | PinOrientation::Down) { layout.outward_shift } else { -layout.outward_shift };
+        let place = |along: i32, drop: i32| if vertical { V2::new(anchor_x + across + drop, anchor_y - (along + shift)) } else { V2::new(anchor_x + along + shift, anchor_y + across + drop) };
+        if number_size > 0 && !summary.head.is_empty() {
+            let at = place(layout.head_start, 0);
+            text.simple(plotter, at.x, at.y, vertical, HAlign::Left, VAlign::Center, &summary.head, number_size, num_pen_width, &num_color);
+        }
+        if number_size > 0 && !summary.tail.is_empty() {
+            let at = place(layout.tail_start, layout.tail_drop);
+            text.simple(plotter, at.x, at.y, vertical, HAlign::Left, VAlign::Center, &summary.tail, layout.tail_size, num_pen_width, &num_color);
+        }
+        bars(plotter, place(layout.icon_centre, 0), icon_size, vertical, &num_color);
+    };
     let multi_line = |plotter: &mut dyn Plotter, mut anchor_x: i32, mut anchor_y: i32, vertical: bool, mut valign: VAlign, allow_flip: bool| {
+        if let Some(summary) = &summary {
+            plot_summary(plotter, summary, anchor_x, anchor_y, vertical, valign);
+            return;
+        }
+        if number.is_empty() || number_size <= 0 {
+            return;
+        }
         if !number.starts_with('[') || !number.ends_with(']') || !number.contains('\n') {
             text.simple(plotter, anchor_x, anchor_y, vertical, HAlign::Center, valign, &number, number_size, num_pen_width, &num_color);
             return;
@@ -335,6 +351,28 @@ fn plot_pin_texts(
         }
     };
     let horizontal = matches!(pin_orient, PinOrientation::Left | PinOrientation::Right);
+    if draw_pin_name && stacked_pin::shows_icon_on_name(pin) {
+        let icon_size = name_size.min(15_000);
+        let reach = icon_size * 3 / 4;
+        let name_extent = text.font.string_boundary_limits(name, V2::new(name_size, name_size), font::text::pen_size_for_normal(name_size), false, false, metrics);
+        let mid = V2::new((x1 + pin_pos.x) / 2, (y1 + pin_pos.y) / 2);
+        let centre = if text_inside != 0 {
+            let inward = match pin_orient {
+                PinOrientation::Left => V2::new(-1, 0),
+                PinOrientation::Up => V2::new(0, -1),
+                PinOrientation::Down => V2::new(0, 1),
+                PinOrientation::Right => V2::new(1, 0),
+            };
+            V2::new(x1, y1) + inward * (text_inside + name_extent.x + reach)
+        } else if horizontal {
+            let side = if pin_orient == PinOrientation::Left { 1 } else { -1 };
+            V2::new(mid.x + side * (name_extent.x / 2 + reach), y1 - pin_text_offset - name_extent.y / 2)
+        } else {
+            let side = if pin_orient == PinOrientation::Up { 1 } else { -1 };
+            V2::new(x1 - pin_text_offset - name_extent.y / 2, mid.y + side * (name_extent.x / 2 + reach))
+        };
+        bars(plotter, centre, icon_size, !horizontal, &name_color);
+    }
     if text_inside != 0 {
         if horizontal {
             if draw_pin_name {

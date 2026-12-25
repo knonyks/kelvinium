@@ -1,0 +1,10 @@
+(kicad_sch (version 20261130) (generator "eeschema") (generator_version "11.0") (uuid "55555555-5555-5555-5555-555555555555") (paper "A4")
+(lib_symbols (symbol "d:S" (property "Reference" "U" (at 0 0 0) (effects (font (size 1.27 1.27)))) (symbol "S_1_1"
+(pin passive line (at 0 0 0) (length 5.08) (name "A") (number "[1-3]") (number_display first_and_icon) (stack_icon_on_name yes) )
+(pin passive line (at 0 -5.08 180) (length 5.08) (name "B") (number "[4,5,6,7,8,9,10,11,12,13]") (number_display first_and_count) )
+(pin passive line (at 0 -10.16 90) (length 5.08) (name "~") (number "[14-15]") (number_display icon_only) )
+(pin passive line (at 0 -15.24 270) (length 5.08) (name "C") (number "[16, 17]") (number_display first) )
+)))
+(symbol (lib_id "d:S") (at 100 100 0) (unit 1) (uuid "77777777-7777-7777-7777-777777777777") (property "Reference" "U1" (at 100 90 0) (effects (font (size 1.27 1.27)))) (instances (project "pd" (path "/55555555-5555-5555-5555-555555555555" (reference "U1") (unit 1)))))
+(sheet_instances (path "/" (page "1")))
+)

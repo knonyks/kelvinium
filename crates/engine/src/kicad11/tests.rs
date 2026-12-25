@@ -457,6 +457,32 @@ fn schematic_line_end_shapes_plot_as_kicad_11_draws_them_and_stay_with_their_poi
 }
 
 #[test]
+fn stacked_pin_numbers_plot_in_their_kicad_11_display_mode_and_save_it() {
+    use crate::jobs::{ExportSchPlot, SchPlotFormat};
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let dir = folder("pin-display");
+    let file = dir.join("pin_display.kicad_sch");
+    std::fs::copy(data.join("pin_display.kicad_sch"), &file).expect("the schematic is copied");
+    let mut job = ExportSchPlot::new(SchPlotFormat::Svg);
+    job.plot.filename = file.to_string_lossy().into_owned();
+    job.plot.plot_drawing_sheet = false;
+    job.base.output_path = format!("{}/", dir.display());
+    crate::sch::plot::job::run_export(&job).expect("an SVG plot");
+    let svg = std::fs::read_to_string(dir.join("pin_display.svg")).unwrap_or_default();
+    let points: String = svg.lines().filter(|line| line.starts_with("<path d=\"") || line.starts_with("<rect") || line.starts_with(|c: char| c == '-' || c == 'Z' || c.is_ascii_digit())).map(|line| format!("{line}\n")).collect();
+    let mut engine = Engine::open(&file).expect("the schematic opens");
+    let call = Call { command: "item.move".to_owned(), args: serde_json::json!({ "ids": ["77777777-7777-7777-7777-777777777777"], "dx": 2_540_000, "dy": 0 }) };
+    engine.apply_batch(&[call]).expect("the symbol moves");
+    engine.save().expect("the schematic saves");
+    let saved = std::fs::read_to_string(&file).unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(points, std::fs::read_to_string(data.join("pin_display-points.txt")).expect("the KiCad 11 plot"));
+    for kept in ["(number_display first_and_icon) (stack_icon_on_name yes)", "(number_display first_and_count)", "(number_display icon_only)", "(number_display first)"] {
+        assert!(saved.contains(kept), "{kept} in {saved}");
+    }
+}
+
+#[test]
 fn scaled_footprints_plot_as_kicad_11_draws_them_and_keep_their_scale_when_another_footprint_turns() {
     front_copper_gerber_matches_kicad_11("scaled");
     let source = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/scaled.kicad_pcb")).expect("the board");

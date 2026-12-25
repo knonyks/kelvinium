@@ -199,40 +199,73 @@ pub fn is_point_on_segment(start: V2, end: V2, point: V2) -> bool {
     sx * cy - sy * cx == 0 && sx * cx + sy * cy >= cx * cx + cy * cy
 }
 
-pub fn expand_stacked_pin_notation(pin_name: &str) -> (Vec<String>, bool) {
-    let has_brackets = pin_name.contains('[') || pin_name.contains(']');
-    let bracketed = pin_name.starts_with('[') && pin_name.ends_with(']');
-    if !bracketed {
-        return (vec![pin_name.to_string()], !has_brackets);
-    }
+enum StackedItem {
+    Literal(String),
+    Range(String, i64, i64),
+}
+
+fn stacked_items(pin_name: &str) -> Option<Vec<StackedItem>> {
     let chars: Vec<char> = pin_name.chars().collect();
     let inner: Vec<char> = chars[1..chars.len().saturating_sub(1).max(1)].to_vec();
-    let mut expanded = Vec::new();
+    let mut items = Vec::new();
     for part in split_stacked_pin_items(&inner) {
         let part: String = part.iter().collect();
         let part: Vec<char> = part.trim_matches(|c| matches!(c, ' ' | '\t' | '\n' | '\r')).chars().collect();
         if part.is_empty() {
             continue;
         }
-        if let Some(dash) = find_unescaped(&part, '-') {
-            let start_text = unescape_stacked_pin_item(&part[..dash]);
-            let end_text = unescape_stacked_pin_item(&part[dash + 1..]);
-            let (start_prefix, start_value) = parse_alpha_numeric_pin(start_text.trim());
-            let (end_prefix, end_value) = parse_alpha_numeric_pin(end_text.trim());
-            if start_prefix != end_prefix || start_value == -1 || end_value == -1 || start_value > end_value {
-                return (vec![pin_name.to_string()], false);
-            }
-            for value in start_value..=end_value {
-                expanded.push(format!("{start_prefix}{value}"));
-            }
-        } else {
-            expanded.push(unescape_stacked_pin_item(&part));
+        let Some(dash) = find_unescaped(&part, '-') else {
+            items.push(StackedItem::Literal(unescape_stacked_pin_item(&part)));
+            continue;
+        };
+        let (start_prefix, start_value) = parse_alpha_numeric_pin(unescape_stacked_pin_item(&part[..dash]).trim());
+        let (end_prefix, end_value) = parse_alpha_numeric_pin(unescape_stacked_pin_item(&part[dash + 1..]).trim());
+        if start_prefix != end_prefix || start_value == -1 || end_value == -1 || start_value > end_value {
+            return None;
+        }
+        items.push(StackedItem::Range(start_prefix, start_value, end_value));
+    }
+    (!items.is_empty()).then_some(items)
+}
+
+pub fn expand_stacked_pin_notation(pin_name: &str) -> (Vec<String>, bool) {
+    let has_brackets = pin_name.contains('[') || pin_name.contains(']');
+    if !(pin_name.starts_with('[') && pin_name.ends_with(']')) {
+        return (vec![pin_name.to_string()], !has_brackets);
+    }
+    let Some(items) = stacked_items(pin_name) else { return (vec![pin_name.to_string()], false) };
+    let mut expanded = Vec::new();
+    for item in items {
+        match item {
+            StackedItem::Literal(literal) => expanded.push(literal),
+            StackedItem::Range(prefix, start, end) => expanded.extend((start..=end).map(|value| format!("{prefix}{value}"))),
         }
     }
-    if expanded.is_empty() {
-        return (vec![pin_name.to_string()], false);
-    }
     (expanded, true)
+}
+
+pub fn summarize_stacked_pin_notation(pin_name: &str) -> Option<(String, i64)> {
+    if pin_name.chars().count() < 2 || !(pin_name.starts_with('[') && pin_name.ends_with(']')) {
+        return (!pin_name.contains('[') && !pin_name.contains(']')).then(|| (pin_name.to_string(), 1));
+    }
+    let mut smallest: Option<String> = None;
+    let mut count = 0;
+    for item in stacked_items(pin_name)? {
+        let (candidate, span) = match item {
+            StackedItem::Literal(literal) => (literal, 0),
+            StackedItem::Range(prefix, start, end) => (format!("{prefix}{start}"), end - start),
+        };
+        if smallest.as_ref().is_none_or(|current| crate::sch::lib_symbol::str_num_cmp(&candidate, current).is_lt()) {
+            smallest = Some(candidate);
+        }
+        count += span + 1;
+    }
+    smallest.map(|smallest| (smallest, count))
+}
+
+pub fn split_stacked_pin_display_items(inner: &str) -> Vec<String> {
+    let chars: Vec<char> = inner.chars().collect();
+    split_stacked_pin_items(&chars).iter().map(|part| unescape_stacked_pin_item(part)).collect()
 }
 
 fn is_escape_at(text: &[char], index: usize) -> bool {

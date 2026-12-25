@@ -104,6 +104,23 @@ pub struct Pin {
     pub unit: i32,
     pub body_style: i32,
     pub uuid: Kiid,
+    pub number_display: NumberDisplay,
+    pub stack_icon_on_name: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NumberDisplay {
+    #[default]
+    All,
+    First,
+    FirstAndIcon,
+    FirstAndCount,
+    IconOnly,
+}
+
+impl NumberDisplay {
+    pub const TOKENS: [(&'static str, NumberDisplay); 5] =
+        [("all", NumberDisplay::All), ("first", NumberDisplay::First), ("first_and_icon", NumberDisplay::FirstAndIcon), ("first_and_count", NumberDisplay::FirstAndCount), ("icon_only", NumberDisplay::IconOnly)];
 }
 
 impl Pin {
@@ -123,6 +140,8 @@ impl Pin {
             unit: 0,
             body_style: 0,
             uuid: Kiid::NIL,
+            number_display: NumberDisplay::All,
+            stack_icon_on_name: false,
         }
     }
 

@@ -70,7 +70,7 @@ impl Gap {
             Gap::ExtrudedModel => "extruded 3D bodies",
             Gap::FootprintHeight => "footprint heights",
             Gap::Image => "reference images (size, rotation or opacity may differ)",
-            Gap::PinDisplay => "pin number display settings",
+            Gap::PinDisplay => "pin number display settings (plots draw them; the canvas does not yet)",
             Gap::PinMap => "pin-to-pad maps (shown and used by netlists and checks; Kelvin cannot edit them)",
             Gap::StackedPinEscape => "escaped characters in stacked pin numbers (the canvas shows the escapes)",
             Gap::VariantOverride => "symbol replacements in variants",
@@ -124,7 +124,7 @@ impl Unseen {
             Output::DrillFiles => false,
             Output::DrillMap => gap == Gap::DrillSymbol || gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
             Output::BoardOutline => gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
-            Output::SchematicPlot => matches!(gap, Gap::Image | Gap::PinDisplay),
+            Output::SchematicPlot => gap == Gap::Image,
             Output::Netlist => matches!(gap, Gap::VariantOverride | Gap::RuleAreaVariant),
             Output::PartsList => matches!(gap, Gap::VariantOverride | Gap::RuleAreaVariant),
             Output::Statistics => gap == Gap::NonComponentPad || gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
@@ -255,13 +255,13 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
             "dielectric_model" if list.atom(0).is_some_and(|model| model.raw == "constant") => return None,
             "dielectric_model" => Gap::Dielectric,
             "instances" => Gap::RuleAreaVariant,
-            "number_display" | "stack_icon_on_name" => Gap::PinDisplay,
             other => unreachable!("{other} is hidden without a label"),
         });
     }
     match name {
         "tolerance" if parent == "drill_symbol_profile" => Some(Gap::DrillTolerance),
         "image" if version >= IMAGE_SCALE_VERSION => Some(Gap::Image),
+        "number_display" | "stack_icon_on_name" if parent == "pin" => Some(Gap::PinDisplay),
         "number" if parent == "pin" && list.atom(0).is_some_and(|atom| atom.raw.starts_with('[') && atom.raw.contains('\\')) => Some(Gap::StackedPinEscape),
         _ => None,
     }

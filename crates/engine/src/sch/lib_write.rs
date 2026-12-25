@@ -9,7 +9,7 @@ use super::common::{DEFAULT_PIN_NAME_OFFSET_MILS, LibId, escape_no_space};
 use super::embedded::{clear_embedded_fonts, write_embedded};
 use super::field::{Field, FieldId};
 use super::format::{format_angle, format_g, mils_to_iu};
-use super::lib_symbol::{LibItem, LibSymbol, Pin, PinOrientation, PinShape, PinType, PowerKind, SymbolLib};
+use super::lib_symbol::{LibItem, LibSymbol, NumberDisplay, Pin, PinOrientation, PinShape, PinType, PowerKind, SymbolLib};
 use super::shape::Shape;
 use super::text::{Text, TextBox};
 use super::write::{format_bool, iu, write_effects, write_fill, write_shape, write_stroke, xy};
@@ -286,6 +286,12 @@ fn save_pin(w: &mut Writer, pin: &Pin) {
     }
     pin_text(w, "name", &pin.name, pin.name_text_size);
     pin_text(w, "number", &pin.number, pin.number_text_size);
+    if let Some((token, _)) = NumberDisplay::TOKENS.iter().find(|(_, display)| *display == pin.number_display).filter(|(_, display)| *display != NumberDisplay::All) {
+        w.open("number_display").sym(token).close();
+    }
+    if pin.stack_icon_on_name {
+        format_bool(w, "stack_icon_on_name", true);
+    }
     for alt in pin.alternates.values().filter(|alt| !alt.name.is_empty()) {
         w.open("alternate").string(&alt.name).sym(pin_type_token(alt.kind)).sym(pin_shape_token(alt.shape)).close();
     }

@@ -44,6 +44,7 @@ mod sch_read_items;
 mod sch_write;
 pub mod screen;
 pub mod shape;
+pub mod stacked_pin;
 pub mod sheet;
 pub mod symbol;
 pub mod symbol_editor;
