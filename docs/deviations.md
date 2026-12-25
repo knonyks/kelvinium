@@ -1754,11 +1754,11 @@ KiCad 10.0.8 rebuilds net classes, stackup and board finish from the dialog cont
 - Outputs: the log has the line of ngspice 46 with every version. No value, file or order differs.
 - Decided: the orchestrator, 2026-12-23.
 
-## Branch plan/altium-kicad11-proui (native Altium)
+## Branch plan/proui (native Altium)
 
 ### Altium documents open and save natively
 
-- Lane: plan/altium-kicad11-proui
+- Lane: plan/proui
 - Reason class: loses or corrupts work
 - KiCad source: `pcbnew/pcb_io/altium/pcb_io_altium_designer.cpp`, `eeschema/sch_io/altium/sch_io_altium.cpp` (import only; `CanWriteBoard`/`CanWriteSchematic` are false)
 - KiCad does: imports a PcbDoc, SchDoc or PrjPcb into new KiCad files; the Altium files are never written, so a user who works in Altium too keeps two diverging copies.
