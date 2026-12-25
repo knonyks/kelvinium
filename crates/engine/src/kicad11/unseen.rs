@@ -18,9 +18,7 @@ pub enum Gap {
     ExtrudedModel,
     FootprintHeight,
     Image,
-    PinDisplay,
     PinMap,
-    StackedPinEscape,
     VariantOverride,
     RuleAreaVariant,
     Constraint,
@@ -70,9 +68,7 @@ impl Gap {
             Gap::ExtrudedModel => "extruded 3D bodies",
             Gap::FootprintHeight => "footprint heights",
             Gap::Image => "reference images (size, rotation or opacity may differ)",
-            Gap::PinDisplay => "pin number display settings (plots draw them; the canvas does not yet)",
             Gap::PinMap => "pin-to-pad maps (shown and used by netlists and checks; Kelvin cannot edit them)",
-            Gap::StackedPinEscape => "escaped characters in stacked pin numbers (the canvas shows the escapes)",
             Gap::VariantOverride => "symbol replacements in variants",
             Gap::RuleAreaVariant => "rule area variants",
             Gap::Constraint => "geometric constraints",
@@ -261,8 +257,6 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
     match name {
         "tolerance" if parent == "drill_symbol_profile" => Some(Gap::DrillTolerance),
         "image" if version >= IMAGE_SCALE_VERSION => Some(Gap::Image),
-        "number_display" | "stack_icon_on_name" if parent == "pin" => Some(Gap::PinDisplay),
-        "number" if parent == "pin" && list.atom(0).is_some_and(|atom| atom.raw.starts_with('[') && atom.raw.contains('\\')) => Some(Gap::StackedPinEscape),
         _ => None,
     }
 }

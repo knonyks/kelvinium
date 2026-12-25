@@ -25,6 +25,7 @@ use crate::sch::plot::eda_text::{self, effective_text_pen_width, rotate_point, t
 use crate::sch::plot::field::field_bounding_box;
 use crate::sch::bounding_box::{self, lib_item_selected, pin_draw_orient};
 use crate::sch::plot::pin::wx_string_split;
+use crate::sch::stacked_pin;
 use crate::sch::plot::resolve::FieldOwner;
 use crate::sch::plot::shape::SCH_MAX_ERROR;
 use crate::sch::plot::{DEFAULT_TEXT_OFFSET_RATIO, MILS, PlotContext, transform_coordinate};
@@ -111,12 +112,18 @@ fn pin_text_boxes(pin: &Pin, lib: &LibSymbol, font: &Font) -> Vec<Box2I> {
             name_box = Box2I::by_center(V2::new(pin.length / 2, 0), extents.to_v2l());
             name_box.move_by(V2::new(0, -extents.y / 2 - text_offset));
         }
+        if pin.name_text_size > 0 && stacked_pin::shows_icon_on_name(pin) {
+            let icon = pin.name_text_size.min(15_000);
+            let x = if name_offset > 0 { name_box.right() + icon * 3 / 4 } else { name_box.left() - icon * 3 / 4 };
+            boxes.push(Box2I::by_center(V2::new(x, (name_box.top() + name_box.bottom()) / 2), stacked_pin::icon_extents(icon).to_v2l()));
+        }
         boxes.push(name_box);
     }
-    if !pin.number.is_empty() && lib.show_pin_numbers {
-        let number = crate::sch::stacked_pin::format_for_display(&pin.number, pin.length, pin.number_text_size, font, &Metrics::DEFAULT, pin.number_display);
-        let extents = pin_text_extents(&number, pin.number_text_size, font);
-        let mut number_box = Box2I::by_center(V2::new(pin.length / 2, 0), extents.to_v2l());
+    let summary = stacked_pin::summary(&pin.number, pin.number_display).map(|summary| stacked_pin::layout(&summary, pin.number_text_size, stacked_pin::icon_size(pin), pin.length, font, &Metrics::DEFAULT));
+    if (!pin.number.is_empty() || summary.is_some()) && lib.show_pin_numbers {
+        let number = stacked_pin::format_for_display(&pin.number, pin.length, pin.number_text_size, font, &Metrics::DEFAULT, pin.number_display);
+        let extents = summary.as_ref().map_or_else(|| pin_text_extents(&number, pin.number_text_size, font), |layout| layout.extents);
+        let mut number_box = Box2I::by_center(V2::new(pin.length / 2 - summary.as_ref().map_or(0, |layout| layout.outward_shift), 0), extents.to_v2l());
         let show_both = name_offset == 0 && !pin.name.is_empty() && lib.show_pin_names;
         let offset = extents.y / 2 + text_offset;
         number_box.move_by(V2::new(0, if show_both { offset } else { -offset }));

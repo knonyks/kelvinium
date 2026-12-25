@@ -1,5 +1,5 @@
-// Port of KiCad 10.0.8 eeschema/sch_painter.cpp (draw( SCH_PIN ), drawPinDanglingIndicator, triLine and the pin text
-// lambdas), eeschema/pin_layout_cache.cpp and eeschema/sch_pin.cpp (FormatStackedPinForDisplay, GetPinRoot,
+// Port of KiCad 11.0.0-rc1 eeschema/sch_painter.cpp (draw( SCH_PIN ), drawStackedPinIcon, drawPinDanglingIndicator,
+// triLine and the pin text lambdas), eeschema/pin_layout_cache.cpp and eeschema/sch_pin.cpp (GetPinRoot,
 // PinDrawOrient, StackedTextSideFlipped, RotatePin, MirrorHorizontallyPin, MirrorVerticallyPin).
 
 use kelvin_engine::font::{self, Angle, Font, Metrics, TextAttributes};
@@ -14,6 +14,7 @@ use kelvin_engine::sch::erc::describe::pin_type_text;
 use kelvin_engine::sch::format::{IU_PER_MM, mils_to_iu};
 use kelvin_engine::sch::bounding_box::pin_draw_orient;
 use kelvin_engine::sch::lib_symbol::{Pin, PinOrientation, PinShape, PinType};
+use kelvin_engine::sch::stacked_pin::{self, Summary, SummaryLayout};
 use kelvin_engine::settings::color4d::Color4d;
 use kelvin_engine::settings::layer_ids::*;
 
@@ -101,20 +102,6 @@ fn stacked_lines(text: &str) -> Vec<&str> {
     text[1..text.len() - 1].split('\n').collect()
 }
 
-fn format_stacked_pin_for_display(number: &str, length: i32, size: i32, face: &Font) -> String {
-    if !number.starts_with('[') || !number.ends_with(']') || number.len() < 2 {
-        return number.to_string();
-    }
-    let max_width = length.max(mils_to_iu(50.0));
-    let extents = face.string_boundary_limits(number, V2::new(size, size), pen_size_for_normal(size), false, false, &Metrics::DEFAULT);
-    if extents.x <= max_width {
-        return number.to_string();
-    }
-    let inner = &number[1..number.len() - 1];
-    let parts: Vec<&str> = inner.split(',').map(str::trim).collect();
-    format!("[{}]", parts.join("\n"))
-}
-
 fn text_extents(text: &str, size: i32, face: &Font) -> V2 {
     let pen = pen_size_for_normal(size);
     if is_stacked_block(text) {
@@ -155,7 +142,18 @@ struct PinLayout<'p> {
     name_thickness: i32,
     number_thickness: i32,
     number_text: String,
+    summary: Option<(Summary, SummaryLayout)>,
     show_electrical_type: bool,
+}
+
+fn number_display(pin: &Pin, face: &Font) -> (String, Option<(Summary, SummaryLayout)>) {
+    let size = pin.number_text_size;
+    let text = stacked_pin::format_for_display(&pin.number, pin.length, size, face, &Metrics::DEFAULT, pin.number_display);
+    let summary = stacked_pin::summary(&pin.number, pin.number_display).map(|summary| {
+        let layout = stacked_pin::layout(&summary, size, stacked_pin::icon_size(pin), pin.length, face, &Metrics::DEFAULT);
+        (summary, layout)
+    });
+    (text, summary)
 }
 
 impl PinLayout<'_> {
@@ -214,27 +212,27 @@ impl PinLayout<'_> {
     }
 
     fn number_box(&self) -> Box2I {
-        let extents = text_extents(&self.number_text, self.pin.pin.number_text_size, self.face);
+        let extents = self.summary.as_ref().map_or_else(|| text_extents(&self.number_text, self.pin.pin.number_text_size, self.face), |(_, layout)| layout.extents);
+        let centre = self.pin.pin.length / 2 - self.summary.as_ref().map_or(0, |(_, layout)| layout.outward_shift);
         let flip = self.number_text.contains('\n') && self.pin.flip_stacked;
         let offset = extents.y / 2 + Self::pin_text_offset();
         let shift = if self.show_both_name_and_number() || flip { offset } else { -offset };
-        self.transform_box(Box2I::by_center(V2::new(self.pin.pin.length / 2, 0), extents.to_v2l()).with_offset(V2::new(0, shift)))
+        self.transform_box(Box2I::by_center(V2::new(centre, 0), extents.to_v2l()).with_offset(V2::new(0, shift)))
     }
 
-    fn number_info(&self) -> Option<TextInfo> {
-        if self.pin.pin.number.is_empty() || !self.parent.show_pin_numbers {
+    fn number_line(&self) -> Option<TextInfo> {
+        if !self.parent.show_pin_numbers || self.number_text.is_empty() && self.summary.is_none() {
             return None;
         }
         let size = self.pin.pin.number_text_size;
-        let perp_height = if self.number_text.contains('\n') {
-            self.number_text.split('\n').count() as i32 * (f64::from(size) * 1.3).round() as i32
-        } else {
-            size
-        };
+        let mut perp_height = size.max(self.summary.as_ref().map_or(0, |(_, layout)| layout.extents.y));
+        if self.number_text.contains('\n') {
+            perp_height = self.number_text.split('\n').count() as i32 * (f64::from(size) * 1.3).round() as i32;
+        }
         let offset = perp_height / 2 + Self::pin_text_offset() + mils_to_iu(PIN_TEXT_MARGIN_MILS) + self.number_thickness;
         let flip_stacked = self.number_text.contains('\n') && self.pin.flip_stacked;
         let pos = self.pin.pin.position;
-        let half = self.pin.pin.length / 2;
+        let half = self.pin.pin.length / 2 - self.summary.as_ref().map_or(0, |(_, layout)| layout.outward_shift);
         let side = if self.show_both_name_and_number() || flip_stacked { offset } else { -offset };
         let (position, vertical) = match self.orient() {
             PinOrientation::Up => (V2::new(pos.x + side, pos.y - half), true),
@@ -243,6 +241,61 @@ impl PinLayout<'_> {
             PinOrientation::Right => (V2::new(pos.x + half, pos.y + side), false),
         };
         Some(TextInfo { text: self.number_text.clone(), size, thickness: self.number_thickness, position, halign: font::HAlign::Center, angle_vertical: vertical })
+    }
+
+    fn shadow_offset(&self, shadow_width: f64) -> i32 {
+        (shadow_width * if self.face.is_outline() { 1.0 } else { 1.2 }).round() as i32 / 2
+    }
+
+    fn place_along(info: &mut TextInfo, along: i32) {
+        if info.angle_vertical {
+            info.position.y -= along;
+        } else {
+            info.position.x += along;
+        }
+        info.halign = font::HAlign::Left;
+    }
+
+    fn number_info(&self, shadow_width: f64) -> Option<TextInfo> {
+        let mut info = self.number_line().filter(|info| !info.text.is_empty())?;
+        if let Some((_, layout)) = &self.summary {
+            Self::place_along(&mut info, layout.head_start - self.shadow_offset(shadow_width));
+        }
+        Some(info)
+    }
+
+    fn number_tail_info(&self, shadow_width: f64) -> Option<TextInfo> {
+        let (summary, layout) = self.summary.as_ref().filter(|(summary, _)| !summary.tail.is_empty())?;
+        let mut info = self.number_line()?;
+        info.text = summary.tail.clone();
+        info.size = layout.tail_size;
+        info.thickness = ((f64::from(self.number_thickness) * f64::from(layout.tail_size) / f64::from(self.pin.pin.number_text_size.max(1))).round() as i32).max(1);
+        Self::place_along(&mut info, layout.tail_start - self.shadow_offset(shadow_width));
+        if info.angle_vertical {
+            info.position.x += layout.tail_drop;
+        } else {
+            info.position.y += layout.tail_drop;
+        }
+        Some(info)
+    }
+
+    fn number_icon_centre(&self) -> Option<V2> {
+        let (_, layout) = self.summary.as_ref()?;
+        let line = self.number_line()?;
+        Some(line.position + if line.angle_vertical { V2::new(0, -layout.icon_centre) } else { V2::new(layout.icon_centre, 0) })
+    }
+
+    fn name_icon_centre(&self, show_alt_icons: bool) -> Option<V2> {
+        let pin = &self.pin.pin;
+        if !self.parent.show_pin_names || pin.name.is_empty() || pin.name_text_size <= 0 || !stacked_pin::shows_icon_on_name(pin) {
+            return None;
+        }
+        let name_box = self.untransformed_name_box();
+        let icon = pin.name_text_size.min(15_000);
+        let reach = if !pin.alternates.is_empty() && show_alt_icons { icon * 7 / 4 } else { icon * 3 / 4 };
+        let x = if self.parent.pin_name_offset > 0 { name_box.right() + reach } else { name_box.left() - reach };
+        let extents = stacked_pin::icon_extents(icon);
+        Some(self.transform_box(Box2I::by_center(V2::new(x, (name_box.top() + name_box.bottom()) / 2), extents.to_v2l())).centre())
     }
 
     fn name_info(&self, shadow_width: f64) -> Option<TextInfo> {
@@ -467,21 +520,26 @@ impl Painter<'_> {
         let number_stroke = (pen as f32).min((f64::from(pin.number_text_size) * 0.18) as f32) as i32;
         let shadow_width = if shadows { self.shadow_width(state.brightened) } else { 0.0 };
         let face = self.default_font();
+        let (number_text, summary) = number_display(pin, &face);
         let layout = PinLayout {
             pin: placed,
             parent,
             face: &face,
             name_thickness: name_stroke,
             number_thickness: number_stroke,
-            number_text: format_stacked_pin_for_display(&pin.number, pin.length, pin.number_text_size, &face),
+            number_text,
+            summary,
             show_electrical_type: self.settings.show_pins_electrical_type,
         };
         let text_color = |drawn: i32| {
             let layer = if pin.visible { drawn } else { LAYER_HIDDEN };
             self.render_color(&ColorKey::Plain, layer, state, shadows, dimmed, false)
         };
-        if let Some(mut info) = layout.number_info() {
-            let color = text_color(LAYER_PINNUM);
+        let mut remap_shift = V2::ZERO;
+        let number_color = text_color(LAYER_PINNUM);
+        if let Some(mut info) = layout.number_info(shadow_width) {
+            let unshifted = info.position;
+            let color = number_color.clone();
             let label = remapped.as_ref().map(|(_, number)| {
                 let size = (info.size * 4 / 5).max(1);
                 let text = format!("/{number}");
@@ -499,6 +557,7 @@ impl Painter<'_> {
                 }
                 label
             });
+            remap_shift = info.position - unshifted;
             self.draw_pin_text(out, item, layer, &face, &info, &color, shadow_width);
             if let Some(label) = label {
                 let mut dimmed = color.clone();
@@ -508,6 +567,13 @@ impl Painter<'_> {
                 self.draw_pin_text(out, item, layer, &face, &label, &dimmed, shadow_width);
             }
         }
+        if let Some(mut info) = layout.number_tail_info(shadow_width) {
+            info.position = info.position + remap_shift;
+            self.draw_pin_text(out, item, layer, &face, &info, &number_color, shadow_width);
+        }
+        if let Some(centre) = layout.number_icon_centre() {
+            self.draw_stack_icon(out, item, layer, centre + remap_shift, stacked_pin::icon_size(pin), dir.y != 0.0, shadow_width as i32, &number_color);
+        }
         if let Some(info) = layout.name_info(shadow_width) {
             let color = text_color(LAYER_PINNAM);
             self.draw_pin_text(out, item, layer, &face, &info, &color, shadow_width);
@@ -515,9 +581,24 @@ impl Painter<'_> {
                 let center = V2D::from(icon.centre());
                 self.draw_alt_pin_modes_icon(out, item, layer, center, icon.width() as f64, true, info.angle_vertical, shadow_width as i32, &color);
             }
+            if let Some(centre) = layout.name_icon_centre(self.settings.show_pin_alt_icons) {
+                self.draw_stack_icon(out, item, layer, centre, pin.name_text_size.min(15_000), info.angle_vertical, shadow_width as i32, &color);
+            }
         }
         if let Some(info) = layout.electrical_type_info(shadow_width) {
             self.draw_pin_text(out, item, layer, &face, &info, &text_color(LAYER_PRIVATE_NOTES), shadow_width);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_stack_icon(&self, out: &mut Vec<Prim>, item: usize, layer: i32, centre: V2, size: i32, vertical: bool, extra_line_width: i32, color: &Color4d) {
+        let mut gal = self.gal(out, layer, item);
+        gal.is_fill = true;
+        gal.is_stroke = false;
+        gal.fill_color = color.clone();
+        for bar in stacked_pin::icon_bars(size, vertical) {
+            let bar = bar.inflated_by(extra_line_width / 2);
+            gal.draw_rectangle(V2D::from(bar.origin() + centre), V2D::from(bar.end() + centre));
         }
     }
 
@@ -696,14 +777,15 @@ mod tests {
     }
 
     fn layout<'p>(placed: &'p PlacedPin, parent: &'p PinParent, face: &'p Font) -> PinLayout<'p> {
-        let pin = &placed.pin;
+        let (number_text, summary) = number_display(&placed.pin, face);
         PinLayout {
             pin: placed,
             parent,
             face,
             name_thickness: mils_to_iu(6.0),
             number_thickness: mils_to_iu(6.0),
-            number_text: format_stacked_pin_for_display(&pin.number, pin.length, pin.number_text_size, face),
+            number_text,
+            summary,
             show_electrical_type: false,
         }
     }
@@ -753,7 +835,7 @@ mod tests {
             for pin in resistor_pins() {
                 let placed = placed(&pin, transform, false);
                 let layout = layout(&placed, &named_parent, &face);
-                let info = layout.number_info().expect("the pin shows its number");
+                let info = layout.number_info(0.0).expect("the pin shows its number");
                 let line_end = {
                     let length = pin.length;
                     let at = pin.position;
@@ -811,7 +893,7 @@ mod tests {
             .iter()
             .map(|transform| {
                 let placed = placed(pin, transform, false);
-                let info = layout(&placed, parent, &face).number_info().expect("the pin shows its number");
+                let info = layout(&placed, parent, &face).number_info(0.0).expect("the pin shows its number");
                 match pin_draw_orient(pin.orientation, transform) {
                     PinOrientation::Left | PinOrientation::Right => (info.position.y - pin.position.y).abs(),
                     PinOrientation::Up | PinOrientation::Down => (info.position.x - pin.position.x).abs(),
@@ -839,7 +921,7 @@ mod tests {
                 placed.flip_stacked = true;
             }
             let layout = layout(&placed, &parent, &face);
-            let info = layout.number_info().unwrap();
+            let info = layout.number_info(0.0).unwrap();
             (info.position, info.text.contains('\n'))
         };
         let (base, stacked) = position(&vertical, &IDENTITY, false);
@@ -877,7 +959,7 @@ mod tests {
             for transform in [IDENTITY, MIRROR_Y, MIRROR_X, ROTATION_180] {
                 let pin = lib_pin(V2::ZERO, orientation, 100.0, number, "");
                 let placed = placed(&pin, &transform, true);
-                let info = layout(&placed, &parent, &face).number_info().expect("the pin shows its number");
+                let info = layout(&placed, &parent, &face).number_info(0.0).expect("the pin shows its number");
                 assert!(info.text.contains('\n'), "the number wraps to a block");
                 let mut bounds = lib_pin_bbox(&pin, &lib, true);
                 let corners = [transform_coordinate(&transform, V2::new(bounds.left(), bounds.top())), transform_coordinate(&transform, V2::new(bounds.right(), bounds.bottom()))];
@@ -886,5 +968,24 @@ mod tests {
                 assert!(bounds.contains(info.position), "{orientation:?} {transform:?}: the block at {:?} lies outside the box {bounds:?}", info.position);
             }
         }
+    }
+
+    #[test]
+    fn a_collapsed_stack_shows_its_first_pad_the_icon_and_the_count_as_kicad_11_lays_them_out() {
+        use kelvin_engine::sch::lib_symbol::NumberDisplay;
+        let face = font::get_font("", false, false, &[]);
+        let parent = parent(false, 0);
+        let mut pin = lib_pin(V2::ZERO, PinOrientation::Right, 100.0, "[4,5,6,7,8,9,10,11,12,13]", "B");
+        pin.number_display = NumberDisplay::FirstAndCount;
+        let shown = placed(&pin, &Transform::IDENTITY, true);
+        let counted = layout(&shown, &parent, &face);
+        let (head, tail, icon) = (counted.number_info(0.0).unwrap(), counted.number_tail_info(0.0).unwrap(), counted.number_icon_centre().unwrap());
+        assert_eq!((head.text.as_str(), tail.text.as_str(), tail.size), ("4", "10", pin.number_text_size * 3 / 5));
+        assert!(head.position.x < icon.x && icon.x < tail.position.x && tail.position.y > head.position.y, "{:?} {icon:?} {:?}", head.position, tail.position);
+        pin.number_display = NumberDisplay::IconOnly;
+        let shown = placed(&pin, &Transform::IDENTITY, true);
+        let iconic = layout(&shown, &parent, &face);
+        assert!(iconic.number_info(0.0).is_none() && iconic.number_tail_info(0.0).is_none());
+        assert_eq!(iconic.number_icon_centre().map(|centre| centre.x), Some(pin.length / 2));
     }
 }
