@@ -1,0 +1,12 @@
+[package]
+name = "ecad-format"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Reads and writes PcbDoc, SchDoc, PcbLib and SchLib files"
+publish = false
+
+[dependencies]
+cfb = "0.10"
+flate2 = "1"
+thiserror = "2"

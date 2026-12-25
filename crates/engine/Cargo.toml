@@ -19,7 +19,7 @@ miniz_oxide.workspace = true
 regex.workspace = true
 flate2 = "1"
 cfb = "0.10"
-altium-format = { path = "../../../rustium/crates/altium-format" }
+ecad-format = { path = "../../vendor/ecad-format" }
 same-file = "1.0.6"
 self_cell = "1.2"
 zstd-safe = { version = "7.2", default-features = false }

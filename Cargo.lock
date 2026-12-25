@@ -144,15 +144,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 
 [[package]]
-name = "altium-format"
-version = "0.1.0"
-dependencies = [
- "cfb",
- "flate2",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "android-activity"
 version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1248,6 +1239,15 @@ name = "earcut"
 version = "0.4.12"
 dependencies = [
  "num-traits",
+]
+
+[[package]]
+name = "ecad-format"
+version = "0.1.0"
+dependencies = [
+ "cfb",
+ "flate2",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2743,9 +2743,9 @@ dependencies = [
 name = "kelvin-engine"
 version = "0.2.3"
 dependencies = [
- "altium-format",
  "blake3",
  "cfb",
+ "ecad-format",
  "ed25519-compact",
  "faer",
  "flate2",

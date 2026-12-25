@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use altium_format::sch_write::{PropList, RawRecord, RawSchDoc};
+use ecad_format::sch_write::{PropList, RawRecord, RawSchDoc};
 
 use super::native_new::SaveNewError;
 use crate::geom::V2;

@@ -1,4 +1,4 @@
-use altium_format::Container;
+use ecad_format::Container;
 
 use crate::pcb::track::BoardTrack;
 use crate::test_ref::{reference, scratch};
@@ -124,7 +124,7 @@ fn a_kicad_board_saved_as_altium_comes_back_with_its_copper() {
     let library: Vec<_> = kicad.footprints.iter().map(|f| crate::core::pcb_transform::footprint_for_library(f, &context)).collect();
     let lib = out.with_extension("PcbLib");
     super::native_new::save_pcblib(&library, &lib, true).unwrap();
-    assert!(altium_format::PcbLib::open(&lib).unwrap().footprints.iter().all(|f| f.pads.len() + f.tracks.len() + f.arcs.len() > 0));
+    assert!(ecad_format::PcbLib::open(&lib).unwrap().footprints.iter().all(|f| f.pads.len() + f.tracks.len() + f.arcs.len() > 0));
     for f in &library {
         assert!(super::designer::footprint_enumerate(&lib).unwrap().contains(&f.fpid.item));
         let back = super::designer::footprint_load(&lib, &f.fpid.item, &mut Default::default()).unwrap().unwrap();

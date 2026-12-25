@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
-use altium_format::pcb::{self as ap, Common, PcbDoc, NO_INDEX};
-use altium_format::pcb_write::{self as w, ComponentPlacement, NewComponent};
+use ecad_format::pcb::{self as ap, Common, PcbDoc, NO_INDEX};
+use ecad_format::pcb_write::{self as w, ComponentPlacement, NewComponent};
 
 use super::native::{alt, arc_record, point, unique_id, Origin, Writer};
 use super::parser_pcb::layer as al;
@@ -261,7 +261,7 @@ fn footprint_records(f: &Footprint, scratch: &Path, lost: &mut BTreeMap<&'static
         *lost = std::mem::take(&mut new.lost);
         let edits = new.writer.finish().map_err(|e| failed(&e))?;
         w::write_patched(&blank, &tmp, &edits).map_err(|e| failed(&e))?;
-        let mut written = altium_format::Container::open(&tmp).map_err(|e| failed(&e))?;
+        let mut written = ecad_format::Container::open(&tmp).map_err(|e| failed(&e))?;
         let mut data = block(&f.fpid.item);
         for stream in ["/Arcs6/Data", "/Pads6/Data", "/Tracks6/Data"] {
             data.extend(written.read(stream).unwrap_or_default());
@@ -299,7 +299,7 @@ pub fn save_pcblib(footprints: &[Footprint], out: &Path, accept_losses: bool) ->
         file.create_stream("/FileHeader")?.write_all(&block("PCB 6.0 Binary Library File"))?;
         let blank = out.with_extension("kelvin-altium-blank");
         w::blank_pcbdoc(&blank, 0, 0).map_err(std::io::Error::other)?;
-        let board6 = altium_format::Container::open(&blank).and_then(|mut c| c.read("/Board6/Data")).map_err(std::io::Error::other);
+        let board6 = ecad_format::Container::open(&blank).and_then(|mut c| c.read("/Board6/Data")).map_err(std::io::Error::other);
         let _ = std::fs::remove_file(&blank);
         let mut library = board6?;
         library.extend((storages.len() as u32).to_le_bytes());

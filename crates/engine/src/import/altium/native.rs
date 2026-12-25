@@ -1,8 +1,8 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use altium_format::pcb::{self as ap, Common, PcbDoc, Point, NO_INDEX};
-use altium_format::pcb_write::{self as w, ComponentPlacement, Edits, RegionGeom};
+use ecad_format::pcb::{self as ap, Common, PcbDoc, Point, NO_INDEX};
+use ecad_format::pcb_write::{self as w, ComponentPlacement, Edits, RegionGeom};
 
 use crate::geom::V2;
 use crate::kiid::Kiid;

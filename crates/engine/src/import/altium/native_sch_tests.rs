@@ -128,7 +128,7 @@ fn a_kicad_sheet_saved_as_altium_comes_back_connected_the_same() {
     let symbols: Vec<_> = kicad.lib_symbols.values().filter(|lib| lib.power == crate::sch::lib_symbol::PowerKind::Normal).collect();
     let lib = out.with_extension("SchLib");
     super::native_sch_new::save_schlib(&symbols, &lib, true).unwrap();
-    assert_eq!(altium_format::schlib::SchLib::open(&lib).unwrap().components.len(), symbols.len());
+    assert_eq!(ecad_format::schlib::SchLib::open(&lib).unwrap().components.len(), symbols.len());
     let pins = |lib: &crate::sch::lib_symbol::LibSymbol| {
         let mut pins: Vec<_> = lib.items.iter().filter_map(|i| if let crate::sch::lib_symbol::LibItem::Pin(p) = i { Some((p.number.clone(), p.position, p.length)) } else { None }).collect();
         pins.sort_by_key(|p| p.0.clone());

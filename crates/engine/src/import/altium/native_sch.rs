@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::Arc;
 
-use altium_format::sch_write::{PropList, RawRecord, RawSchDoc};
+use ecad_format::sch_write::{PropList, RawRecord, RawSchDoc};
 
 use crate::geom::V2;
 use crate::kiid::Kiid;
