@@ -24,6 +24,7 @@ use crate::pcb::table::Table;
 use crate::pcb::table_geom::draw_borders;
 use crate::pcb::textbox::TextBox;
 use crate::pcb::layer::*;
+use crate::pcb::line_ending::EndingStyle;
 use crate::pcb::pad::Pad;
 use crate::pcb::pad_geom::PadEffectiveShape;
 use crate::pcb::padstack::PadShape;
@@ -483,7 +484,25 @@ impl BoardAdapter {
         let segment = |container: &mut Vec<Object2d>, a: V2, b: V2| {
             add_round_segment_2d(container, self.to_sfvec2f(a), self.to_sfvec2f(b), linewidth_3du)
         };
-        if matches!(line_style, LineStyle::Default | LineStyle::Solid) || is_solid_fill {
+        let solid = matches!(line_style, LineStyle::Default | LineStyle::Solid);
+        let shortened = if base.has_line_ending() && !is_solid_fill { base.stroking_shapes(linewidth, max_error) } else { None };
+        if let Some(pieces) = shortened.as_ref().filter(|_| solid) {
+            for piece in pieces {
+                match piece {
+                    GeomShape::Segment(seg) => segment(container, seg.get_seg().a, seg.get_seg().b),
+                    GeomShape::Arc(arc) => {
+                        let seg_count = self.circle_segment_count(base.bounding_box(max_error).size_max() as i32);
+                        self.create_arc_segments(arc.center(), arc.p0(), arc.central_angle(), seg_count as i32, linewidth, container);
+                    }
+                    GeomShape::LineChain(chain) => {
+                        for index in 0..chain.point_count().saturating_sub(1) {
+                            segment(container, chain.cpoint(index), chain.cpoint(index + 1));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        } else if solid || is_solid_fill {
             match base.shape {
                 ShapeType::Circle => {
                     let center_3du = self.to_sfvec2f(base.shape_center(max_error));
@@ -559,13 +578,31 @@ impl BoardAdapter {
             let mut settings = RenderSettings::default();
             settings.dash_length_ratio = self.board.plot_params.dashed_line_dash_ratio;
             settings.gap_length_ratio = self.board.plot_params.dashed_line_gap_ratio;
-            let geometry = if base.shape == ShapeType::Bezier {
+            let geometry = if let Some(pieces) = shortened {
+                pieces
+            } else if base.shape == ShapeType::Bezier {
                 vec![GeomShape::LineChain(Box::new(ShapeLineChain::from_points(&base.bezier_points(max_error), false)))]
             } else {
                 base.make_effective_shapes(true, false, max_error)
             };
             for piece in &geometry {
                 stroke(piece, line_style, base.width(), &settings, &mut |a, b| segment(container, a, b));
+            }
+        }
+        for (ending, polygon) in base.line_ending_polygons(linewidth, max_error) {
+            let open = ending.style == EndingStyle::ArrowOpen;
+            let stroke_width = if open && ending.stroke.width <= 0 { linewidth } else { ending.stroke.width };
+            if stroke_width > 0 {
+                let stroke_3du = self.to_3du(stroke_width) as f32;
+                let edges = if open { polygon.len().saturating_sub(1) } else { polygon.len() };
+                for index in 0..edges {
+                    add_round_segment_2d(container, self.to_sfvec2f(polygon[index]), self.to_sfvec2f(polygon[(index + 1) % polygon.len()]), stroke_3du);
+                }
+            }
+            if !open {
+                let mut filled = ShapePolySet::new();
+                filled.add_outline(&ShapeLineChain::from_points(&polygon, true));
+                convert_polygon_to_triangles(&mut filled, container, self.biu_to_3d_units_f32());
             }
         }
         if is_hatched_fill {

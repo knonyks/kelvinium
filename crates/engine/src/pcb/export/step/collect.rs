@@ -23,6 +23,7 @@ use crate::pcb::board_stackup::board_stackup;
 use crate::pcb::connectivity::ConnectivityData;
 use crate::pcb::footprint::Footprint;
 use crate::pcb::item::Drawing;
+use crate::pcb::line_ending::EndingStyle;
 use crate::pcb::layer::*;
 use crate::pcb::pad::{Pad, PadAttrib, PadProp};
 use crate::pcb::plot::brditems_shapes::shape_solder_mask_expansion;
@@ -492,11 +493,17 @@ impl Collector<'_> {
             return Ok(());
         }
         let mut polygons = ShapePolySet::new();
-        if matches!(shape.base.stroke.style, LineStyle::Default | LineStyle::Solid) {
-            transform_shape_to_poly_set(board, shape, None, &mut polygons, 0, max_error, ErrorLoc::Inside);
+        let eda = &shape.base;
+        if matches!(eda.stroke.style, LineStyle::Default | LineStyle::Solid) {
+            if eda.has_line_ending() {
+                eda.transform_with_endings_to_polygon(&mut polygons, 0, max_error, ErrorLoc::Inside, false);
+            } else {
+                transform_shape_to_poly_set(board, shape, None, &mut polygons, 0, max_error, ErrorLoc::Inside);
+            }
         } else {
-            let eda = &shape.base;
-            let geometry = if eda.shape == ShapeType::Bezier {
+            let geometry = if let Some(shapes) = eda.stroking_shapes(eda.width(), max_error) {
+                shapes
+            } else if eda.shape == ShapeType::Bezier {
                 vec![GeomShape::LineChain(Box::new(ShapeLineChain::from_points(&eda.bezier_points(max_error), false)))]
             } else {
                 eda.make_effective_shapes(true, false, max_error)
@@ -507,6 +514,19 @@ impl Collector<'_> {
             let width = eda.width();
             for piece in &geometry {
                 stroke(piece, shape.base.stroke.style, width, &settings, &mut |a, b| transform_oval_to_polygon(&mut polygons, a, b, width, max_error, ErrorLoc::Inside, 0));
+            }
+            for (ending, polygon) in eda.line_ending_polygons(width, max_error) {
+                let open = ending.style == EndingStyle::ArrowOpen;
+                let stroke_width = if open && ending.stroke.width <= 0 { width } else { ending.stroke.width };
+                if stroke_width > 0 {
+                    let edges = if open { polygon.len().saturating_sub(1) } else { polygon.len() };
+                    for index in 0..edges {
+                        transform_oval_to_polygon(&mut polygons, polygon[index], polygon[(index + 1) % polygon.len()], stroke_width, max_error, ErrorLoc::Inside, 0);
+                    }
+                }
+                if !open {
+                    polygons.add_outline(&ShapeLineChain::from_points(&polygon, true));
+                }
             }
             if eda.is_hatched_fill() {
                 let hatching = shape_hatching(board, shape, None);

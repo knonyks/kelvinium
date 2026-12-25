@@ -336,6 +336,23 @@ fn line_end_shapes_plot_as_kicad_11_draws_them_save_unchanged_and_stay_out_of_ip
 }
 
 #[test]
+fn line_end_shapes_shorten_the_body_and_fill_the_arrow_in_the_3d_view() {
+    use crate::pcb::model3d::viewer::object_2d::Object2d;
+    let source = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/line_endings.kicad_pcb")).expect("the board");
+    let board = std::sync::Arc::new(crate::pcb::parse_board(&source).expect("the board parses"));
+    assert_eq!(refusal(&board.unread(), Output::Model3d), None);
+    let crate::pcb::item::Drawing::Shape(line) = &board.drawings[0] else { panic!("a line") };
+    let adapter = crate::pcb::model3d::viewer::board_adapter::BoardAdapter::new(board.clone(), Default::default(), |_, _| Vec::new(), Default::default());
+    let mut drawn = Vec::new();
+    adapter.add_shape(line, &mut drawn, F_CU, None);
+    let (start, end) = line.base.shortened_segment(line.base.width()).expect("a body is left");
+    let bodies: Vec<_> = drawn.iter().filter_map(|object| if let Object2d::RoundSegment(body) = object { Some((body.start, body.end)) } else { None }).collect();
+    assert_eq!(bodies.first(), Some(&(adapter.to_sfvec2f(start), adapter.to_sfvec2f(end))));
+    assert_ne!(start, line.base.start);
+    assert!(drawn.iter().any(|object| matches!(object, Object2d::Triangle(_))), "the arrow is filled");
+}
+
+#[test]
 fn a_locked_schematic_item_and_a_group_that_holds_one_are_not_moved_or_deleted() {
     let dir = folder("locked");
     let file = dir.join("s.kicad_sch");
