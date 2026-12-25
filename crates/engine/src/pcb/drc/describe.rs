@@ -100,7 +100,7 @@ pub(crate) fn layer_mask_describe(board: &Board, layers: Lset) -> String {
 fn pad_description(board: &Board, fp: &Footprint, pad: &Pad) -> String {
     let reference = fp.reference();
     let net = netname_msg(board, pad.net);
-    let smd = matches!(pad.attribute, PadAttrib::Smd | PadAttrib::Conn);
+    let smd = matches!(pad.attribute, PadAttrib::Smd | PadAttrib::Conn | PadAttrib::NonComponent);
     if pad.attribute == PadAttrib::Npth {
         return format!("NPTH pad of {reference}");
     }

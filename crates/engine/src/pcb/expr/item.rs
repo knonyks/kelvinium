@@ -244,8 +244,8 @@ impl ItemId {
 pub(crate) fn pad_principal_layer(pad: &Pad) -> PcbLayerId {
     let layers = pad.padstack.layer_set;
     match pad.attribute {
-        PadAttrib::Smd | PadAttrib::Conn if layers.contains(B_CU) && !layers.contains(F_CU) => B_CU,
-        PadAttrib::Smd | PadAttrib::Conn => F_CU,
+        PadAttrib::Smd | PadAttrib::Conn | PadAttrib::NonComponent if layers.contains(B_CU) && !layers.contains(F_CU) => B_CU,
+        PadAttrib::Smd | PadAttrib::Conn | PadAttrib::NonComponent => F_CU,
         _ if !layers.any() => F_CU,
         _ => layers.first(),
     }

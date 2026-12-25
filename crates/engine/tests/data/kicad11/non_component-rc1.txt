@@ -1,0 +1,25 @@
+Padstack is not valid (Non-component pad has no copper layers)
+Padstack is not valid (Non-component pad on an inner layer cannot have mask or paste layers)
+Padstack is questionable (Non-component pad has copper and mask layers on different sides of the board)
+Padstack is questionable (Non-component pad has copper and paste layers on different sides of the board)
+Padstack is questionable (Non-component pad has more than one copper layer)
+Padstack is questionable (Non-component pad on inner layers requires a custom footprint stackup)
+Padstack is questionable (Non-component pad on inner layers requires a custom footprint stackup)
+Padstack is questionable (Non-component pad on inner layers requires a custom footprint stackup)
+327N1               J1    -1          A01X+003937Y-003937X0394Y0591R000 S2      
+327N1               J2    -1          A01X+003937Y-007874X0394Y0591R000 S2      
+327N2               J1    -2          A02X+005118Y-003937X0394Y0591R000 S3      
+327N2               J2    -2          A02X+005118Y-007874X0394Y0591R000 S3      
+327N3               J1    -3          A02X+006299Y-003937X0394Y0591R000 S2      
+327N5               J1    -5          A01X+008661Y-003937X0394Y0591R000 S3      
+327N6               J1    -6          A01X+009843Y-003937X0394Y0591R000 S1      
+327N7               J1    -7          A04X+011024Y-003937X0394Y0591R000 S3      
+Pads
+----
+- Through hole: 0
+- SMD: 0
+- Connector: 0
+- NPTH: 0
+- Non-component: 9
+- Castellated: 0
+- Press-fit: 0

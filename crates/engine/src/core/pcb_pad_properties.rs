@@ -5,6 +5,7 @@ use serde_json::Value as Json;
 use crate::geom::V2;
 use crate::kiid::Kiid;
 use crate::libeval::layers::layer_name;
+use crate::pcb::footprint::Footprint;
 use crate::pcb::layer::{B_ADHES, B_CU, B_MASK, B_PASTE, B_SILKS, DWGS_USER, ECO1_USER, ECO2_USER, F_ADHES, F_CU, F_MASK, F_PASTE, F_SILKS, Lset, PcbLayerId};
 use crate::pcb::pad::{Pad, PadAttrib, PadProp};
 use crate::pcb::padstack::{DrillShape, PadShape, PadstackMode, PostMachining, PostMachiningMode, UnconnectedLayerMode};
@@ -28,7 +29,7 @@ const TECHNICAL: [PcbLayerId; 10] = [F_ADHES, B_ADHES, F_PASTE, B_PASTE, F_SILKS
 pub(super) const ARGS: &[ArgDef] = &[
         ArgDef::new("selection", ArgKind::Ids, "The pads to edit.").required(),
         ArgDef::new("number", ArgKind::Text, "The pad number. Only for one pad."),
-        ArgDef::new("type", ArgKind::Text, EMPTY).values(&["through_hole", "smd", "connector", "npth", "aperture"]),
+        ArgDef::new("type", ArgKind::Text, EMPTY).values(&["through_hole", "smd", "connector", "npth", "aperture", "non_component"]),
         ArgDef::new("net", ArgKind::Text, "A net name, or empty for no net."),
         ArgDef::new("x", ArgKind::Integer, "The X position on the board in nanometres. Only for one pad."),
         ArgDef::new("y", ArgKind::Integer, "The Y position on the board in nanometres. Only for one pad."),
@@ -172,6 +173,7 @@ impl Edit<'_> {
             Some("smd") => (PadAttrib::Smd, false),
             Some("connector") => (PadAttrib::Conn, false),
             Some("npth") => (PadAttrib::Npth, false),
+            Some("non_component") => (PadAttrib::NonComponent, false),
             _ => (PadAttrib::Smd, true),
         };
         pad.set_attribute(attribute);
@@ -240,7 +242,7 @@ impl Edit<'_> {
             }
         }
         match attribute {
-            PadAttrib::Smd | PadAttrib::Conn => pad.padstack.drill.size = V2::default(),
+            PadAttrib::Smd | PadAttrib::Conn | PadAttrib::NonComponent => pad.padstack.drill.size = V2::default(),
             PadAttrib::Npth => {
                 pad.number.clear();
                 pad.net = 0;
@@ -491,6 +493,17 @@ impl Edit<'_> {
     }
 }
 
+pub(super) fn check_pad_type(kicad11: bool, kind: Option<&str>) -> Result<(), CommandError> {
+    if kind == Some("non_component") && !kicad11 {
+        return Err(bad("type", "a KiCad 10 file cannot hold a non-component pad"));
+    }
+    Ok(())
+}
+
+pub(super) fn holds_kicad11_pads(footprint: &Footprint) -> bool {
+    footprint.kicad11.is_some() || footprint.pads.iter().any(|pad| pad.attribute == PadAttrib::NonComponent)
+}
+
 pub(super) fn edit_pad(args: &Args, nets: &[String], pad: &mut Pad) -> Result<(), CommandError> {
     let before = pad.pos;
     Edit { args, nets }.apply(pad)?;
@@ -523,6 +536,7 @@ fn set_pad_properties(commit: &mut Commit, args: &Args) -> Result<(), CommandErr
         return Err(bad("selection", "no pad is selected"));
     }
     one_pad_values(args, found.len())?;
+    check_pad_type(board.kicad11.is_some(), args.opt_text("type"))?;
     let mut nets = board.nets.clone();
     if let Some(name) = args.opt_text("net").filter(|name| !name.is_empty() && super::pcb_net_query::named_net(board, name).is_none()) {
         nets.push(name.to_string());

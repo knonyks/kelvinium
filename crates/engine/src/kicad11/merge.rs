@@ -72,9 +72,6 @@ impl<'a> Merger<'a> {
     }
 
     fn keep_hidden_atoms(&self, o: &List<'a>, n: &List<'a>, out: &mut String) {
-        if o.name() == "pad" && o.items.iter().filter_map(Node::as_atom).any(|atom| atom.raw == "non_component") {
-            *out = out.replacen(" connect ", " non_component ", 1);
-        }
         for atom in o.items.iter().filter_map(Node::as_atom) {
             if o.name() == "members" && self.hidden_ids.contains(atom.raw) && !n.items.iter().filter_map(Node::as_atom).any(|kept| kept.raw == atom.raw) {
                 out.pop();

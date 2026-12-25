@@ -538,7 +538,7 @@ impl CnList {
         item.bbox = shapes.bbox;
         item.geometry = ItemGeometry::Pad(Box::new(shapes));
         item.set_layers(F_CU, B_CU);
-        if matches!(pad.attribute, PadAttrib::Smd | PadAttrib::Npth | PadAttrib::Conn) {
+        if matches!(pad.attribute, PadAttrib::Smd | PadAttrib::Npth | PadAttrib::Conn | PadAttrib::NonComponent) {
             if let Some(&first) = pad.padstack.layer_set.cu_stack().first() {
                 item.set_layers(first, first);
             }

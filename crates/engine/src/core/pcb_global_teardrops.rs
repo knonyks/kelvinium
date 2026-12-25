@@ -240,7 +240,7 @@ fn edit_teardrops(commit: &mut Commit, args: &Args) -> Result<(), CommandError> 
         for (pad, source) in footprint.pads.iter_mut().zip(&original.pads) {
             let kind_on = match source.attribute {
                 PadAttrib::Pth => targets.pth_pads,
-                PadAttrib::Smd | PadAttrib::Conn => targets.smd_pads,
+                PadAttrib::Smd | PadAttrib::Conn | PadAttrib::NonComponent => targets.smd_pads,
                 PadAttrib::Npth => false,
             };
             let round = is_round(source);

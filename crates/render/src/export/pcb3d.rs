@@ -190,7 +190,7 @@ fn pad_toml(pad: &Pad, flipped: bool, has_model: bool, assembled: bool) -> Strin
         PadAttrib::Pth if undrilled => "SMD",
         PadAttrib::Pth => "THT",
         PadAttrib::Smd => "SMD",
-        PadAttrib::Conn => "CONN",
+        PadAttrib::Conn | PadAttrib::NonComponent => "CONN",
         PadAttrib::Npth => "NPTH",
     };
     let shape = match copper.shape {

@@ -112,7 +112,7 @@ impl KicadIface<'_> {
 
         match pad.attribute {
             PadAttrib::Pth | PadAttrib::Npth => {}
-            PadAttrib::Conn | PadAttrib::Smd => {
+            PadAttrib::Smd | PadAttrib::Conn | PadAttrib::NonComponent => {
                 if lmsk.is_empty() || pad.attribute == PadAttrib::Npth {
                     return Vec::new();
                 }

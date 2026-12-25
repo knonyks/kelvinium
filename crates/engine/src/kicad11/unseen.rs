@@ -13,7 +13,6 @@ pub enum Gap {
     DrillSymbol,
     DrillTolerance,
     StackupTable,
-    NonComponentPad,
     LinkedPlacement,
     ExtrudedModel,
     FootprintHeight,
@@ -59,7 +58,6 @@ impl Gap {
             Gap::DrillSymbol => "drill symbol settings",
             Gap::DrillTolerance => "drill hole tolerances",
             Gap::StackupTable => "stackup tables",
-            Gap::NonComponentPad => "non-component pads (read as connector pads)",
             Gap::LinkedPlacement => "links between placement rule areas",
             Gap::ExtrudedModel => "extruded 3D bodies",
             Gap::FootprintHeight => "footprint heights",
@@ -82,7 +80,7 @@ impl Gap {
     }
 
     fn matters_to_checks(self) -> bool {
-        self.is_drawn() || matches!(self, Gap::NonComponentPad | Gap::NetChain | Gap::PinMap)
+        self.is_drawn() || matches!(self, Gap::NetChain | Gap::PinMap)
     }
 }
 
@@ -108,14 +106,14 @@ impl Unseen {
     pub fn changes(&self, output: Output) -> bool {
         let gap = self.gap;
         match output {
-            Output::Plot(layers) => gap.is_drawn() && self.on_any(Lset::of(layers)) || gap == Gap::NonComponentPad && layers.iter().any(|layer| layer.is_external_copper()),
-            Output::Fabrication => gap.is_drawn() || matches!(gap, Gap::FootprintHeight | Gap::NonComponentPad | Gap::DrillTolerance),
+            Output::Plot(layers) => gap.is_drawn() && self.on_any(Lset::of(layers)),
+            Output::Fabrication => gap.is_drawn() || matches!(gap, Gap::FootprintHeight | Gap::DrillTolerance),
             Output::Model3d => gap == Gap::ExtrudedModel || gap.is_drawn() && self.is_on_board_body(),
             Output::DrillFiles => false,
             Output::DrillMap => gap == Gap::DrillSymbol || gap.is_drawn() && self.on_any(Lset::of(&[EDGE_CUTS])),
             Output::BoardOutline => gap.is_drawn() && self.on_any(Lset::of(&[EDGE_CUTS])),
             Output::SchematicPlot => gap == Gap::Image,
-            Output::Statistics => gap == Gap::NonComponentPad || gap.is_drawn() && self.on_any(Lset::of(&[EDGE_CUTS])),
+            Output::Statistics => gap.is_drawn() && self.on_any(Lset::of(&[EDGE_CUTS])),
         }
     }
 }
@@ -194,7 +192,6 @@ fn walk(list: &List, parent: &str, kind: Kind, version: i32, layer: Option<&str>
     for node in &list.items {
         match node {
             Node::List(child) => walk(child, name, kind, version, layer, place, found),
-            Node::Atom(atom) if name == "pad" && atom.raw == "non_component" => add(found, Gap::NonComponentPad, None, place),
             Node::Atom(_) => {}
         }
     }

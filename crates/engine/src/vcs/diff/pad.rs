@@ -59,6 +59,7 @@ fn attribute(value: PadAttrib) -> &'static str {
         PadAttrib::Smd => "SMD",
         PadAttrib::Conn => "edge connector",
         PadAttrib::Npth => "unplated hole",
+        PadAttrib::NonComponent => "non-component",
     }
 }
 

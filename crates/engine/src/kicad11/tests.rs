@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::core::{Call, Engine};
 use crate::core::checks::{DrcInput, erc_input, erc_report_file};
-use crate::jobs::{ExportPcbGerbers, ExportPcbIpc2581, Job};
+use crate::jobs::{ExportPcbGerbers, ExportPcbIpc2581, ExportPcbIpcd356, ExportPcbStats, Job, JobBase};
 use crate::pcb::drc::provider::RunOptions;
 use crate::pcb::layer::{B_CU, F_CU};
 use crate::sch::erc::describe::Units;
@@ -206,15 +206,46 @@ fn routing_and_stitching_are_refused_around_unread_copper() {
 }
 
 #[test]
-fn a_non_component_pad_opens_and_stays_non_component_when_its_number_changes() {
-    let source = "(footprint \"X\" (version 20261031) (generator \"pcbnew\") (layer \"F.Cu\") (pad \"1\" non_component circle (at 0 0) (size 1 1) (layers \"F.Cu\") (uuid \"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\")))\n";
-    let mut footprint = crate::pcb::parse_footprint(source).expect("the view parses");
-    let copper = refusal(&footprint.unread(), Output::Plot(&[F_CU])).expect("the aperture attribute differs");
-    assert!(copper.contains("non-component pads"), "{copper}");
-    assert_eq!(refusal(&footprint.unread(), Output::DrillFiles), None);
-    footprint.pads[0].number = "2".to_owned();
+fn non_component_pads_are_checked_exported_counted_and_saved_as_kicad_11_does_and_a_kicad_10_board_refuses_them() {
+    gerber_matches_kicad_11("non_component", true);
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let file = data.join("non_component.kicad_pcb");
+    let mut engine = Engine::open(&file).expect("the board opens");
+    let options = RunOptions { units: crate::libeval::units::EdaUnits::Mm, report_all_track_errors: false, test_footprints: false };
+    let severities = crate::jobs::RPT_SEVERITY_ERROR | crate::jobs::RPT_SEVERITY_WARNING;
+    let report = DrcInput::new(&engine).expect("a board").report(options, severities, false, None).expect("a report");
+    let mut found: Vec<String> = report.lines().filter(|line| line.contains("Non-component pad")).map(|line| format!("{}\n", line.split_once("]: ").map_or(line, |(_, text)| text))).collect();
+    found.sort();
+    let dir = folder("non_component_out");
+    let output = |name: &str| JobBase { output_path: dir.join(name).to_string_lossy().into_owned(), ..JobBase::new(false) };
+    let netlist = ExportPcbIpcd356 { filename: file.to_string_lossy().into_owned(), base: output("b.d356"), ..Default::default() };
+    let statistics = ExportPcbStats { filename: file.to_string_lossy().into_owned(), base: output("b.rpt"), ..Default::default() };
+    for job in [Job::ExportPcbIpcd356(netlist), Job::ExportPcbStats(statistics)] {
+        assert_eq!(crate::pcb::export::jobs::run(&job).expect("an export job").code, 0);
+    }
+    let [netlist, statistics] = ["b.d356", "b.rpt"].map(|name| std::fs::read_to_string(dir.join(name)).expect("the export").replace('\r', ""));
+    std::fs::remove_dir_all(&dir).ok();
+    found.extend(netlist.lines().filter(|line| line.starts_with("327")).map(|line| format!("{line}\n")));
+    let pads = statistics.find("Pads\n").expect("the pad counts");
+    found.push(statistics[pads..statistics.find("\nVias").expect("the via counts")].to_owned());
+    assert_eq!(found.concat(), std::fs::read_to_string(data.join("non_component-rc1.txt")).expect("the KiCad 11 results"));
+
+    let mut footprint = engine.design().pcb().footprints[0].clone();
+    footprint.pads[0].number = "9".to_owned();
+    let id = footprint.pads[0].uuid.to_string();
     let written = crate::pcb::write_footprint(&footprint);
-    assert!(written.contains("\"2\" non_component circle"), "{written}");
+    assert!(written.contains("\"9\" connect rect"), "a KiCad 10 footprint file cannot hold the type: {written}");
+    let call = |kind: &str| Call { command: "board.set_pad_properties".into(), args: serde_json::json!({"selection": [id], "type": kind}) };
+    engine.apply_batch(&[call("smd")]).expect("the type changes");
+    engine.apply_batch(&[call("non_component")]).expect("a KiCad 11 board takes the type");
+    assert_eq!(crate::pcb::write_board(engine.design().pcb()).matches("non_component").count(), 9);
+    let ten = std::fs::read_to_string(&file).expect("the board").replace("20261031", "20260206").replace("non_component", "connect");
+    let dir = folder("non_component_ten");
+    std::fs::write(dir.join("b.kicad_pcb"), ten).expect("the board is written");
+    let mut engine = Engine::open(&dir.join("b.kicad_pcb")).expect("the KiCad 10 board opens");
+    let refused = format!("{:?}", engine.apply_batch(&[call("non_component")]).map(|_| ()));
+    std::fs::remove_dir_all(&dir).ok();
+    assert!(refused.contains("a KiCad 10 file cannot hold a non-component pad"), "{refused}");
 }
 
 #[test]
@@ -308,12 +339,16 @@ fn a_file_with_crlf_lines_is_written_with_plain_newlines_for_the_text_writer_to_
 }
 
 fn front_copper_gerber_matches_kicad_11(name: &str) {
+    gerber_matches_kicad_11(name, false);
+}
+
+fn gerber_matches_kicad_11(name: &str, attributes: bool) {
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
     let dir = folder(name);
     let mut job = ExportPcbGerbers::default();
     job.plot.filename = data.join(format!("{name}.kicad_pcb")).to_string_lossy().into_owned();
     job.plot.arg_layers = Some("F.Cu".to_owned());
-    job.gerber.use_x2_format = false;
+    job.gerber.use_x2_format = attributes;
     job.gerber.precision = 6;
     job.create_jobs_file = false;
     job.base.output_path = format!("{}/", dir.display());
@@ -321,7 +356,7 @@ fn front_copper_gerber_matches_kicad_11(name: &str) {
     let plotted = std::fs::read_to_string(dir.join(format!("{name}-F_Cu.gtl"))).unwrap_or_default();
     std::fs::remove_dir_all(&dir).ok();
     assert_eq!(outcome.code, 0, "{:?}", outcome.reporter.messages);
-    let drawn: String = plotted.lines().filter(|line| !line.starts_with("G04")).map(|line| format!("{line}\n")).collect();
+    let drawn: String = plotted.lines().filter(|line| !line.starts_with("G04") && !line.starts_with("%TF.")).map(|line| format!("{line}\n")).collect();
     assert_eq!(drawn, std::fs::read_to_string(data.join(format!("{name}-F_Cu.gtl"))).expect("the KiCad 11 plot"));
 }
 

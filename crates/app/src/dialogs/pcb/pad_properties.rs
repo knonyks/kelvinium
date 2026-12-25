@@ -92,8 +92,8 @@ const SHAPE_FIELDS: [&str; 14] = [
 ];
 
 static CONTROLS: [Control; NAMES] = [
-    Control::new(ArgDef::new("type", ArgKind::Text, "").values(&["through_hole", "smd", "connector", "npth", "aperture"]), "Pad type", "Pad")
-        .choices(&["Through-hole", "SMD", "Edge connector", "NPTH, mechanical", "SMD aperture"]),
+    Control::new(ArgDef::new("type", ArgKind::Text, "").values(&["through_hole", "smd", "connector", "npth", "aperture", "non_component"]), "Pad type", "Pad")
+        .choices(&["Through-hole", "SMD", "Edge connector", "NPTH, mechanical", "SMD aperture", "Non-component"]),
     Control::new(ArgDef::new("number", ArgKind::Text, ""), "Pad number", "Pad"),
     Control::new(ArgDef::new("net", ArgKind::Text, ""), "Net name", "Pad").help("Type to narrow the list. No net leaves the pad unconnected.").picker(Picker::Net("No net")),
     length("x", "Position X", "Pad").coord(CoordType::AbsX),
@@ -382,6 +382,7 @@ fn load(s: &State, form: &mut Form) {
         (PadAttrib::Smd, false) => "smd",
         (PadAttrib::Conn, _) => "connector",
         (PadAttrib::Npth, _) => "npth",
+        (PadAttrib::NonComponent, _) => "non_component",
     });
     form.fill("number", &pad.number);
     let net = usize::try_from(pad.net).ok().and_then(|code| board.nets.get(code));
@@ -563,7 +564,7 @@ fn args(values: &Values, form: &Form) -> Values {
     };
     if let Some(copper) = variant.and_then(|name| values.get(name)).filter(|value| value.as_str().is_some_and(|text| !text.is_empty())) {
         args.insert("copper_layers".into(), copper.clone());
-    } else if variant.is_none() {
+    } else if text(values, "type") == "aperture" {
         args.insert("copper_layers".into(), json!("none"));
     }
     let layers: Vec<String> = TECHNICAL.iter().filter(|(name, ..)| on(values, name)).map(|(_, layer, _)| layer_name(layer.0)).collect();

@@ -15,6 +15,7 @@ use crate::pcb::padstack::PadShape;
 use super::super::args::{ArgDef, ArgKind, Args};
 use super::super::commands::CommandDef;
 use super::super::commit::Commit;
+use super::super::pcb_pad_properties as pad_properties;
 use super::super::queries::QueryDef;
 use super::super::{CommandError, Engine};
 use super::{footprint_document, modify_footprint};
@@ -35,7 +36,7 @@ pub(in super::super) const PAD_TABLE: QueryDef = QueryDef {
     scope: ReadScope::Board,
     title: "Pad table",
     description: "Returns one row for each pad of a library footprint, in the order of the footprint, as the Pad Table \
-                  dialog shows them: the id, the number, the type (through_hole, smd, connector, npth or aperture), \
+                  dialog shows them: the id, the number, the type (through_hole, smd, connector, npth, aperture or non_component), \
                   the shape (a token, or null when the unique layers of the padstack differ), the position, the width \
                   and height (null when the layers differ), the drill (only on through-hole and not-plated pads with a \
                   hole), and the pad to die length and delay (only when not zero). Lengths are nanometres.",
@@ -48,7 +49,7 @@ pub(in super::super) const EDIT_PADS: CommandDef = CommandDef {
     effects: &[],
     title: "Edit Pads",
     description: "Sets the pads of a library footprint from the rows of the Pad Table dialog in one step. Each row holds the \
-                  `id` of a pad and its values: `number`, `type` (through_hole, smd, connector or npth; aperture leaves the \
+                  `id` of a pad and its values: `number`, `type` (through_hole, smd, connector, npth or non_component; aperture leaves the \
                   type as it is), `shape` (a token; null or left out keeps the shapes), `x` and `y` (the position), \
                   `size_x` and `size_y` (null or left out keeps the size of each layer), `drill_x` and `drill_y` (used \
                   on through-hole and not-plated pads when one of them is above zero; a missing one takes the other), \
@@ -75,6 +76,7 @@ fn type_token(pad: &Pad) -> &'static str {
         PadAttrib::Smd => "smd",
         PadAttrib::Conn => "connector",
         PadAttrib::Npth => "npth",
+        PadAttrib::NonComponent => "non_component",
     }
 }
 
@@ -144,6 +146,7 @@ fn set_row(pad: &mut Pad, row: &Value) -> Result<(), CommandError> {
         Some("smd") => pad.set_attribute(PadAttrib::Smd),
         Some("connector") => pad.set_attribute(PadAttrib::Conn),
         Some("npth") => pad.set_attribute(PadAttrib::Npth),
+        Some("non_component") => pad.set_attribute(PadAttrib::NonComponent),
         _ => {}
     }
     let layers = pad.padstack.unique_layers();
@@ -236,6 +239,7 @@ fn edit_pads(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
         if original.locked || locked.contains(&pad.uuid) {
             return Err(CommandError::Refused(format!("pad {:?} is locked", pad.number)));
         }
+        pad_properties::check_pad_type(pad_properties::holds_kicad11_pads(original), row["type"].as_str())?;
         if position_only {
             move_pad(&mut footprint.pads[index], row)?;
         } else {

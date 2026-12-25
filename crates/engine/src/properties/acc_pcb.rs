@@ -13,7 +13,8 @@ use super::access::*;
 use super::acc_padstack;
 use super::core::Accessor;
 use super::item::{ItemMut, ItemRef};
-use super::value::Value;
+use super::enums::NON_COMPONENT;
+use super::value::{PropError, Value};
 
 pub fn accessor(class: &str, name: &str) -> Option<Accessor> {
     match class {
@@ -66,11 +67,12 @@ pub(crate) fn attrib_value(attribute: PadAttrib) -> i32 {
         PadAttrib::Smd => 1,
         PadAttrib::Conn => 2,
         PadAttrib::Npth => 3,
+        PadAttrib::NonComponent => NON_COMPONENT,
     }
 }
 
 fn attrib_from(value: i32) -> PadAttrib {
-    [PadAttrib::Pth, PadAttrib::Smd, PadAttrib::Conn, PadAttrib::Npth][value as usize]
+    [PadAttrib::Pth, PadAttrib::Smd, PadAttrib::Conn, PadAttrib::Npth, PadAttrib::NonComponent][value as usize]
 }
 
 fn prop_from(value: i32) -> PadProp {
@@ -134,7 +136,11 @@ fn pad(name: &str) -> Option<Accessor> {
             Ok(())
         }),
         "Pad Type" => read_write(|_, i| Ok(Value::Enum(attrib_value(pad_of(i).attribute))), |_, i, v| {
-            pad_mut(i).set_attribute(attrib_from(int(v)));
+            let (pad, value) = (pad_mut(i), int(v));
+            if value == NON_COMPONENT && pad.attribute != PadAttrib::NonComponent {
+                return Err(PropError::NotAChoice(value));
+            }
+            pad.set_attribute(attrib_from(value));
             Ok(())
         }),
         "Pad Shape" => read_write(|_, i| Ok(Value::Enum(pad_shape_value(pad_of(i).shape(F_CU)))), |_, i, v| {

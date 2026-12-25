@@ -128,7 +128,7 @@ fn only_off_copper_differs(before: &Footprint, now: &Footprint) -> bool {
         let mut rest = footprint.clone();
         rest.fields.retain(|field| !off_copper(field.text.layer));
         rest.drawings.retain(|drawing| !off_copper(drawing.layer()));
-        rest.pads.retain(|pad| !matches!(pad.attribute, PadAttrib::Smd | PadAttrib::Conn) || copper_reach(pad.padstack.layer_set).any());
+        rest.pads.retain(|pad| !matches!(pad.attribute, PadAttrib::Smd | PadAttrib::Conn | PadAttrib::NonComponent) || copper_reach(pad.padstack.layer_set).any());
         for pad in &mut rest.pads {
             let stack = &mut pad.padstack;
             stack.layer_set = stack.layer_set.without(Lset::of(&OFF_COPPER));

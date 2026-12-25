@@ -24,6 +24,7 @@ pub enum PadAttrib {
     Smd,
     Conn,
     Npth,
+    NonComponent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,7 +149,7 @@ impl Pad {
         let mask = &mut self.padstack.layer_set;
         match attribute {
             PadAttrib::Pth => *mask = mask.or(Lset::all_cu()),
-            PadAttrib::Smd | PadAttrib::Conn => {
+            PadAttrib::Smd | PadAttrib::Conn | PadAttrib::NonComponent => {
                 let copper = mask.and(Lset::all_cu());
                 if copper.count() > 1 {
                     *mask = mask.without(Lset::all_cu());
@@ -265,6 +266,10 @@ impl Parser<'_> {
                 pad.set_attribute(PadAttrib::Conn);
                 pad.padstack.drill.size = V2::default();
             }
+            "non_component" => {
+                pad.set_attribute(PadAttrib::NonComponent);
+                pad.padstack.drill.size = V2::default();
+            }
             "np_thru_hole" => pad.set_attribute(PadAttrib::Npth),
             _ => return Err(self.lx.expecting("thru_hole, smd, connect, or np_thru_hole")),
         }
@@ -324,7 +329,7 @@ impl Parser<'_> {
                             return Err(self.lx.expecting("oval, size, or offset"));
                         }
                     }
-                    pad.padstack.drill.size = if matches!(pad.attribute, PadAttrib::Smd | PadAttrib::Conn) { V2::default() } else { drill };
+                    pad.padstack.drill.size = if matches!(pad.attribute, PadAttrib::Smd | PadAttrib::Conn | PadAttrib::NonComponent) { V2::default() } else { drill };
                 }
                 "backdrill" => {
                     let mut drill = pad.padstack.secondary_drill;
@@ -769,7 +774,8 @@ impl Out<'_> {
         let kind = match pad.attribute {
             PadAttrib::Pth => "thru_hole",
             PadAttrib::Smd => "smd",
-            PadAttrib::Conn => "connect",
+            PadAttrib::NonComponent if self.kicad11 => "non_component",
+            PadAttrib::Conn | PadAttrib::NonComponent => "connect",
             PadAttrib::Npth => "np_thru_hole",
         };
         let property = match pad.property {

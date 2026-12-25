@@ -55,6 +55,7 @@ fn pad_type_to_proto(value: PadAttrib) -> bt::PadType {
         PadAttrib::Smd => bt::PadType::PtSmd,
         PadAttrib::Conn => bt::PadType::PtEdgeConnector,
         PadAttrib::Npth => bt::PadType::PtNpth,
+        PadAttrib::NonComponent => bt::PadType::PtNonComponent,
     }
 }
 
@@ -63,6 +64,7 @@ fn pad_type_from_proto(value: bt::PadType) -> PadAttrib {
         bt::PadType::PtSmd => PadAttrib::Smd,
         bt::PadType::PtEdgeConnector => PadAttrib::Conn,
         bt::PadType::PtNpth => PadAttrib::Npth,
+        bt::PadType::PtNonComponent => PadAttrib::NonComponent,
         _ => PadAttrib::Pth,
     }
 }

@@ -327,7 +327,7 @@ pub fn import_settings_from(pad: &mut Pad, master: &Pad) {
             pad.padstack.set_size(V2::new(size.x, size.x), layer);
         }
     }
-    if matches!(master.attribute, PadAttrib::Smd | PadAttrib::Conn) {
+    if matches!(master.attribute, PadAttrib::Smd | PadAttrib::Conn | PadAttrib::NonComponent) {
         pad.padstack.drill.size = V2::default();
     }
     pad.teardrop = master.teardrop.clone();

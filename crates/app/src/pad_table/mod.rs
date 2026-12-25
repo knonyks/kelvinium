@@ -34,8 +34,8 @@ pub struct Column {
     pub kind: Kind,
 }
 
-pub const TYPES: [(&str, &str); 5] =
-    [("through_hole", "Through-hole"), ("smd", "SMD"), ("connector", "Connector"), ("npth", "NPTH"), ("aperture", "Aperture")];
+pub const TYPES: [(&str, &str); 6] =
+    [("through_hole", "Through-hole"), ("smd", "SMD"), ("connector", "Connector"), ("npth", "NPTH"), ("aperture", "Aperture"), ("non_component", "Non-component")];
 pub const SHAPES: [(&str, &str); 7] = [
     ("circle", "Circle"),
     ("oval", "Oval"),

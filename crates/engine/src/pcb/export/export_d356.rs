@@ -206,7 +206,7 @@ impl<'a> Ipc356dWriter<'a> {
                     midpoint: pad.number.is_empty(),
                     drill: drill.x.min(drill.y),
                     hole: drill.x.min(drill.y) != 0,
-                    smd: matches!(pad.attribute, PadAttrib::Smd | PadAttrib::Conn),
+                    smd: matches!(pad.attribute, PadAttrib::Smd | PadAttrib::Conn | PadAttrib::NonComponent),
                     mechanical: pad.attribute == PadAttrib::Npth,
                     x_location: pad.pos.x - origin.x,
                     y_location: origin.y - pad.pos.y,

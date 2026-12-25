@@ -1,5 +1,5 @@
 // Port of KiCad 10.0.8 pcbnew/drc/drc_test_provider_footprint_checks.cpp, with FOOTPRINT::CheckFootprintAttributes,
-// GetLikelyAttribute, GetTypeName, CheckPads, CheckNetTies, CheckNetTiePadGroups and PAD::CheckPad, doCheckPad.
+// GetLikelyAttribute, GetTypeName, CheckPads, CheckNetTies, CheckNetTiePadGroups and PAD::CheckPad, doCheckPad, and the non-component pads of KiCad 11.0.0-rc1 PAD_UTILS::CheckPad.
 
 use std::borrow::Cow;
 use crate::pcb::board::indices;
@@ -13,7 +13,7 @@ use crate::geom::vector2d::V2;
 
 use super::super::expr::ExprBoard;
 use super::super::expr::item::ItemId;
-use super::super::footprint::{Footprint, FP_SMD, FP_THROUGH_HOLE};
+use super::super::footprint::{Footprint, FP_SMD, FP_THROUGH_HOLE, StackupMode};
 use super::super::item::Drawing;
 use super::super::item_hit::{drawing_hit_point, zone_hit_point};
 use super::super::layer::{Lset, PcbLayerId, B_CU, B_MASK, B_PASTE, F_CU, F_MASK, F_PASTE, IN1_CU};
@@ -224,8 +224,37 @@ pub(crate) fn check_pad(run: &DrcRun, footprint: u32, index: u32) -> Vec<(DrcCod
                 padstack(&mut errors, "(SMD pad has no outer layers)");
             }
         }
+        PadAttrib::NonComponent => check_non_component(run.board.board.footprint(footprint), pad, &mut errors),
     }
     errors
+}
+
+fn check_non_component(footprint: &Footprint, pad: &Pad, errors: &mut Vec<(DrcCode, Cow<'static, str>)>) {
+    let on = |layer| pad.is_on_layer(layer);
+    let drill = pad.padstack.drill.size;
+    if drill.x > 0 || drill.y > 0 {
+        errors.push((DrcCode::PadstackInvalid, "(Non-component pad has a hole)".into()));
+    }
+    let copper = pad.padstack.layer_set.and(Lset::all_cu());
+    if !copper.any() {
+        errors.push((DrcCode::PadstackInvalid, "(Non-component pad has no copper layers)".into()));
+        return;
+    }
+    if copper.count() > 1 {
+        padstack(errors, "(Non-component pad has more than one copper layer)");
+    }
+    if !on(F_CU) && !on(B_CU) && [F_MASK, B_MASK, F_PASTE, B_PASTE].into_iter().any(on) {
+        errors.push((DrcCode::PadstackInvalid, "(Non-component pad on an inner layer cannot have mask or paste layers)".into()));
+    }
+    if on(F_CU) && on(B_MASK) || on(B_CU) && on(F_MASK) {
+        padstack(errors, "(Non-component pad has copper and mask layers on different sides of the board)");
+    }
+    if on(F_CU) && on(B_PASTE) || on(B_CU) && on(F_PASTE) {
+        padstack(errors, "(Non-component pad has copper and paste layers on different sides of the board)");
+    }
+    if footprint.stackup_mode == StackupMode::ExpandInnerLayers && copper.and(Lset::internal_cu()).any() {
+        padstack(errors, "(Non-component pad on inner layers requires a custom footprint stackup)");
+    }
 }
 
 pub(crate) fn check_net_tie_pad_groups(fp: &Footprint) -> Vec<String> {

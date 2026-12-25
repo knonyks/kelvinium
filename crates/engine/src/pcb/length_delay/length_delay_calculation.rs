@@ -388,7 +388,7 @@ fn optimise_vias(items: &mut [LengthDelayCalculationItem<'_>], vias: &[usize], l
         }
 
         if let Some(coincident_pad) = &pcb_via.connected_pad {
-            let pad_side_layer = if coincident_pad.attribute == PadAttrib::Smd || coincident_pad.attribute == PadAttrib::Conn {
+            let pad_side_layer = if matches!(coincident_pad.attribute, PadAttrib::Smd | PadAttrib::Conn | PadAttrib::NonComponent) {
                 coincident_pad.layer_set.cu_stack()[0]
             } else {
                 coincident_pad.footprint_layer

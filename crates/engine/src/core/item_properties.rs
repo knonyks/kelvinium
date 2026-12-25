@@ -154,7 +154,7 @@ const NON_COPPER_LAYERS: [PcbLayerId; 18] = [
 fn choices(kind: ValueKind, limit: Option<LayerLimit>, cx: &Cx) -> Vec<(i32, String)> {
     let ValueKind::Enum(choices) = kind else { return Vec::new() };
     match choices {
-        Choices::Fixed(list) => list.iter().map(|(value, name)| (*value, (*name).to_string())).collect(),
+        Choices::Fixed(list) => crate::properties::enums::offered(list, None).iter().map(|(value, name)| (*value, (*name).to_string())).collect(),
         Choices::AllLayers => copper_stack(cx.copper_layer_count)
             .into_iter()
             .chain(NON_COPPER_LAYERS)

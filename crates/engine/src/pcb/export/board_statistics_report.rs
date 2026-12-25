@@ -292,6 +292,9 @@ fn pad_own_clearance(pad: &Pad, footprint: &Footprint, layer: PcbLayerId, defaul
 
 pub(crate) fn compute_board_statistics(board: &Board, options: &BoardStatisticsOptions, default_clearance: i32) -> BoardStatisticsData {
     let mut data = initialize_board_statistics_data();
+    if board.kicad11.is_some() {
+        data.pad_entries.push(info(PadAttrib::NonComponent, "Non-component:"));
+    }
     for footprint in &board.footprints {
         if options.exclude_footprints_without_pads && footprint.pads.is_empty() {
             continue;

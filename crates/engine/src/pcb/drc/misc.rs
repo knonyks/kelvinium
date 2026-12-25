@@ -88,7 +88,7 @@ fn test_disabled_layers(run: &mut DrcRun) {
         }
         let bad_layer = match item.view(pcb) {
             ItemRef::Pad(pad) => {
-                let principal = matches!(pad.attribute, PadAttrib::Smd | PadAttrib::Conn) || !pad.padstack.layer_set.any();
+                let principal = matches!(pad.attribute, PadAttrib::Smd | PadAttrib::Conn | PadAttrib::NonComponent) || !pad.padstack.layer_set.any();
                 if principal && disabled.contains(item.layer(pcb)) { item.layer(pcb) } else { UNDEFINED_LAYER }
             }
             ItemRef::Via(via) => {

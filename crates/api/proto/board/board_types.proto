@@ -656,6 +656,7 @@ enum PadType
   PT_SMD = 2;
   PT_EDGE_CONNECTOR = 3;
   PT_NPTH = 4;
+  PT_NON_COMPONENT = 5;
 }
 
 enum PadFabricationProperty

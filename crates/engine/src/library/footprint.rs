@@ -246,6 +246,7 @@ fn pad_info(pad: &Pad) -> PadInfo {
             PadAttrib::Smd => "smd",
             PadAttrib::Conn => "connect",
             PadAttrib::Npth => "np_thru_hole",
+            PadAttrib::NonComponent => "non_component",
         },
         shape: match shape.shape {
             PadShape::Circle => "circle",

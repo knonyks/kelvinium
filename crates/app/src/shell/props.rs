@@ -517,7 +517,7 @@ fn edit_of(items: &[Picked], prop: &'static Prop, named: &Named, value: &PropVal
     let current = current.as_ref().and_then(Value::as_int);
     match (prop.kind, prop.display) {
         (_, Display::Net) | (ValueKind::Enum(Choices::Nets), _) => Edit::Choice { list: ChoiceList::Nets, current },
-        (ValueKind::Enum(Choices::Fixed(list)), _) => Edit::Choice { list: ChoiceList::Fixed(list), current },
+        (ValueKind::Enum(Choices::Fixed(list)), _) => Edit::Choice { list: ChoiceList::Fixed(kelvin_engine::properties::enums::offered(list, current)), current },
         (ValueKind::Enum(Choices::AllLayers), _) => Edit::Choice { list: ChoiceList::Layers { copper }, current },
         (ValueKind::Enum(Choices::FootprintLayers), _) => Edit::Choice { list: ChoiceList::Sides, current },
         (ValueKind::Enum(Choices::Dynamic), _) => Edit::ReadOnly(Some("Kelvin has no list of fonts yet.".into())),

@@ -112,6 +112,7 @@ fn set_pad_properties(commit: &mut Commit, args: &Args) -> Result<(), CommandErr
     let doc = children_document(commit.design(), ids)?;
     pad_properties::one_pad_values(args, ids.len())?;
     let mut footprint = commit.design().footprint(doc).clone();
+    pad_properties::check_pad_type(pad_properties::holds_kicad11_pads(&footprint), args.opt_text("type"))?;
     for pad in footprint.pads.iter_mut().filter(|pad| ids.contains(&pad.uuid)) {
         pad_properties::edit_pad(args, &[], pad)?;
     }
