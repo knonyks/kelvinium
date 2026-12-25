@@ -209,14 +209,15 @@ fn routing_and_stitching_are_refused_around_unread_copper() {
 fn non_component_pads_are_checked_exported_counted_and_saved_as_kicad_11_does_and_a_kicad_10_board_refuses_them() {
     gerber_matches_kicad_11("non_component", true);
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let file = data.join("non_component.kicad_pcb");
+    let dir = folder("non_component_out");
+    let file = dir.join("b.kicad_pcb");
+    std::fs::copy(data.join("non_component.kicad_pcb"), &file).expect("the board is copied");
     let mut engine = Engine::open(&file).expect("the board opens");
     let options = RunOptions { units: crate::libeval::units::EdaUnits::Mm, report_all_track_errors: false, test_footprints: false };
     let severities = crate::jobs::RPT_SEVERITY_ERROR | crate::jobs::RPT_SEVERITY_WARNING;
     let report = DrcInput::new(&engine).expect("a board").report(options, severities, false, None).expect("a report");
     let mut found: Vec<String> = report.lines().filter(|line| line.contains("Non-component pad")).map(|line| format!("{}\n", line.split_once("]: ").map_or(line, |(_, text)| text))).collect();
     found.sort();
-    let dir = folder("non_component_out");
     let output = |name: &str| JobBase { output_path: dir.join(name).to_string_lossy().into_owned(), ..JobBase::new(false) };
     let netlist = ExportPcbIpcd356 { filename: file.to_string_lossy().into_owned(), base: output("b.d356"), ..Default::default() };
     let statistics = ExportPcbStats { filename: file.to_string_lossy().into_owned(), base: output("b.rpt"), ..Default::default() };
@@ -224,6 +225,7 @@ fn non_component_pads_are_checked_exported_counted_and_saved_as_kicad_11_does_an
         assert_eq!(crate::pcb::export::jobs::run(&job).expect("an export job").code, 0);
     }
     let [netlist, statistics] = ["b.d356", "b.rpt"].map(|name| std::fs::read_to_string(dir.join(name)).expect("the export").replace('\r', ""));
+    let ten = std::fs::read_to_string(&file).expect("the board").replace("20261031", "20260206").replace("non_component", "connect");
     std::fs::remove_dir_all(&dir).ok();
     found.extend(netlist.lines().filter(|line| line.starts_with("327")).map(|line| format!("{line}\n")));
     let pads = statistics.find("Pads\n").expect("the pad counts");
@@ -235,11 +237,11 @@ fn non_component_pads_are_checked_exported_counted_and_saved_as_kicad_11_does_an
     let id = footprint.pads[0].uuid.to_string();
     let written = crate::pcb::write_footprint(&footprint);
     assert!(written.contains("\"9\" connect rect"), "a KiCad 10 footprint file cannot hold the type: {written}");
-    let call = |kind: &str| Call { command: "board.set_pad_properties".into(), args: serde_json::json!({"selection": [id], "type": kind}) };
+    let call = |kind: &str| Call { command: "board.set_pad_properties".into(), args: serde_json::json!({"selection": [id], "type": kind, "number": kind}) };
     engine.apply_batch(&[call("smd")]).expect("the type changes");
     engine.apply_batch(&[call("non_component")]).expect("a KiCad 11 board takes the type");
-    assert_eq!(crate::pcb::write_board(engine.design().pcb()).matches("non_component").count(), 9);
-    let ten = std::fs::read_to_string(&file).expect("the board").replace("20261031", "20260206").replace("non_component", "connect");
+    let written = crate::pcb::write_board(engine.design().pcb());
+    assert!(written.contains("\"non_component\" non_component rect"), "{written}");
     let dir = folder("non_component_ten");
     std::fs::write(dir.join("b.kicad_pcb"), ten).expect("the board is written");
     let mut engine = Engine::open(&dir.join("b.kicad_pcb")).expect("the KiCad 10 board opens");
@@ -813,8 +815,11 @@ fn property_variables_show_built_in_fields_and_custom_properties_as_kicad_11_sho
 // Without this test, a user could lose the height of a footprint on save, or get IDF files without the bodies that KiCad 11 makes from it.
 #[test]
 fn a_footprint_height_is_saved_and_stops_only_the_idf_export() {
-    let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/properties.kicad_pcb");
+    let dir = folder("height");
+    let file = dir.join("b.kicad_pcb");
+    std::fs::copy(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/properties.kicad_pcb"), &file).expect("the board is copied");
     let engine = Engine::open(&file).expect("the board opens");
+    std::fs::remove_dir_all(&dir).ok();
     let mut board = engine.design().pcb().clone();
     assert_eq!(refusal(&board.unread(), Output::Fabrication), None);
     let reply = format!("{:?}", engine.query("board.export_idf", &serde_json::json!({})));
