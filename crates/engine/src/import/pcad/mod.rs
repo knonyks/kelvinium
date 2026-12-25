@@ -6,7 +6,7 @@ mod items;
 mod nets;
 mod pad;
 mod pcb;
-mod xnode;
+pub(crate) mod xnode;
 
 use std::fmt;
 use std::fs;
