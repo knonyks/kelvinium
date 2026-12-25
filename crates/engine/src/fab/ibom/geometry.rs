@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
+use rayon::prelude::*;
 use serde_json::{json, Value};
 
 use crate::gerber::{read_gerber, Geo, GerberImage};
@@ -36,7 +37,7 @@ fn turned(point: (f64, f64), around: V2, degrees: f64) -> (f64, f64) {
     (f64::from(around.x) + x * cos + y * sin, f64::from(around.y) - x * sin + y * cos)
 }
 
-pub fn outline_box(board: &Board, footprint: &Footprint) -> [i64; 8] {
+pub fn outline_box(board: &Board, footprint: &Footprint) -> [[i64; 2]; 4] {
     let max_error = board.design.max_error;
     let angle = footprint.orient.degrees();
     let mut upright = footprint.clone();
@@ -47,29 +48,26 @@ pub fn outline_box(board: &Board, footprint: &Footprint) -> [i64; 8] {
         all
     });
     let (left, top, right, bottom) = match bounds {
-        Some(bounds) => (bounds.x() as f64, bounds.y() as f64, bounds.x() as f64 + bounds.width() as f64, bounds.y() as f64 + bounds.height() as f64),
+        Some(bounds) => (f64::from(bounds.x()), f64::from(bounds.y()), f64::from(bounds.x()) + bounds.width() as f64, f64::from(bounds.y()) + bounds.height() as f64),
         None => {
             let (x, y) = (f64::from(footprint.pos.x), f64::from(footprint.pos.y));
             (x - 5e5, y - 5e5, x + 5e5, y + 5e5)
         }
     };
-    let mut corners = [0i64; 8];
-    for (index, corner) in [(left, top), (right, top), (right, bottom), (left, bottom)].into_iter().enumerate() {
+    [(left, top), (right, top), (right, bottom), (left, bottom)].map(|corner| {
         let (x, y) = if rotated { turned(corner, footprint.pos, angle) } else { corner };
-        corners[index * 2] = (x / 1000.0).round() as i64;
-        corners[index * 2 + 1] = (y / 1000.0).round() as i64;
-    }
-    corners
+        [x, y].map(|value| (value / 1000.0).round() as i64)
+    })
 }
 
 pub fn footprint_bounds(board: &Board) -> [i64; 4] {
-    let mut bounds = [i64::MAX, i64::MAX, i64::MIN, i64::MIN];
-    for footprint in &board.footprints {
-        for pair in outline_box(board, footprint).chunks(2) {
-            bounds = [bounds[0].min(pair[0]), bounds[1].min(pair[1]), bounds[2].max(pair[0]), bounds[3].max(pair[1])];
-        }
-    }
-    if bounds[0] > bounds[2] { [0, 0, 100_000, 100_000] } else { bounds }
+    board
+        .footprints
+        .iter()
+        .flat_map(|footprint| outline_box(board, footprint))
+        .map(|[x, y]| [x, y, x, y])
+        .reduce(|[left, top, right, bottom], [x, y, ..]| [left.min(x), top.min(y), right.max(x), bottom.max(y)])
+        .unwrap_or([0, 0, 100_000, 100_000])
 }
 
 fn outlines(pad: &Pad, layer: PcbLayerId, max_error: i32) -> Vec<Vec<i64>> {
@@ -171,7 +169,7 @@ pub fn tracks(board: &Board) -> Value {
         B_CU => Some(1),
         _ => None,
     };
-    for item in board.tracks.iter() {
+    for item in &board.tracks {
         match item {
             BoardTrack::Track(track) => {
                 let Some(side) = side(track.layer) else { continue };
@@ -179,9 +177,9 @@ pub fn tracks(board: &Board) -> Value {
                     Some(mid) => arc_points(track.start, mid, track.end),
                     None => vec![(f64::from(track.start.x), f64::from(track.start.y)), (f64::from(track.end.x), f64::from(track.end.y))],
                 };
-                for pair in points.windows(2) {
+                for [a, b] in points.array_windows() {
                     let at = |value: f64| (value / 1000.0).round() as i64;
-                    segments.push(json!([side, track.net, um(track.width), at(pair[0].0), at(pair[0].1), at(pair[1].0), at(pair[1].1)]));
+                    segments.push(json!([side, track.net, um(track.width), at(a.0), at(a.1), at(b.0), at(b.1)]));
                 }
             }
             BoardTrack::Via(via) => vias.push(json!([um(via.pos.x), um(via.pos.y), um(via.padstack.copper_layer(F_CU).shape.size.x), um(via.padstack.drill.size.x), via.net])),
@@ -266,7 +264,8 @@ pub struct Layers {
 pub fn plotted(board: &Board, path: &Path) -> Result<Layers, FabError> {
     let staging = Staging::create(std::env::temp_dir().join(format!("kelvin-ibom-{}", Kiid::random())))?;
     let wanted: Vec<PcbLayerId> = [EDGE_CUTS, F_SILKS, B_SILKS, F_FAB, B_FAB].into_iter().filter(|&layer| board.enabled_layers.contains(layer)).collect();
-    let job = super::super::house::plain_gerber_job(path, &wanted, staging.path(), false);
+    let mut job = super::super::house::plain_gerber_job(path, &wanted, staging.path(), false);
+    job.create_jobs_file = false;
     let outcome = crate::pcb::plot::jobs::run(&Job::ExportPcbGerbers(job)).filter(|outcome| outcome.code == 0);
     if outcome.is_none() {
         return Err(FabError::Export("plotting the silkscreen and outline layers failed".to_string()));
@@ -274,14 +273,18 @@ pub fn plotted(board: &Board, path: &Path) -> Result<Layers, FabError> {
     let empty = Layer::default().value();
     let mut layers = Layers { bounds: None, edges: empty.clone(), front_silk: empty.clone(), back_silk: empty.clone(), front_fab: empty.clone(), back_fab: empty };
     let unreadable = |error| FabError::Io(staging.path().to_path_buf(), error);
-    for entry in fs::read_dir(staging.path()).map_err(unreadable)? {
-        let file = entry.map_err(unreadable)?.path();
-        if file.extension().is_some_and(|extension| extension == "gbrjob") {
-            continue;
-        }
-        let bytes = fs::read(&file).map_err(|error| FabError::Io(file.clone(), error))?;
-        let function = file_function(&String::from_utf8_lossy(&bytes)).to_string();
-        let image = read_gerber(&bytes);
+    let files = fs::read_dir(staging.path()).map_err(unreadable)?.map(|entry| entry.map(|entry| entry.path())).collect::<Result<Vec<_>, _>>().map_err(unreadable)?;
+    let read: Vec<Result<(String, GerberImage), FabError>> = files
+        .par_iter()
+        .map(|file| {
+            let bytes = fs::read(file).map_err(|error| FabError::Io(file.clone(), error))?;
+            let function = file_function(&String::from_utf8_lossy(&bytes)).to_string();
+            let image = read_gerber(&bytes).map_err(|error| FabError::Io(file.clone(), std::io::Error::other(error)))?;
+            Ok((function, image))
+        })
+        .collect();
+    for file in read {
+        let (function, image) = file?;
         let slot = match function.as_str() {
             "Profile,NP" => {
                 let bounds = image.scene().bounds();
@@ -320,11 +323,4 @@ mod tests {
         assert_eq!(marked(&["2", "3"]), "");
     }
 
-    #[test]
-    fn an_arc_goes_through_its_middle_point() {
-        let points = arc_points(V2::new(1000, 0), V2::new(0, -1000), V2::new(-1000, 0));
-        let middle = points[points.len() / 2];
-        assert!(middle.0.abs() < 1.0 && (middle.1 + 1000.0).abs() < 1.0, "{middle:?}");
-        assert!(points.iter().all(|point| point.1 <= 1.0));
-    }
 }

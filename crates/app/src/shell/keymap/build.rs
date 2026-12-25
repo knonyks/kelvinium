@@ -8,7 +8,7 @@ impl Keymap {
             .iter()
             .map(|&Row(action, id, label, group, scope, spec)| {
                 let kicad_action = find_action(id);
-                let name = kicad_action.map(|a| a.get_friendly_name()).filter(|n| !n.is_empty()).unwrap_or(label).to_owned();
+                let name = kicad_action.map(lookup::shown_name).filter(|n| !n.is_empty()).unwrap_or(label).to_owned();
                 let mut keys = Keybind::new(spec);
                 if action == Action::Delete {
                     keys = keys.on(KeyPlatform::Mac, "backspace");

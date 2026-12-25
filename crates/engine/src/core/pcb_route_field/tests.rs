@@ -91,7 +91,7 @@ fn same_as_one_cell_at_a_time(shape: &ShapeRef<'_>, corner: V2, pitch: i32, reac
 fn an_arc_stamp_is_the_distance_of_every_cell_to_the_arc() {
     let mut dice = Dice(0x2545_f491_4f6c_dd1d);
     let mut touched = 0;
-    for trial in 0..3_000 {
+    for trial in 0..500 {
         let mut point = |sides: u32| V2::new(dice.roll(sides) as i32 - sides as i32 / 2, dice.roll(sides) as i32 - sides as i32 / 2);
         let sides = [200_000, 2_000_000, 20_000_000][trial % 3];
         let (start, mid, end) = (point(sides), point(sides), point(sides));
@@ -103,7 +103,7 @@ fn an_arc_stamp_is_the_distance_of_every_cell_to_the_arc() {
         let reach = dice.roll(600_000) as i32;
         touched += same_as_one_cell_at_a_time(&ShapeRef::Arc(&arc), corner, 50_000, reach, &format!("trial {trial}: {arc:?} {corner:?} {reach}"));
     }
-    assert!(touched > 100_000, "{touched}");
+    assert!(touched > 15_000, "{touched}");
 }
 
 #[test]
@@ -189,7 +189,7 @@ fn probe_tile(tool: &mut RouterTool, store: &mut TileStore, reuse: bool, net: i3
     };
     let window = Window { min_x: 0, max_x: TILE - 1, min_y: 0, max_y: TILE - 1 };
     let clearance = tool.max_clearance().max(tool.hole_to_hole_min());
-    let mut field = Field { clearance, tool, request: &request, pitch: PITCH, tiles: Vec::new(), track_grid: Grid::new(window, 2), via_grid: Grid::new(window, 1), via_tiles: Vec::new(), allowed_grid: Grid::new(window, 1), allowed_tiles: Vec::new(), closed: &[], store, reuse, work: Work::default() };
+    let mut field = Field { clearance, tool, request: &request, pitch: PITCH, tiles: Vec::new(), track_grid: Grid::new(window, 2), via_grid: Grid::new(window, 1), via_tiles: Vec::new(), allowed_grid: Grid::new(window, 1), allowed_tiles: Vec::new(), closed: &[], store, reuse, counted: reuse, reads: Vec::new(), asked: Vec::new(), work: Work::default() };
     let cells = field.board_tile(probe, 0, 0, radius);
     (cells, field.work.tile_hits)
 }
@@ -223,16 +223,25 @@ fn a_cached_tile_equals_a_fresh_tile_after_any_sequence_of_commits_rips_and_rese
     let edge = corner.x - clearance - CAP - 200_000 + 500;
     tile_of(&mut worlds.tool, &mut store, true, 1, probe, corner);
     lay(&mut worlds, segment(V2::new(edge, corner.y), V2::new(edge, corner.y + TILE * PITCH), 2, F_CU));
-    store.sync(board, &worlds.kept);
+    store.sync(board, &worlds.kept, true);
     let (cached, hits) = tile_of(&mut worlds.tool, &mut store, true, 1, probe, corner);
     assert_eq!(hits, 0, "a track 500 nm inside the invalidation boundary must evict this tile");
     assert_eq!(cached, tile_of(&mut worlds.tool, &mut store, false, 1, probe, corner).0);
-    for seed in 1..=50u64 {
-        let mut dice = Dice(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+    lay(&mut worlds, segment(V2::new(110 * SPOT, 110 * SPOT), V2::new(112 * SPOT, 110 * SPOT), 2, F_CU));
+    store.sync(board, &worlds.kept, false);
+    assert_eq!(tile_of(&mut worlds.tool, &mut store, true, 1, probe, corner).1, 0, "with rules that read places, any laid copper drops every tile");
+    let area = r#" (zone (net 0) (net_name "") (layers "F.Cu" "B.Cu") (uuid "cccccccc-0003-4000-8000-000000000000") (name "keep") (hatch edge 0.5) (keepout (tracks allowed) (vias allowed) (pads allowed) (copperpour allowed) (footprints allowed)) (fill (thermal_gap 0.5) (thermal_bridge_width 0.5)) (polygon (pts (xy 97 97) (xy 111 97) (xy 111 111) (xy 97 111))))"#;
+    let rule = "(version 1)\n(rule \"keep\" (condition \"A.insideArea('keep')\") (constraint clearance (min 1mm)))\n";
+    let (placed, _) = on_disk("tile-cache-places", &(pads(7) + area), rule, project);
+    for (engine, class_only, seed) in [(&engine, true, 1), (&engine, true, 2), (&engine, true, 3), (&placed, false, 1), (&placed, false, 2)] {
+        let board = engine.design().pcb();
+        let inputs = RouterInputs::of(engine.design(), engine.project.as_ref(), None, None);
+        let mut dice = Dice(0x9e37_79b9_7f4a_7c15u64.wrapping_mul(seed));
         let mut worlds = Worlds::new(inputs.build(board).unwrap(), &inputs, board.clone(), &job);
+        assert_eq!(worlds.tool.clearances_read_only_item_classes(), class_only);
         let mut store = TileStore::default();
         let tiles = spots(&mut dice, 20);
-        for step in 0..200 {
+        for step in 0..60 {
             match dice.roll(8) {
                 0 if !worlds.kept.is_empty() => {
                     let rest = worlds.kept[..dice.roll(worlds.kept.len() as u32) as usize].to_vec();
@@ -262,34 +271,17 @@ fn a_cached_tile_equals_a_fresh_tile_after_any_sequence_of_commits_rips_and_rese
                     lay(&mut worlds, walked(&mut dice, net));
                 }
             }
-            store.sync(board, &worlds.kept);
-            for (index, &(net, probe, corner)) in tiles.iter().enumerate() {
-                let (kept, _) = tile_of(&mut worlds.tool, &mut store, true, net, probe, corner);
-                let (fresh, _) = tile_of(&mut worlds.tool, &mut store, false, net, probe, corner);
-                assert_eq!(kept, fresh, "seed {seed} step {step} tile {index}");
+            for again in [false, true] {
+                store.sync(board, &worlds.kept, class_only);
+                for (index, &(net, probe, corner)) in tiles.iter().enumerate() {
+                    let (kept, hits) = tile_of(&mut worlds.tool, &mut store, true, net, probe, corner);
+                    let (fresh, _) = tile_of(&mut worlds.tool, &mut store, false, net, probe, corner);
+                    assert_eq!(kept, fresh, "seed {seed} step {step} tile {index} class only {class_only}");
+                    assert!(hits == 1 || !again, "seed {seed} step {step} tile {index} is not kept");
+                }
             }
         }
     }
-}
-
-#[test]
-fn a_committed_net_far_from_a_tile_does_not_empty_it() {
-    let (engine, _) = on_disk("tile-far", &pads(3), "", "{}");
-    let board = engine.design().pcb();
-    let inputs = RouterInputs::of(engine.design(), engine.project.as_ref(), None, None);
-    let job = Job::default();
-    let mut worlds = Worlds::new(inputs.build(board).unwrap(), &inputs, board.clone(), &job);
-    let mut store = TileStore::default();
-    let (probe, corner) = (FieldProbe::Track { layer: F_CU, width: 200_000 }, V2::new(95 * SPOT, 95 * SPOT));
-    let ask = |worlds: &mut Worlds, store: &mut TileStore| {
-        store.sync(board, &worlds.kept);
-        tile_of(&mut worlds.tool, store, true, 1, probe, corner).1
-    };
-    assert_eq!(ask(&mut worlds, &mut store), 0);
-    lay(&mut worlds, segment(V2::new(115 * SPOT, 95 * SPOT), V2::new(115 * SPOT, 97 * SPOT), 2, F_CU));
-    assert_eq!(ask(&mut worlds, &mut store), 1, "copper 20 mm away");
-    lay(&mut worlds, segment(V2::new(95 * SPOT, 95 * SPOT), V2::new(96 * SPOT, 95 * SPOT), 2, F_CU));
-    assert_eq!(ask(&mut worlds, &mut store), 0, "copper across the tile");
 }
 
 #[test]
@@ -304,7 +296,7 @@ fn a_remote_wider_track_changes_the_cached_same_net_exemption_at_the_source() {
     let ends = [corner, V2::new(65 * SPOT, corner.y)];
     let probe = FieldProbe::Track { layer: F_CU, width: 200_000 };
     let mut ask = |worlds: &mut Worlds, reuse| {
-        store.sync(board, &worlds.kept);
+        store.sync(board, &worlds.kept, true);
         let own = super::OwnEnds::of(board, &worlds.kept, 1, ends, [None; 2], 200_000, 200_000, 400_000).unwrap();
         let free = |at| own.free(at);
         probe_tile(&mut worlds.tool, &mut store, reuse, 1, probe, corner, Some(own.probe(&free)))

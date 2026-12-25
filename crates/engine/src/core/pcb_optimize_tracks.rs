@@ -1,6 +1,6 @@
 // Port of Backplane_KiCad pcbnew/api/api_pcb_optimize_tracks.cpp (handleOptimizeTracks, PR 50) as a command of the core.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use serde_json::json;
 
@@ -46,7 +46,7 @@ fn targets(board: &Board, items: Option<&[Kiid]>, nets: Option<&[String]>) -> Re
         _ => None,
     });
     match (items, nets) {
-        (Some(_), Some(_)) => Err(CommandError::argument("nets", "give items or nets, not both".to_string())),
+        (Some(_), Some(_)) => Err(CommandError::bad_argument("nets", "give items or nets, not both")),
         (Some(items), None) => {
             if let Some(stray) = items.iter().find(|id| track_of(**id).is_none() && !board.tracks.iter().any(|t| matches!(t, BoardTrack::Via(via) if via.uuid == **id))) {
                 return Err(CommandError::argument("items", format!("{stray} is not a track or via of the board")));
@@ -55,7 +55,7 @@ fn targets(board: &Board, items: Option<&[Kiid]>, nets: Option<&[String]>) -> Re
         }
         (None, nets) => {
             let codes = nets
-                .map(|names| names.iter().map(|name| board.find_net_by_name(name).ok_or_else(|| super::pcb_net_query::missing_net(board, "nets", name))).collect::<Result<BTreeSet<_>, _>>())
+                .map(|names| names.iter().map(|name| super::pcb_net_query::named_net(board, name).ok_or_else(|| super::pcb_net_query::missing_net(board, "nets", name))).collect::<Result<BTreeSet<_>, _>>())
                 .transpose()?;
             Ok(board
                 .tracks
@@ -67,17 +67,6 @@ fn targets(board: &Board, items: Option<&[Kiid]>, nets: Option<&[String]>) -> Re
                 .collect())
         }
     }
-}
-
-fn length_of(board: &Board, uuid: Kiid) -> f64 {
-    board
-        .tracks
-        .iter()
-        .find_map(|track| match track {
-            BoardTrack::Track(track) if track.uuid == uuid => Some(track_length(track)),
-            _ => None,
-        })
-        .unwrap_or(0.0)
 }
 
 fn optimize_tracks(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
@@ -93,16 +82,22 @@ fn optimize_tracks(commit: &mut Commit, args: &Args) -> Result<(), CommandError>
     let changes = tool.take_changes();
 
     let board = commit.design().pcb();
+    let mut lengths: HashMap<Kiid, f64> = HashMap::new();
+    for track in &board.tracks {
+        if let BoardTrack::Track(track) = track {
+            lengths.entry(track.uuid).or_insert_with(|| track_length(track));
+        }
+    }
     let (mut removed, mut added, mut before, mut after) = (Vec::new(), Vec::new(), 0.0, 0.0);
     for change in &changes {
         match change {
             BoardChange::Remove(uuid) => {
-                before += length_of(board, *uuid);
-                removed.push(uuid.to_string());
+                before += lengths.get(uuid).copied().unwrap_or(0.0);
+                removed.push(*uuid);
             }
             BoardChange::Add { item: BoardTrack::Track(track), .. } => {
                 after += track_length(track);
-                added.push(track.uuid.to_string());
+                added.push(track.uuid);
             }
             _ => {}
         }

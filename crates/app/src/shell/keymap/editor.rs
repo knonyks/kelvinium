@@ -9,7 +9,7 @@ use kelvin_engine::action::{BoundAction, default_bindings};
 use kelvin_engine::project::user_settings_dir;
 use rune::{Chord, Key, KeyEvent, KeyPlatform, TextEdit};
 
-use super::kicad_chord;
+use super::{kicad_chord, lookup::shown_name};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Line {
@@ -94,7 +94,7 @@ pub(super) fn keycode_of_on(ev: &KeyEvent, platform: KeyPlatform) -> Option<i32>
         Key::Function(n @ 1..=24) => WXK_F1 + i32::from(*n) - 1,
         _ => return None,
     };
-    let letter = (b'A' as i32..=b'Z' as i32).contains(&key);
+    let letter = (i32::from(b'A')..=i32::from(b'Z')).contains(&key);
     if ev.mods.shift && (letter || key > 256 || key == WXK_TAB || key == WXK_SPACE) {
         key |= MD_SHIFT;
     }
@@ -144,7 +144,7 @@ impl Editor {
             let mut first = true;
             for (j, hotkey) in section.hot_keys.iter().enumerate() {
                 let action = self.store.actions[hotkey.actions[0]].action;
-                if (!modified || self.modified((i, j))) && filter_matches(filter, self.translations.gettext(action.get_friendly_name()), hotkey.edit_keycode) {
+                if (!modified || self.modified((i, j))) && filter_matches(filter, self.translations.gettext(shown_name(action)), hotkey.edit_keycode) {
                     if first {
                         self.shown.push(Line::Section(i));
                         first = false;
@@ -185,7 +185,7 @@ impl Editor {
         let hotkey = &self.store.get_sections()[i].hot_keys[j];
         let bound = &self.store.actions[hotkey.actions[0]];
         let action = bound.action;
-        let mut label = self.translations.gettext(action.get_friendly_name()).to_owned();
+        let mut label = self.translations.gettext(shown_name(action)).to_owned();
         if label.is_empty() {
             label = action.name.to_owned();
         }
@@ -230,7 +230,7 @@ impl Editor {
             let message = format!(
                 "'{}' is already assigned to '{}' in section '{}'. Both bindings are kept, but only one runs per key press. Continue?",
                 caps_of(key, KeyPlatform::current()),
-                action.get_friendly_name(),
+                self.translations.gettext(shown_name(action)),
                 get_section_name(action)
             );
             self.conflict = Some(Conflict { at, alternate, key, message });
@@ -379,7 +379,7 @@ mod tests {
         assert!(!reread.shown.contains(&Line::Hotkey(row.0, row.1)));
         editor.reset_all(false);
         assert!(!editor.columns(row)[0].ends_with(" *"));
-        std::fs::remove_dir_all(&dir).unwrap();
+        kelvin_engine::fs_retry::remove_dir_all(&dir).unwrap();
     }
 
 }

@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use kelvin_engine::action::{BoundAction, find_action};
+use kelvin_engine::i18n::ABOUT_KELVIN;
 use rune::KeyPlatform;
 
 use super::{Action, Area, Binding, Scope, Keymap, ROWS, Row, differs::{DIFFERENCES, lacks_kicad_key}, kicad_caps, kicad_chord};
@@ -62,6 +63,10 @@ pub(in crate::shell) fn differing(keymap: &Keymap) -> Vec<Differing> {
         rows.push(Differing { id: binding.id, label: binding.name.clone(), yours: keymap.caps(binding.action), kicads: kicad_caps(binding.id), reason });
     }
     rows
+}
+
+pub(super) fn shown_name(action: &kelvin_engine::action::Action) -> &'static str {
+    if action.name == "common.SuiteControl.about" { ABOUT_KELVIN } else { action.get_friendly_name() }
 }
 
 pub(in crate::shell) fn action_named(id: &str) -> Option<Action> {

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -23,7 +23,9 @@ use super::pcb_item::{BoardItem, BoardRef};
 use crate::pcb::item::Drawing;
 use super::{CommandError, Diff, ItemChange};
 
+mod bulk;
 mod teardrops;
+pub(super) use bulk::Latest;
 pub(super) use teardrops::TeardropBase;
 
 #[derive(Debug)]
@@ -49,6 +51,7 @@ pub(super) enum Picker {
     RepeatItems { other: Vec<(SchItem, Option<LibSymbol>)> },
     SchEmbeddedFiles { index: usize, other: (crate::pcb::embedded::EmbeddedFiles, bool) },
     Library { index: usize, file: PathBuf },
+    Schematic { other: Option<Box<crate::sch::Schematic>> },
 }
 
 impl Picker {
@@ -60,7 +63,7 @@ impl Picker {
             Picker::Screen { index, .. } | Picker::ScreenSettings { index, .. } | Picker::SchEmbeddedFiles { index, .. } => Some(DocId::Screen(*index)),
             Picker::Target { index, .. } | Picker::PadMaster { index, .. } => Some(DocId::Footprint(*index)),
             Picker::Library { index, .. } => Some(DocId::SymbolLib(*index)),
-            Picker::Project { .. } | Picker::SchVariants { .. } | Picker::BusAliases { .. } | Picker::DrcRules { .. } | Picker::RepeatItems { .. } => None,
+            Picker::Project { .. } | Picker::SchVariants { .. } | Picker::BusAliases { .. } | Picker::DrcRules { .. } | Picker::RepeatItems { .. } | Picker::Schematic { .. } => None,
         }
     }
 
@@ -80,7 +83,7 @@ impl Picker {
         }
     }
 
-    fn kind(&self) -> Option<&'static str> {
+    pub(super) fn kind(&self) -> Option<&'static str> {
         match self {
             Picker::New { kind, .. } => Some(kind),
             Picker::Deleted { item, .. } | Picker::Changed { item, .. } => Some(item.kind()),
@@ -123,6 +126,7 @@ impl Picker {
             Picker::RepeatItems { other } => Picker::RepeatItems { other: design.swap_repeat_items(other) },
             Picker::SchEmbeddedFiles { index, other } => Picker::SchEmbeddedFiles { index, other: design.swap_schematic_embedded_files(other) },
             Picker::Library { index, file } => Picker::Library { index, file: design.swap_library_file(index, file) },
+            Picker::Schematic { other } => Picker::Schematic { other: design.swap_schematic(other) },
         }
     }
 }
@@ -147,6 +151,7 @@ pub struct Commit<'a> {
     project: Option<&'a Project>,
     edited: Option<ProjectFile>,
     pickers: Vec<Picker>,
+    latest: Latest,
     outputs: Vec<serde_json::Value>,
     files: Vec<FileOp>,
     typed: Option<super::typed_items::Typed>,
@@ -164,6 +169,7 @@ pub struct Commit<'a> {
     pub(super) route_resumes: super::pcb_route_contract::Resumes,
     route_tool: Option<crate::router::router_tool::RouterTool>,
     run_job: Arc<Job>,
+    interrupt: Option<Arc<crate::progress_reporter::ProgressReporter>>,
     pub(super) current_call: usize,
 }
 
@@ -177,7 +183,7 @@ pub(super) struct Finished {
 impl<'a> Commit<'a> {
     pub(super) fn new(design: &'a mut Design, project: Option<&'a Project>) -> Commit<'a> {
         let skip_teardrops = design.keep_nets_on_commit;
-        Commit { design, project, edited: None, pickers: Vec::new(), outputs: Vec::new(), files: Vec::new(), typed: None, teardrop_base: None, skip_teardrops, teardrop_settings_changed: false, records_changes_only: false, autoplace_hooks: Default::default(), current_track_width: None, free_pads: false, pending_fill: None, pending_autoroute: None, route_stamp: None, resume_at: None, route_resumes: Default::default(), route_tool: None, run_job: Arc::new(Job::default()), current_call: 0 }
+        Commit { design, project, edited: None, pickers: Vec::new(), latest: Default::default(), outputs: Vec::new(), files: Vec::new(), typed: None, teardrop_base: None, skip_teardrops, teardrop_settings_changed: false, records_changes_only: false, autoplace_hooks: Default::default(), current_track_width: None, free_pads: false, pending_fill: None, pending_autoroute: None, route_stamp: None, resume_at: None, route_resumes: Default::default(), route_tool: None, run_job: Arc::new(Job::default()), interrupt: None, current_call: 0 }
     }
 
     pub(super) fn with_autoplace_hooks(mut self, hooks: super::ar_autoplacer::AutoplaceHooks) -> Commit<'a> {
@@ -198,6 +204,15 @@ impl<'a> Commit<'a> {
     pub(super) fn with_run_job(mut self, job: Arc<Job>) -> Commit<'a> {
         self.run_job = job;
         self
+    }
+
+    pub(super) fn with_interrupt(mut self, interrupt: Option<Arc<crate::progress_reporter::ProgressReporter>>) -> Commit<'a> {
+        self.interrupt = interrupt;
+        self
+    }
+
+    pub(super) fn interrupt(&self) -> Option<Arc<crate::progress_reporter::ProgressReporter>> {
+        self.interrupt.clone()
     }
 
     pub(super) fn run_job_arc(&self) -> Arc<Job> {
@@ -333,13 +348,14 @@ impl<'a> Commit<'a> {
 
     pub fn expand_groups(&self, ids: &[Kiid]) -> Result<Vec<(DocId, Kiid)>, CommandError> {
         let mut out: Vec<(DocId, Kiid)> = Vec::new();
+        let mut seen = HashSet::new();
         let mut pending: Vec<(Option<DocId>, Kiid)> = ids.iter().rev().map(|&id| (None, id)).collect();
         while let Some((doc, id)) = pending.pop() {
             let doc = match doc {
                 Some(doc) => doc,
                 None => self.find(id)?,
             };
-            if out.contains(&(doc, id)) {
+            if !seen.insert((doc, id)) {
                 continue;
             }
             out.push((doc, id));
@@ -381,15 +397,18 @@ impl<'a> Commit<'a> {
         Ok(())
     }
 
+    fn leave_group(&mut self, doc: DocId, id: Kiid) -> Result<(), CommandError> {
+        let Some(group) = self.design.parent_group(doc, id) else { return Ok(()) };
+        self.modify(doc, group, |item| {
+            if let Some(members) = item.members_mut() {
+                members.retain(|member| *member != id);
+            }
+        })
+    }
+
     pub fn remove(&mut self, doc: DocId, id: Kiid) -> Result<(), CommandError> {
         self.watch_board(doc);
-        if let Some(group) = self.design.parent_group(doc, id) {
-            self.modify(doc, group, |item| {
-                if let Some(members) = item.members_mut() {
-                    members.retain(|member| *member != id);
-                }
-            })?;
-        }
+        self.leave_group(doc, id)?;
         let slot = self.design.locate(doc, id).ok_or(CommandError::UnknownItem(id))?;
         self.remove_slot(doc, slot)
     }
@@ -471,7 +490,7 @@ impl<'a> Commit<'a> {
         }
         let old = self.design.swap(doc, slot, Held::Item(item));
         self.design.update_pins(doc, slot.index);
-        let captured = self.pickers.iter().rev().find(|picker| picker.target() == Some((doc, id)));
+        let captured = self.latest.picker(&self.pickers, doc, id);
         if !matches!(captured, Some(Picker::New { .. } | Picker::Changed { .. })) {
             self.pickers.push(Picker::Changed { doc, slot, item: old });
         }
@@ -693,6 +712,11 @@ impl<'a> Commit<'a> {
         Ok(())
     }
 
+    pub(super) fn new_schematic(&mut self, schematic: crate::sch::Schematic) {
+        let other = self.design.swap_schematic(Some(Box::new(schematic)));
+        self.pickers.push(Picker::Schematic { other });
+    }
+
     pub fn new_screen(&mut self, file: PathBuf, screen: crate::sch::Screen) -> DocId {
         let index = self.design.push_screen(screen);
         let other = self.design.swap_screen_file(index, file);
@@ -721,6 +745,23 @@ impl<'a> Commit<'a> {
     pub(super) fn finish(mut self) -> Finished {
         super::pcb_commit::recalculate(self.design, &mut self.pickers);
         Finished { pickers: self.pickers, edited: self.edited, outputs: self.outputs, files: self.files }
+    }
+
+    pub(super) fn trial<T, E>(&mut self, run: impl FnOnce(&mut Commit) -> Result<T, E>) -> Result<T, E> {
+        let mut sub = Commit::new(self.design, self.project);
+        sub.edited.clone_from(&self.edited);
+        match run(&mut sub) {
+            Ok(value) => {
+                self.pickers.append(&mut sub.pickers);
+                self.outputs.append(&mut sub.outputs);
+                self.edited = sub.edited;
+                Ok(value)
+            }
+            Err(error) => {
+                sub.revert();
+                Err(error)
+            }
+        }
     }
 
     pub(super) fn revert(self) {
@@ -773,7 +814,19 @@ fn lib_name(item: &Item) -> Option<String> {
 }
 
 pub(super) fn put_data_in_previous_state(design: &mut Design, mut project: Option<&mut ProjectFile>, pickers: Vec<Picker>) -> Vec<Picker> {
-    let inverted: Vec<Picker> = pickers.into_iter().rev().map(|picker| picker.invert(design, project.as_deref_mut())).collect();
+    let mut inverted = Vec::with_capacity(pickers.len());
+    let mut left = pickers.into_iter().rev().peekable();
+    while let Some(picker) = left.next() {
+        let mut run = vec![picker];
+        while let Some(next) = left.next_if(|next| run[0].is_undone_with(next)) {
+            run.push(next);
+        }
+        if run.len() < bulk::MANY {
+            inverted.extend(run.into_iter().map(|picker| picker.invert(design, project.as_deref_mut())));
+        } else {
+            inverted.extend(bulk::invert(design, run));
+        }
+    }
     if inverted.iter().any(|picker| picker.kind() == Some("sheet")) {
         design.relink_sheets();
     }
@@ -819,6 +872,9 @@ pub(super) fn diff(design: &Design, project: Option<(&str, &ProjectFile)>, picke
     let mut states: BTreeMap<(String, Kiid), (bool, bool, &'static str)> = BTreeMap::new();
     for picker in pickers {
         let (Some((doc, id)), Some(kind)) = (picker.target(), picker.kind()) else { continue };
+        if !design.holds_document(doc) {
+            continue;
+        }
         let (before, after) = match picker {
             Picker::New { .. } => (false, true),
             Picker::Deleted { .. } => (true, false),
@@ -845,6 +901,13 @@ pub(super) fn diff(design: &Design, project: Option<(&str, &ProjectFile)>, picke
     if pickers.iter().any(|picker| matches!(picker, Picker::BoardSettings { .. })) {
         diff.modified.push(ItemChange { document: design.name(DocId::Board), id: "setup".to_string(), kind: "settings" });
     }
+    let first_nets = pickers.iter().find_map(|picker| match picker {
+        Picker::Nets { other } => Some(other),
+        _ => None,
+    });
+    if first_nets.is_some_and(|before| before.iter().zip(design.nets()).any(|(before, now)| before != now)) {
+        diff.modified.push(ItemChange { document: design.name(DocId::Board), id: "nets".to_string(), kind: "settings" });
+    }
     for picker in pickers {
         let (doc, id) = match picker {
             Picker::BoardVariants { .. } => (DocId::Board, "variants"),
@@ -855,6 +918,9 @@ pub(super) fn diff(design: &Design, project: Option<(&str, &ProjectFile)>, picke
             Picker::SchEmbeddedFiles { index, .. } => (DocId::Screen(*index), "embedded_files"),
             _ => continue,
         };
+        if !design.holds_document(doc) {
+            continue;
+        }
         let change = ItemChange { document: design.name(doc), id: id.to_string(), kind: "settings" };
         if !diff.modified.contains(&change) {
             diff.modified.push(change);

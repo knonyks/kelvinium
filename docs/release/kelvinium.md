@@ -17,3 +17,15 @@ A version with a suffix, such as `0.3.0-rc.1`, becomes a pre-release, which inst
 
 - No macOS package: it needs an Apple Developer ID, and the updater accepts only the team that is compiled in.
 - The Windows package has no Authenticode signature, so SmartScreen may warn.
+
+## Take in changes of the original Kelvin
+
+The original gets hundreds of commits a day, so take them in every day or two, as one merge, before other work.
+
+1. `scripts/sync-upstream.sh` shows the new commits and the files that would conflict. It changes nothing.
+2. `scripts/sync-upstream.sh merge` starts the merge on `plan/upstream-sync`. Git records each resolution (`rerere`) and applies it again when the same conflict returns.
+3. In a conflict, keep the structure and names of the original and put our behaviour into them. A test that the original deleted stays deleted unless it covers our code.
+4. Check by hand: `counts()` in `crates/engine/src/usage.rs` stays `false`, so no copy of Kelvinium reports to the original's server; the update address and `PUBLIC_KEY` stay ours.
+5. Run the engine tests and the five gates, merge into the plan branch, then push.
+
+Merge, never rebase: a rebase brings every old conflict back once per commit. Put our code into files of its own (`crates/engine/src/kicad11`, `vendor/ecad-format`) and change files of the original in as few lines as possible.

@@ -1,11 +1,14 @@
 use std::collections::VecDeque;
 
+use rayon::prelude::*;
+
 use crate::gerber::{read_excellon, read_gerber, Bounds, ExcellonDefaults, Geo, GerberImage, Scene, Viewport};
 
 use super::canvas::{Canvas, Rgb};
 use super::checks::{Check, Level};
 
 const SAMPLES: u32 = 3;
+const BAND_ROWS: u32 = 32;
 const WIDTH: u32 = 1600;
 const MARGIN: u32 = 32;
 const GAP: u32 = 16;
@@ -74,13 +77,13 @@ pub fn drill_hits(produced: &[Produced]) -> usize {
 
 pub fn read(files: &[(String, Vec<u8>)]) -> Vec<Produced> {
     files
-        .iter()
+        .par_iter()
         .filter(|(name, _)| !name.ends_with(".gbrjob"))
         .map(|(name, bytes)| {
             let text = String::from_utf8_lossy(bytes);
             let drill = text.starts_with("M48");
             let function = if drill { Function::Drill } else { classify(file_function(&text)) };
-            let image = if drill { read_excellon(bytes, ExcellonDefaults::default()) } else { read_gerber(bytes) };
+            let image = if drill { read_excellon(bytes, ExcellonDefaults::default()) } else { read_gerber(bytes) }.expect("Kelvin wrote this file");
             Produced { name: name.clone(), function, image }
         })
         .collect()
@@ -100,7 +103,9 @@ fn view_for(bounds: &Bounds, width: u32, height: u32) -> Viewport {
 }
 
 fn coverage(scene: &Scene, view: &Viewport) -> Vec<u8> {
-    scene.render(view).to_gray(SAMPLES).2
+    let index = scene.index(view, BAND_ROWS * SAMPLES);
+    let bands: Vec<Vec<u8>> = (0..index.band_count()).into_par_iter().map(|band| scene.render_band(view, &index, band).to_gray(SAMPLES).2).collect();
+    bands.concat()
 }
 
 fn trace(geo: &Geo, view: &Viewport, mut mark: impl FnMut(i64, i64)) {
@@ -111,16 +116,16 @@ fn trace(geo: &Geo, view: &Viewport, mut mark: impl FnMut(i64, i64)) {
             mark(((x - view.origin_x) / view.pitch).floor() as i64, ((y - view.origin_y) / view.pitch).floor() as i64);
         }
     };
+    let mut walk_line = |[ax, ay]: [f64; 2], [bx, by]: [f64; 2]| walk((bx - ax).hypot(by - ay), &|t| (ax + (bx - ax) * t, ay + (by - ay) * t));
     match geo {
-        Geo::Capsule { a, b, .. } => walk((b[0] - a[0]).hypot(b[1] - a[1]), &|t| (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)),
-        Geo::Arc { c, r, start, sweep, .. } => walk(r * sweep.to_radians().abs(), &|t| {
+        Geo::Capsule { a, b, .. } => walk_line(*a, *b),
+        Geo::Arc { c: [x, y], r, start, sweep, .. } => walk(r * sweep.to_radians().abs(), &|t| {
             let angle = (start + sweep * t).to_radians();
-            (c[0] + r * angle.cos(), c[1] + r * angle.sin())
+            (x + r * angle.cos(), y + r * angle.sin())
         }),
         Geo::Polygon(points) => {
             for (index, a) in points.iter().enumerate() {
-                let b = points[(index + 1) % points.len()];
-                walk((b[0] - a[0]).hypot(b[1] - a[1]), &|t| (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t));
+                walk_line(*a, points[(index + 1) % points.len()]);
             }
         }
         _ => {}
@@ -128,7 +133,7 @@ fn trace(geo: &Geo, view: &Viewport, mut mark: impl FnMut(i64, i64)) {
 }
 
 fn hairline(image: &GerberImage, view: &Viewport) -> Vec<u8> {
-    let (width, height) = ((view.width / SAMPLES) as i64, (view.height / SAMPLES) as i64);
+    let (width, height) = (i64::from(view.width / SAMPLES), i64::from(view.height / SAMPLES));
     let coarse = Viewport { pitch: view.pitch * f64::from(SAMPLES), width: width as u32, height: height as u32, ..*view };
     let mut line = vec![0u8; (width * height) as usize];
     for item in &image.items {
@@ -207,10 +212,10 @@ fn composite(files: &[Produced], side: Side, view: &Viewport) -> Composite {
         }
         total
     };
-    let copper = merged(&|f| f == Function::Copper(side));
-    let mask = merged(&|f| f == Function::Mask(side));
-    let silk = merged(&|f| f == Function::Silk(side));
-    let drills = merged(&|f| f == Function::Drill);
+    let ((copper, mask), (silk, drills)) = rayon::join(
+        || rayon::join(|| merged(&|f| f == Function::Copper(side)), || merged(&|f| f == Function::Mask(side))),
+        || rayon::join(|| merged(&|f| f == Function::Silk(side)), || merged(&|f| f == Function::Drill)),
+    );
     let area = files.iter().find(|file| file.function == Function::Edge).and_then(|file| board_area(&file.image, view));
     let closed = area.is_some();
     let area = area.unwrap_or_else(|| vec![255; size]);
@@ -310,10 +315,10 @@ pub fn render(sheet: &Sheet) -> Result<Vec<u8>, String> {
     canvas.text(f64::from(MARGIN), 72.0, 14.0, MUTED, sheet.facts);
 
     let view = view_for(&bounds, view_width, VIEW_HEIGHT);
-    for (index, side) in [Side::Top, Side::Bottom].into_iter().enumerate() {
+    let (top, bottom) = rayon::join(|| composite(sheet.files, Side::Top, &view), || composite(sheet.files, Side::Bottom, &view));
+    for (index, (side, composite)) in [(Side::Top, top), (Side::Bottom, bottom)].into_iter().enumerate() {
         let x = MARGIN + index as u32 * (view_width + GAP);
         canvas.fill(i64::from(x), i64::from(views_top), i64::from(view_width), i64::from(VIEW_HEIGHT), CARD);
-        let composite = composite(sheet.files, side, &view);
         draw_composite(&mut canvas, &composite, x, views_top, view_width, side == Side::Bottom);
         let mut label = if side == Side::Top { "Top, as seen from above".to_string() } else { "Bottom, mirrored as seen from below".to_string() };
         if !composite.closed {
@@ -325,16 +330,17 @@ pub fn render(sheet: &Sheet) -> Result<Vec<u8>, String> {
     let tile_view = view_for(&bounds, tile_width, TILE_HEIGHT);
     let stem = common_stem(sheet.files);
     let outline: Vec<Vec<u8>> = sheet.files.iter().filter(|file| file.function == Function::Edge).map(|file| hairline(&file.image, &tile_view)).collect();
-    for (index, file) in sheet.files.iter().enumerate() {
+    let inks: Vec<Vec<u8>> = sheet
+        .files
+        .par_iter()
+        .map(|file| if file.function == Function::Edge { hairline(&file.image, &tile_view) } else { coverage(&file.image.scene(), &tile_view) })
+        .collect();
+    for (index, (file, ink)) in sheet.files.iter().zip(inks).enumerate() {
         let x = MARGIN + (index as u32 % TILES) * (tile_width + GAP);
         let y = tiles_top + (index as u32 / TILES) * (TILE_HEIGHT + 28 + GAP);
         canvas.fill(i64::from(x), i64::from(y), i64::from(tile_width), i64::from(TILE_HEIGHT), DARK);
         for edge in &outline {
             canvas.paint(i64::from(x), i64::from(y), tile_width, edge, MUTED, 0.7);
-        }
-        let mut ink = coverage(&file.image.scene(), &tile_view);
-        if file.function == Function::Edge {
-            ink = hairline(&file.image, &tile_view);
         }
         let empty = file.image.items.is_empty();
         canvas.paint(i64::from(x), i64::from(y), tile_width, &ink, tile_color(file.function), 1.0);
@@ -353,33 +359,4 @@ pub fn render(sheet: &Sheet) -> Result<Vec<u8>, String> {
         canvas.fitted_text(f64::from(MARGIN + 320), y, 13.0, f64::from(WIDTH - 2 * MARGIN - 320), MUTED, &check.detail);
     }
     canvas.png()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_file_function_attribute_names_each_layer() {
-        for (text, function) in [
-            ("%TF.FileFunction,Copper,L1,Top*%", Function::Copper(Side::Top)),
-            ("G04 #@! TF.FileFunction,Copper,L2,Inr*\n", Function::Copper(Side::Inner)),
-            ("%TF.FileFunction,Soldermask,Bot*%", Function::Mask(Side::Bottom)),
-            ("%TF.FileFunction,Profile,NP*%", Function::Edge),
-        ] {
-            assert_eq!(classify(file_function(text)), function);
-        }
-    }
-
-    #[test]
-    fn an_outline_with_a_cutout_fills_only_the_ring() {
-        let square = |from: i32, to: i32| format!("X{from}Y{from}D02*\nX{to}Y{from}D01*\nX{to}Y{to}D01*\nX{from}Y{to}D01*\nX{from}Y{from}D01*\n");
-        let text = format!("%FSLAX46Y46*%\n%MOMM*%\n%ADD10C,0.050000*%\nD10*\nG01*\n{}{}M02*\n", square(0, 30_000_000), square(10_000_000, 20_000_000));
-        let image = read_gerber(text.as_bytes());
-        let view = view_for(&image.scene().bounds(), 90, 90);
-        let area = board_area(&image, &view).unwrap();
-        assert_eq!(area[45 * 90 + 45], 0);
-        assert_eq!(area[45 * 90 + 14], 255);
-        assert_eq!(area[2 * 90 + 2], 0);
-    }
 }

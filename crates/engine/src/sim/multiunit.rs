@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use super::SimError;
+use crate::io_error::IoError;
 use super::migrate::tokenize;
 use super::model::{SimModel, SimModelPin};
 use super::types::Type;
@@ -20,15 +20,15 @@ pub fn repeated_shared_pins(field: &str) -> Option<Vec<String>> {
     repeat.then(|| tokens.iter().filter_map(|token| token.strip_prefix("shared=")).flat_map(|pins| tokenize(pins, ",", false)).map(str::to_string).collect())
 }
 
-pub fn unit_pins(pins: &str, reference: &str) -> Result<Vec<(String, String)>, SimError> {
+pub fn unit_pins(pins: &str, reference: &str) -> Result<Vec<(String, String)>, IoError> {
     let mut pairs: Vec<(String, String)> = Vec::new();
     for token in tokenize(pins, " \t\r\n", false) {
         let Some((symbol_pin, model_pin)) = token.split_once('=').filter(|(symbol_pin, model_pin)| !symbol_pin.is_empty() && !model_pin.is_empty()) else {
-            return Err(SimError(format!("Symbol '{reference}' has a malformed Sim.Pins entry '{token}'.")));
+            return Err(IoError::new(format!("Symbol '{reference}' has a malformed Sim.Pins entry '{token}'.")));
         };
         match pairs.iter().find(|(seen, _)| seen == symbol_pin) {
             Some((_, seen)) if seen != model_pin => {
-                return Err(SimError(format!("Symbol '{reference}' maps pin '{symbol_pin}' to both '{seen}' and '{model_pin}'.")));
+                return Err(IoError::new(format!("Symbol '{reference}' maps pin '{symbol_pin}' to both '{seen}' and '{model_pin}'.")));
             }
             Some(_) => {}
             None => pairs.push((symbol_pin.to_string(), model_pin.to_string())),
@@ -49,8 +49,8 @@ fn stable_hash(text: &str) -> u64 {
     text.bytes().fold(14695981039346656037, |hash, c| (hash ^ u64::from(c)).wrapping_mul(1099511628211))
 }
 
-pub fn wrap(base: &SimModel, base_name: &str, unit_maps: &[UnitPins], shared_pins: &[String]) -> Result<(SimModel, String), SimError> {
-    let fail = |message: String| Err(SimError(message));
+pub fn wrap(base: &SimModel, base_name: &str, unit_maps: &[UnitPins], shared_pins: &[String]) -> Result<(SimModel, String), IoError> {
+    let fail = |message: String| Err(IoError::new(message));
     if (0..base.get_param_count()).any(|index| base.get_param(index).info.is_spice_instance_param) {
         return fail(format!("Repeat-per-unit decomposition does not support model '{base_name}' because it has subcircuit parameters."));
     }

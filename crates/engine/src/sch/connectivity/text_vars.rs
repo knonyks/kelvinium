@@ -44,7 +44,7 @@ pub fn lib_symbol_text(lib: &LibSymbol, text: &str, depth: i32) -> String {
     resolve_text_vars(text, Some(&resolver), &mut depth)
 }
 
-impl<'a> Design<'a> {
+impl Design<'_> {
     pub fn field_shown_text(&self, text: &str, sheet: usize) -> String {
         restore_escaped_markers(&self.path_text(text, sheet, 0))
     }
@@ -206,7 +206,7 @@ impl<'a> Design<'a> {
             Some(item) => item
                 .fields
                 .iter()
-                .map(|f| (if f.id.is_mandatory() { f.id.canonical_name().to_uppercase() } else { f.display_name() }, f.text.text.clone()))
+                .map(|f| (if f.id.is_mandatory() { f.id.canonical_name().to_uppercase() } else { f.display_name().into_owned() }, f.text.text.clone()))
                 .collect(),
             None => {
                 let info = &self.sheets[sheet];

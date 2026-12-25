@@ -421,7 +421,7 @@ impl EdaShape {
 
     pub fn shortened_bezier_points(&self, line_width: i32, max_error: i32) -> Option<([V2; 4], Vec<V2>)> {
         let curve = self.shortened_bezier(line_width, max_error)?;
-        let points = bezier::flatten(curve.0.iter().map(|p| crate::font::geometry::V2D::new(p.x, p.y)).collect(), max_error.max(1) as f64);
+        let points = bezier::cubic_poly(curve.0, f64::from(max_error.max(1)));
         Some((curve.0.map(to_v2), points.into_iter().map(|p| V2::new(p.x as i32, p.y as i32)).collect()))
     }
 

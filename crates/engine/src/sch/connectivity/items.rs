@@ -218,12 +218,13 @@ fn stacked_items(pin_name: &str) -> Option<Vec<StackedItem>> {
             items.push(StackedItem::Literal(unescape_stacked_pin_item(&part)));
             continue;
         };
-        let (start_prefix, start_value) = parse_alpha_numeric_pin(unescape_stacked_pin_item(&part[..dash]).trim());
-        let (end_prefix, end_value) = parse_alpha_numeric_pin(unescape_stacked_pin_item(&part[dash + 1..]).trim());
+        let (start, end) = (unescape_stacked_pin_item(&part[..dash]), unescape_stacked_pin_item(&part[dash + 1..]));
+        let (start_prefix, start_value) = parse_alpha_numeric_pin(start.trim());
+        let (end_prefix, end_value) = parse_alpha_numeric_pin(end.trim());
         if start_prefix != end_prefix || start_value == -1 || end_value == -1 || start_value > end_value {
             return None;
         }
-        items.push(StackedItem::Range(start_prefix, start_value, end_value));
+        items.push(StackedItem::Range(start_prefix.to_owned(), start_value, end_value));
     }
     (!items.is_empty()).then_some(items)
 }
@@ -315,15 +316,13 @@ fn unescape_stacked_pin_item(item: &[char]) -> String {
     out
 }
 
-fn parse_alpha_numeric_pin(number: &str) -> (String, i64) {
-    let chars: Vec<char> = number.chars().collect();
-    let digits = chars.iter().rev().take_while(|c| c.is_ascii_digit()).count();
-    if digits == 0 {
-        return (String::new(), -1);
+fn parse_alpha_numeric_pin(number: &str) -> (&str, i64) {
+    let prefix = number.trim_end_matches(|c: char| c.is_ascii_digit());
+    let digits = number.strip_prefix(prefix).unwrap_or("");
+    if digits.is_empty() {
+        return ("", -1);
     }
-    let prefix: String = chars[..chars.len() - digits].iter().collect();
-    let value: String = chars[chars.len() - digits..].iter().collect();
-    (prefix, value.parse::<i32>().map(i64::from).unwrap_or(-1))
+    (prefix, digits.parse::<i32>().map_or(-1, i64::from))
 }
 
 pub fn transform_coordinate(t: &Transform, p: V2) -> V2 {
@@ -436,8 +435,10 @@ pub fn build_items(d: &Design, wire_width: i32, bus_width: i32) -> ItemTable {
 }
 
 pub fn effective_pad_number(number: &str) -> String {
-    let (numbers, valid) = expand_stacked_pin_notation(number);
-    if valid && !numbers.is_empty() { numbers[0].clone() } else { number.to_string() }
+    match expand_stacked_pin_notation(number) {
+        (numbers, true) => numbers.into_iter().next().unwrap_or_default(),
+        _ => number.to_string(),
+    }
 }
 
 pub fn symbol_pins(table: &ItemTable, d: &Design, screen: usize, index: usize, symbol: &Symbol, sheet: usize) -> Vec<ItemId> {
@@ -474,13 +475,9 @@ pub fn default_net_name(table: &ItemTable, d: &Design, pin_id: ItemId, sheet: us
     let effective = pin.lib.as_ref().map_or(lib_shown_number, |lib| lib.effective_pad_number.as_str());
     let reference = d.symbol_ref(item.screen, symbol, sheet, false);
     if reference.ends_with('?') {
-        name.push_str(&reference);
-        name.push_str(&format!("-{:08x}", kiid_hash(&symbol.uuid) as u32));
-        let mut lib_number = lib_shown_number;
-        if effective != lib_shown_number && !effective.is_empty() {
-            lib_number = effective;
-        }
-        name.push_str(&format!("-Pad{lib_number})"));
+        let hash = kiid_hash(&symbol.uuid) & u64::from(u32::MAX);
+        let lib_number = if effective.is_empty() { lib_shown_number } else { effective };
+        name.push_str(&format!("{reference}-{hash:08x}-Pad{lib_number})"));
     } else if !lib_shown_name.is_empty() && lib_shown_name != lib_shown_number {
         name.push_str(&d.symbol_ref(item.screen, symbol, sheet, true));
         name.push('-');
@@ -508,6 +505,6 @@ pub fn kiid_hash(id: &Kiid) -> u64 {
         let x = x.wrapping_mul(0x7DF9_54AB);
         x ^ (x >> 16)
     };
-    let r = id.0.chunks_exact(4).fold(0u64, |r, word| hash_mix_mx(r.wrapping_add(u64::from(u32::from_le_bytes([word[0], word[1], word[2], word[3]])))));
+    let r = id.0.as_chunks().0.iter().fold(0u64, |r, &word| hash_mix_mx(r.wrapping_add(u64::from(u32::from_le_bytes(word)))));
     hash_mix_fmx(r)
 }

@@ -1,5 +1,6 @@
 // Port of KiCad 10.0.8 pcbnew/tools/pcb_selection_tool.cpp (unrouteSelected, unrouteSegment).
 
+use crate::pcb::board::indices;
 use crate::core::ReadScope;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -89,7 +90,7 @@ fn selected_plan(scope: &Scope, ids: &[Kiid]) -> Result<(Vec<ItemRef>, Vec<Kiid>
         match scope.find(id).ok_or_else(|| unknown(id))? {
             Candidate::Item(BoardRef::Footprint(footprint)) => {
                 let index = board.footprints.iter().position(|item| item.uuid == footprint.uuid).expect("a found footprint is on the board");
-                to_unroute.extend((0..footprint.pads.len()).map(|pad| ItemRef::Pad { footprint: index as u32, pad: pad as u32 }));
+                to_unroute.extend(indices(&footprint.pads).map(|pad| ItemRef::Pad { footprint: index as u32, pad }));
             }
             Candidate::Item(BoardRef::Generator(generator)) => {
                 push_unique(&mut to_delete, generator.uuid);
@@ -169,15 +170,6 @@ fn removal_order(scope: &Scope, selection: &Selection, mut to_delete: Vec<Kiid>)
     removed
 }
 
-fn remove_all(commit: &mut Commit, doomed: Vec<Kiid>) -> Result<(), CommandError> {
-    for id in doomed {
-        if commit.design().locate(DocId::Board, id).is_some() {
-            commit.remove(DocId::Board, id)?;
-        }
-    }
-    Ok(())
-}
-
 fn unroute_selected(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
     let doomed = {
         let mut filter = SelectionFilter::from_args(args)?;
@@ -189,7 +181,7 @@ fn unroute_selected(commit: &mut Commit, args: &Args) -> Result<(), CommandError
         select_all_connected_tracks(&scope, &mut selection, &start_items, StopCondition::StopAtPad)?;
         removal_order(&scope, &selection, to_delete)
     };
-    remove_all(commit, doomed)
+    commit.remove_present(DocId::Board, &doomed)
 }
 
 fn segment_plan(scope: &Scope, ids: &[Kiid]) -> Result<(Vec<ItemRef>, Vec<Kiid>), CommandError> {
@@ -235,11 +227,11 @@ fn unroute_segment(commit: &mut Commit, args: &Args) -> Result<(), CommandError>
         let scope = Scope::with_design(commit.design(), SelectionFilter::from_args(args)?, None)?;
         segment_outcome(&scope, args.ids("ids"))?.0
     };
-    remove_all(commit, doomed)
+    commit.remove_present(DocId::Board, &doomed)
 }
 
 fn unroute_segment_remainder(engine: &Engine, args: &Args) -> Result<Json, CommandError> {
     let scope = Scope::new(engine, args, None)?;
     let (_, kept) = segment_outcome(&scope, args.ids("ids"))?;
-    Ok(json!({ "ids": kept.iter().map(ToString::to_string).collect::<Vec<_>>() }))
+    Ok(json!({ "ids": kept }))
 }

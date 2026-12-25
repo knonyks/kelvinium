@@ -142,7 +142,7 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
                 match fields.iter_mut().find(|(name, _, _)| *name == field.display_name()) {
                     Some(entry) if key < entry.1 => (entry.1, entry.2) = (key, candidate),
                     Some(_) => {}
-                    None => fields.push((field.display_name(), key, candidate)),
+                    None => fields.push((field.display_name().into_owned(), key, candidate)),
                 }
             }
         }
@@ -153,9 +153,9 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
         let d = self.n.design;
         let (mut value, mut footprint, mut datasheet, mut description) = (String::new(), String::new(), String::new(), String::new());
         let mut fields: Vec<(String, String)> = Vec::new();
-        let set_field = |fields: &mut Vec<(String, String)>, name: String, text: String| match fields.iter_mut().find(|(n, _)| *n == name) {
+        let set_field = |fields: &mut Vec<(String, String)>, name: &str, text: String| match fields.iter_mut().find(|(n, _)| *n == name) {
             Some(entry) => entry.1 = text,
-            None => fields.push((name, text)),
+            None => fields.push((name.to_owned(), text)),
         };
         let user_fields = |symbol: &'a Symbol| symbol.fields.iter().filter(|f| !f.id.is_mandatory() && !f.private).collect::<Vec<&Field>>();
         let multi_unit = self.lib_symbol(s).is_some_and(|lib| lib.unit_count > 1);
@@ -187,7 +187,7 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
                     let name = field.display_name();
                     let present = fields.iter().any(|(n, _)| *n == name);
                     if unit < min_unit || !present {
-                        set_field(&mut fields, name, self.shown(s2, &field.text.text, sheet));
+                        set_field(&mut fields, &name, self.shown(s2, &field.text.text, sheet));
                     }
                 }
                 min_unit = min_unit.min(unit);
@@ -199,7 +199,7 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
             datasheet = self.mandatory_shown(s, FieldId::Datasheet, sheet);
             description = self.mandatory_shown(s, FieldId::Description, sheet);
             for field in user_fields(symbol) {
-                set_field(&mut fields, field.display_name(), self.field_shown(s, field, sheet));
+                set_field(&mut fields, &field.display_name(), self.field_shown(s, field, sheet));
             }
         }
         set_field(&mut fields, FieldId::Footprint.canonical_name(), footprint.clone());
@@ -268,7 +268,7 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
                 libsource.attr("description", &lib_description);
                 for field in symbol.fields.iter().filter(|f| !f.id.is_mandatory() && !f.private) {
                     comp.add(XNode::new("property", ""))
-                        .attr("name", &field.canonical_name(FieldParent::Symbol))
+                        .attr("name", field.canonical_name(FieldParent::Symbol))
                         .attr("value", &self.field_shown(s, field, sheet));
                 }
                 for (name, value) in self.n.sheet_fields(sheet) {
@@ -297,7 +297,7 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
                     }
                 }
                 if !variant_names.is_empty() && (!rc1 || ctl & GNL_OPT_KICAD != 0) {
-                    self.add_symbol_variants(comp, s, sheet, &variant_names);
+                    self.add_symbol_variants(comp, s, sheet, variant_names);
                 }
                 if let Some(lib) = lib {
                     if !lib.keywords.is_empty() {
@@ -424,7 +424,7 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
             if let Some(variant) = variant.filter(|v| !v.fields.is_empty() || v.symbol_override.is_some()) {
                 let base_of = |name: &str| symbol.fields.iter().find(|f| f.display_name() == name).map(|f| f.text.text.clone());
                 let alternate = variant.symbol_override.iter().flat_map(|_| {
-                    let resolved = symbol.fields.iter().map(|f| f.display_name()).filter(|name| !variant.fields.contains_key(name)).filter_map(|name| Some((variant.field(&name)?.clone(), name)));
+                    let resolved = symbol.fields.iter().map(|f| f.display_name().into_owned()).filter(|name| !variant.fields.contains_key(name)).filter_map(|name| Some((variant.field(&name)?.clone(), name)));
                     let own = variant.alternate.iter().flatten().filter(|(name, _)| base_of(name).is_none() && !variant.fields.contains_key(name)).map(|(name, text)| (text.clone(), name.clone()));
                     resolved.collect::<Vec<_>>().into_iter().chain(own.collect::<Vec<_>>())
                 });
@@ -657,7 +657,7 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
             }
             let xfields = part.add(XNode::new("fields", ""));
             for field in lib.ordered_fields() {
-                xfields.add(XNode::new("field", &field.text.text)).attr("name", &field.canonical_name(FieldParent::LibSymbol));
+                xfields.add(XNode::new("field", &field.text.text)).attr("name", field.canonical_name(FieldParent::LibSymbol));
             }
             let mut pins: Vec<&Pin> = lib_pins(lib, 0);
             std_sort::sort_by(&mut pins, |a, b| str_num_cmp_ignore_case(&a.number, &b.number).is_lt());

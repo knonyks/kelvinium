@@ -12,6 +12,7 @@ export const PAGES = [
   { file: 'window.md', slug: 'window', label: 'The window', sub: 'Views, split view, search' },
   { file: 'schematic.md', slug: 'schematic', label: 'Schematic editing', sub: 'Place, wire, annotate' },
   { file: 'board.md', slug: 'board', label: 'Board and routing', sub: 'Place, route, fill, tune' },
+  { file: '3d.md', slug: '3d', label: '3D view', sub: 'Studio stills and lighting' },
   { file: 'checks.md', slug: 'checks', label: 'Checks', sub: 'DRC, ERC and parity' },
   { file: 'fabrication.md', slug: 'fabrication', label: 'Fabrication output', sub: 'Gerbers, fab bundle, 3D' },
   { file: 'ai.md', slug: 'ai', label: 'Working with AI', sub: 'Agent bar, MCP, command line' },
@@ -98,6 +99,8 @@ const searchCopy = {
     'Build a schematic in Kelvin. Place symbols, connect wires and buses, label nets, annotate parts and run electrical rule checks.'],
   board: ['PCB layout and routing | Kelvin manual',
     'Place footprints, route tracks, tune lengths and fill copper zones. Learn when to use interactive routing and how to review an autorouter preview.'],
+  '3d': ['PCB 3D viewer and studio stills | Kelvin manual',
+    'View a board in 3D, set the lighting and capture studio stills of the whole board or one chip, in the app or from the command line.'],
   checks: ['PCB design and electrical rule checks | Kelvin DRC and ERC',
     'Run DRC on a board or ERC on a schematic. Find violations on the canvas and compare results with KiCad before you send a design to fabrication.'],
   fabrication: ['Gerber, drill and PCB fabrication files | Kelvin manual',
@@ -116,7 +119,7 @@ export function render(page) {
   const source = readFileSync(join(SOURCE, page.file), 'utf8');
   const [title, description] = searchCopy[page.slug];
   return renderDocument(source, title, description, `docs/manual/${page.file}`,
-    `https://raw.githubusercontent.com/hridaya423/kelvin/main/docs/manual/${page.file}`);
+    `${hrefOf(page.slug)}index.md`);
 }
 
 export function renderDocument(source, title, description, file, alternate) {
@@ -154,7 +157,7 @@ export function build() {
   const ids = new Map(PAGES.map((p) => [hrefOf(p.slug), new Set([...files.get(join('manual', p.slug, 'index.html')).matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))]));
   for (const page of PAGES) {
     const html = files.get(join('manual', page.slug, 'index.html'));
-    for (const [, target, anchor] of html.matchAll(/href="(\/manual\/[^"#]*|)(?:#([^"]*))?"/g)) {
+    for (const [, target, anchor] of html.matchAll(/<a href="(\/manual\/[^"#]*|)(?:#([^"]*))?"/g)) {
       const at = target || hrefOf(page.slug);
       if (!ids.has(at)) throw new Error(`manual: ${page.file} links to ${at}, which is no page`);
       if (anchor && !ids.get(at).has(anchor)) throw new Error(`manual: ${page.file} links to ${at}#${anchor}, which is no heading`);

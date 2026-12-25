@@ -1,7 +1,9 @@
 // Port of KiCad 10.0.8 pcbnew/drc/drc_rtree.h.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::Arc;
+
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use rayon::prelude::*;
 
@@ -326,7 +328,7 @@ impl DrcRtree {
         bbox.inflate_by(max_clearance);
         let (min, max) = rect(&bbox);
         let mut collision = false;
-        let mut resolved: HashMap<ItemId, Option<i32>> = HashMap::new();
+        let mut resolved: FxHashMap<ItemId, Option<i32>> = FxHashMap::default();
         self.search(layer, min, max, |entry| {
             let clearance = *resolved.entry(entry.parent).or_insert_with(|| resolver(entry.parent));
             let Some(clearance) = clearance else { return true };
@@ -350,8 +352,8 @@ impl DrcRtree {
         mut visitor: Option<&mut dyn FnMut(ItemId) -> bool>,
         clearance: i32,
     ) -> i32 {
-        let mut colliding: HashSet<ItemId> = HashSet::new();
-        let mut filtered_out: HashMap<ItemId, bool> = HashMap::new();
+        let mut colliding: FxHashSet<ItemId> = FxHashSet::default();
+        let mut filtered_out: FxHashMap<ItemId, bool> = FxHashMap::default();
         let mut bbox = board.bounding_box(ref_item);
         bbox.inflate_by(clearance);
         let (min, max) = rect(&bbox);
@@ -422,42 +424,6 @@ impl DrcRtree {
             true
         });
         found
-    }
-
-    pub fn query_colliding_pairs<C>(
-        &self,
-        context: &mut C,
-        ref_tree: &DrcRtree,
-        layer_pairs: &[LayerPair],
-        mut visitor: impl FnMut(&mut C, &LayerPair, &ItemWithShape, &ItemWithShape, &mut bool) -> bool,
-        max_clearance: i32,
-        mut progress_reporter: impl FnMut(&mut C, usize, usize) -> bool,
-    ) {
-        let pairs = self.colliding_pair_candidates(ref_tree, layer_pairs, max_clearance);
-        let mut colliding: HashSet<(ItemId, ItemId)> = HashSet::new();
-        let count = pairs.len();
-        for (done, (pair, ref_index, test_index)) in pairs.into_iter().enumerate() {
-            if !progress_reporter(context, done, count) {
-                break;
-            }
-            let ref_entry = &ref_tree.items[ref_index as usize];
-            let test_entry = &self.items[test_index as usize];
-            let key = if ref_entry.parent <= test_entry.parent {
-                (ref_entry.parent, test_entry.parent)
-            } else {
-                (test_entry.parent, ref_entry.parent)
-            };
-            if colliding.contains(&key) {
-                continue;
-            }
-            let mut collision = false;
-            if !visitor(context, &pair, ref_entry, test_entry, &mut collision) {
-                break;
-            }
-            if collision {
-                colliding.insert(key);
-            }
-        }
     }
 
     pub fn colliding_pair_candidates(&self, ref_tree: &DrcRtree, layer_pairs: &[LayerPair], max_clearance: i32) -> Vec<(LayerPair, u32, u32)> {

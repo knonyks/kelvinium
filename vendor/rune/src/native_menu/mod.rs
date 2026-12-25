@@ -3,7 +3,7 @@
 //! holds the key window's items and they act in it. Default AppKit/winit items are preserved.
 //! Other native platforms return Unsupported; headless scripts use the same item lookup and
 //! action dispatch on every platform.
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, Weak, atomic::{AtomicBool, Ordering::Relaxed}};
 use crate::machine::{Attempt, Seq};
 use crate::{App, AppHandle, Shortcut, Tx, app::Shared};
 
@@ -25,6 +25,27 @@ pub(crate) use default_macos::{ensure as ensure_default_menu, promote as promote
 pub(crate) use standard_macos::install as install_standard_menus;
 #[cfg(target_os = "macos")]
 pub(crate) use key_equivalent::set_key_equivalent;
+
+static UNDO: AtomicBool = AtomicBool::new(true);
+static REDO: AtomicBool = AtomicBool::new(true);
+static TYPING: AtomicBool = AtomicBool::new(false);
+
+/// Whether the macOS menu bar's standard Undo and Redo are enabled, for the whole process; both
+/// are until an app says otherwise. AppKit asks when a menu opens. While a text field has the
+/// keyboard both stay enabled, and ⌘Z and ⇧⌘Z reach the window's handlers either way. Nothing
+/// on other platforms.
+pub fn set_undo_menu(undo: bool, redo: bool) {
+    UNDO.store(undo, Relaxed);
+    REDO.store(redo, Relaxed);
+}
+
+/// The window host, each frame of the window with the keyboard: whether a text field has it.
+pub(crate) fn note_typing(typing: bool) { TYPING.store(typing, Relaxed); }
+
+#[cfg(target_os = "macos")]
+fn offers(role: standard::Role, by_command_key: bool) -> bool {
+    standard::offered(role, UNDO.load(Relaxed), REDO.load(Relaxed), TYPING.load(Relaxed), by_command_key)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Location { App, Path(Vec<String>), Dock }

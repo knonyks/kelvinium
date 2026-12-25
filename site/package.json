@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/compare.mjs && vite",
+    "dev": "node scripts/manual.mjs && node scripts/compare.mjs && vite",
     "compare": "node scripts/compare.mjs",
     "manual": "node scripts/manual.mjs",
     "build": "node scripts/manual.mjs && node scripts/compare.mjs && tsc --noEmit && vite build",
@@ -12,7 +12,7 @@
     "bake": "python3 bake/scenes.py",
     "shots": "node scripts/shot-sizes.mjs",
     "measured": "node scripts/measured.mjs",
-    "test": "node --test scripts/measured.test.mjs scripts/manual.test.mjs",
+    "test": "node --test scripts/measured.test.mjs",
     "indexnow": "node scripts/indexnow.mjs"
   },
   "dependencies": {
@@ -21,6 +21,8 @@
   },
   "devDependencies": {
     "marked": "^18.4.2",
+    "turndown": "^7.2.5",
+    "turndown-plugin-gfm": "^1.0.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"
   }

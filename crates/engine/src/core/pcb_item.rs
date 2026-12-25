@@ -169,7 +169,7 @@ pub fn move_item(item: &mut BoardItem, delta: V2) {
 
 pub(crate) fn pad_owner(design: &super::design::Design, id: Kiid) -> Option<Kiid> {
     design.board.as_ref()?;
-    design.board_items().find_map(|(_, item)| match item {
+    design.holders_of(id).find_map(|item| match item {
         BoardRef::Footprint(footprint) if footprint.pads.iter().any(|pad| pad.uuid == id) => Some(footprint.uuid),
         _ => None,
     })

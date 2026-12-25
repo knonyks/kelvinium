@@ -1,14 +1,17 @@
 // Port of KiCad 10.0.8 pcbnew/tools/position_relative_tool.cpp (PositionRelative: the anchor of the selection; RelativeItemSelectionMove; moveSelectionBy) with the reference of pcbnew/dialogs/dialog_position_relative.cpp (getAnchorPos).
 
+use std::collections::HashSet;
+
 use crate::geom::V2;
 use crate::kiid::Kiid;
 
 use super::args::{ArgDef, ArgKind, Args};
 use super::commands::CommandDef;
 use super::commit::Commit;
-use super::design::Design;
+use super::design::{Design, DocId};
 use super::pcb_align::refuse_locked;
 use super::pcb_edit::expanded;
+use super::pcb_item::{BoardRef, pad_owner};
 use super::pcb_swap::position;
 use super::CommandError;
 
@@ -58,11 +61,15 @@ enum Kind {
 }
 
 fn entry(design: &Design, id: Kiid) -> Result<(Kind, V2), CommandError> {
-    let board = design.pcb();
-    if let Some(footprint) = board.footprints.iter().find(|footprint| footprint.uuid == id) {
+    if let Some(slot) = design.locate(DocId::Board, id)
+        && let BoardRef::Footprint(footprint) = design.board_ref(slot)
+    {
         return Ok((Kind::Footprint, footprint.pos));
     }
-    if let Some(pad) = board.footprints.iter().flat_map(|footprint| footprint.pads.iter()).find(|pad| pad.uuid == id) {
+    if let Some(pad) = design.holders_of(id).find_map(|item| match item {
+        BoardRef::Footprint(footprint) => footprint.pads.iter().find(|pad| pad.uuid == id),
+        _ => None,
+    }) {
         return Ok((Kind::Pad, pad.pos));
     }
     Ok((Kind::Other, position(design, id)?))
@@ -94,22 +101,22 @@ fn position_relative(commit: &mut Commit, args: &Args) -> Result<(), CommandErro
     let design = commit.design();
     let reference = match args.opt_text("reference").unwrap_or("grid_origin") {
         "item" => {
-            let id = args.opt_id("reference_item").ok_or_else(|| CommandError::argument("reference_item", "Give the reference item.".to_string()))?;
+            let id = args.opt_id("reference_item").ok_or_else(|| CommandError::bad_argument("reference_item", "Give the reference item."))?;
             entry(design, id)?.1
         }
         "point" => match (args.opt_length("reference_x"), args.opt_length("reference_y")) {
-            (Some(x), Some(y)) => design.offset(super::design::DocId::Board, i64::from(x), i64::from(y))?,
-            _ => return Err(CommandError::argument("reference_x", "Give the x and y of the reference point.".to_string())),
+            (Some(x), Some(y)) => design.offset(DocId::Board, i64::from(x), i64::from(y))?,
+            _ => return Err(CommandError::bad_argument("reference_x", "Give the x and y of the reference point.")),
         },
         _ => design.pcb().design.grid_origin,
     };
-    let offset = design.offset(super::design::DocId::Board, i64::from(args.length("dx")), i64::from(args.length("dy")))?;
+    let offset = design.offset(DocId::Board, i64::from(args.length("dx")), i64::from(args.length("dy")))?;
     let anchor = selection_anchor(design, &ids)?;
     let translation = V2::new(
         i32::try_from(i64::from(reference.x) + i64::from(offset.x) - i64::from(anchor.x))
-            .map_err(|_| CommandError::argument("dx", "the item would leave the board range of about 1 m; move it less".to_string()))?,
+            .map_err(|_| CommandError::bad_argument("dx", "the item would leave the board range of about 1 m; move it less"))?,
         i32::try_from(i64::from(reference.y) + i64::from(offset.y) - i64::from(anchor.y))
-            .map_err(|_| CommandError::argument("dy", "the item would leave the board range of about 1 m; move it less".to_string()))?,
+            .map_err(|_| CommandError::bad_argument("dy", "the item would leave the board range of about 1 m; move it less"))?,
     );
     translate(commit, &ids, translation)
 }
@@ -119,26 +126,21 @@ fn offset(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
     if ids.is_empty() {
         return Err(CommandError::Refused("no item to move".to_string()));
     }
-    let translation = commit.design().offset(super::design::DocId::Board, i64::from(args.length("dx")), i64::from(args.length("dy")))?;
+    let translation = commit.design().offset(DocId::Board, i64::from(args.length("dx")), i64::from(args.length("dy")))?;
     translate(commit, &ids, translation)
 }
 
 fn translate(commit: &mut Commit, ids: &[Kiid], translation: V2) -> Result<(), CommandError> {
     let design = commit.design();
-    let mut moved: Vec<Kiid> = Vec::new();
-    for id in ids {
-        let promoted = design.pcb().footprints.iter().find(|footprint| footprint.pads.iter().any(|pad| pad.uuid == *id)).map_or(*id, |footprint| footprint.uuid);
-        if !moved.contains(&promoted) {
-            moved.push(promoted);
-        }
-    }
+    let mut seen = HashSet::new();
+    let moved: Vec<Kiid> = ids.iter().map(|&id| pad_owner(design, id).unwrap_or(id)).filter(|&id| seen.insert(id)).collect();
     refuse_locked(commit, &moved)?;
     if translation == V2::default() {
         return Ok(());
     }
     for id in moved {
         for member in expanded(commit, &[id])? {
-            commit.translate(super::design::DocId::Board, member, translation)?;
+            commit.translate(DocId::Board, member, translation)?;
         }
     }
     Ok(())

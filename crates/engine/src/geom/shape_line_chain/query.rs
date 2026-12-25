@@ -20,6 +20,12 @@ struct SegExtent {
     seg_idx: i32,
 }
 
+struct ShapeSpan {
+    start: i32,
+    arc: isize,
+    bbox: Box2IMinMax,
+}
+
 impl LineChainBase for ShapeLineChain {
     fn get_point(&self, index: i32) -> V2 {
         self.cpoint(index)
@@ -92,13 +98,13 @@ impl LineChainBase for ShapeLineChain {
                 if actual.is_none() {
                     return true;
                 }
-                if (dist as i64) < closest_dist {
-                    closest_dist = dist as i64;
+                if i64::from(dist) < closest_dist {
+                    closest_dist = i64::from(dist);
                     nearest = pos;
                 }
             }
         }
-        if closest_dist == 0 || closest_dist < clearance as i64 {
+        if closest_dist == 0 || closest_dist < i64::from(clearance) {
             if let Some(l) = location {
                 *l = nearest;
             }
@@ -184,8 +190,8 @@ impl ShapeLineChain {
                     continue;
                 }
                 let mut dist = (cb.center.to_v2l() - ca.center.to_v2l()).euclidean_norm();
-                dist -= ca.radius as i64;
-                dist -= cb.radius as i64;
+                dist -= i64::from(ca.radius);
+                dist -= i64::from(cb.radius);
                 pairs_to_test.push((dist, ia, ib));
             }
         }
@@ -369,18 +375,21 @@ impl ShapeLineChain {
             let pb = their_pts[if i + 1 < their_pt_count { i as usize + 1 } else { 0 }];
             their_segs.push(Seg::with_index(pa, pb, i));
         }
-        let mut sorted: Vec<SegExtent> = their_segs
-            .iter()
-            .enumerate()
-            .map(|(i, s)| SegExtent {
-                min_x: s.a.x.min(s.b.x),
-                max_x: s.a.x.max(s.b.x),
-                min_y: s.a.y.min(s.b.y),
-                max_y: s.a.y.max(s.b.y),
-                seg_idx: i as i32,
-            })
-            .collect();
-        sort_by(&mut sorted, |a, b| a.min_x < b.min_x);
+        let extent = |(i, s): (usize, &Seg)| SegExtent {
+            min_x: s.a.x.min(s.b.x),
+            max_x: s.a.x.max(s.b.x),
+            min_y: s.a.y.min(s.b.y),
+            max_y: s.a.y.max(s.b.y),
+            seg_idx: i as i32,
+        };
+        let ours = self.bbox(0);
+        let near = |e: &SegExtent| e.max_x >= ours.left() && e.min_x <= ours.right() && e.max_y >= ours.top() && e.min_y <= ours.bottom();
+        let mut sorted: Vec<SegExtent> = their_segs.iter().enumerate().map(extent).filter(near).collect();
+        sorted.sort_unstable_by_key(|e| e.min_x);
+        if sorted.windows(2).any(|pair| pair[0].min_x == pair[1].min_x) {
+            sorted = their_segs.iter().enumerate().map(extent).collect();
+            sort_by(&mut sorted, |a, b| a.min_x < b.min_x);
+        }
         for s1 in 0..our_seg_count {
             let a1 = self.points[s1 as usize];
             let b1 = self.points[if s1 + 1 < our_pt_count { s1 as usize + 1 } else { 0 }];
@@ -508,6 +517,15 @@ impl ShapeLineChain {
             return None;
         }
         let end_idx = |i: i32| if i + 1 < pt_count { i + 1 } else { 0 };
+        const RUN: usize = 8;
+        let runs: Vec<Box2IMinMax> = (0..seg_count as usize)
+            .step_by(RUN)
+            .map(|first| {
+                let mut run = Box2IMinMax::from_point(self.points[first]);
+                (first..(first + RUN).min(seg_count as usize)).for_each(|i| run.merge(self.points[end_idx(i as i32) as usize]));
+                run
+            })
+            .collect();
         for s1 in 0..seg_count {
             let a1 = self.points[s1 as usize];
             let b1 = self.points[end_idx(s1) as usize];
@@ -515,7 +533,16 @@ impl ShapeLineChain {
             let s1_max_x = a1.x.max(b1.x).wrapping_add(2);
             let s1_min_y = a1.y.min(b1.y).wrapping_sub(2);
             let s1_max_y = a1.y.max(b1.y).wrapping_add(2);
-            for s2 in s1 + 1..seg_count {
+            let mut s2 = s1;
+            while s2 + 1 < seg_count {
+                s2 += 1;
+                if s2 as usize % RUN == 0 {
+                    let run = &runs[s2 as usize / RUN];
+                    if s1_max_x < run.left || run.right < s1_min_x || s1_max_y < run.top || run.bottom < s1_min_y {
+                        s2 += RUN as i32 - 1;
+                        continue;
+                    }
+                }
                 let a2 = self.points[s2 as usize];
                 let b2 = self.points[end_idx(s2) as usize];
                 let s2_min_x = a2.x.min(b2.x);
@@ -542,7 +569,10 @@ impl ShapeLineChain {
         None
     }
 
-    pub fn self_intersecting_with_arcs(&self) -> Option<Intersection> {
+    fn intersect_shapes(&self, k1: &ShapeSpan, k2: &ShapeSpan) -> Option<Intersection> {
+        if !k1.bbox.intersects(&k2.bbox) {
+            return None;
+        }
         let points_close = |p1: V2, p2: V2| (p1.to_v2d() - p2.to_v2d()).squared_euclidean_norm() <= 2.0;
         let collide_arc_seg = |arc: &ShapeArc, seg: &Seg, location: &mut V2| {
             let circle = Circle::new(arc.center(), arc.radius() as i32);
@@ -574,7 +604,7 @@ impl ShapeLineChain {
             }
             false
         };
-        let collide_seg_seg = |s1: i32, s2: i32, is: &mut Intersection| {
+        let collide_seg_seg = |s1: i32, s2: i32, location: &mut V2| {
             let seg1 = self.csegment(s1);
             let seg2 = self.csegment(s2);
             let (s2a, s2b) = (seg2.a, seg2.b);
@@ -586,54 +616,66 @@ impl ShapeLineChain {
                 seg1.intersect(&seg2, true, false)
             };
             if let Some(p) = hit {
-                is.index_our = s1;
-                is.index_their = s2;
-                is.p = p;
-                return true;
+                *location = p;
             }
-            false
+            hit.is_some()
         };
-        let mut is = Intersection::default();
-        let mut shape_cache: Vec<(i32, isize, Box2IMinMax)> = Vec::new();
+        let mut loc = V2::ZERO;
+        let hit = match (k1.arc == -1, k2.arc == -1) {
+            (true, true) => collide_seg_seg(k1.start, k2.start, &mut loc),
+            (false, true) => collide_arc_seg(self.arc(k1.arc as usize), &self.csegment(k2.start), &mut loc),
+            (true, false) => collide_arc_seg(self.arc(k2.arc as usize), &self.csegment(k1.start), &mut loc),
+            (false, false) => collide_arc_arc(self.arc(k1.arc as usize), self.arc(k2.arc as usize), &mut loc),
+        };
+        hit.then(|| Intersection { index_our: k1.start, index_their: k2.start, p: loc, ..Intersection::default() })
+    }
+
+    fn shape_spans(&self) -> Vec<ShapeSpan> {
+        let mut spans = Vec::new();
         let mut si = 0;
         while si != -1 {
-            let arci = self.arc_index(si as usize);
-            let bbox = if arci == -1 {
+            let arc = self.arc_index(si as usize);
+            let bbox = if arc == -1 {
                 Box2IMinMax::from_seg(&self.csegment(si))
             } else {
-                Box2IMinMax::from_arc(self.arc(arci as usize))
+                Box2IMinMax::from_arc(self.arc(arc as usize))
             };
-            shape_cache.push((si, arci, bbox));
+            spans.push(ShapeSpan { start: si, arc, bbox });
             si = self.next_shape(si);
         }
-        for sk1 in 0..shape_cache.len() {
-            for sk2 in sk1 + 1..shape_cache.len() {
-                let mut loc = V2::ZERO;
-                let k1 = shape_cache[sk1];
-                let k2 = shape_cache[sk2];
-                if !k1.2.intersects(&k2.2) {
-                    continue;
+        spans
+    }
+
+    pub fn self_intersecting_with_arcs(&self) -> Option<Intersection> {
+        const RUN: usize = 32;
+        let spans = self.shape_spans();
+        let runs: Vec<Box2IMinMax> = spans
+            .chunks(RUN)
+            .map(|run| {
+                let mut bbox = run[0].bbox;
+                for span in run {
+                    bbox.merge(V2::new(span.bbox.left, span.bbox.top));
+                    bbox.merge(V2::new(span.bbox.right, span.bbox.bottom));
                 }
-                let hit = match (k1.1 == -1, k2.1 == -1) {
-                    (true, true) => {
-                        if collide_seg_seg(k1.0, k2.0, &mut is) {
-                            return Some(is);
-                        }
-                        false
-                    }
-                    (false, true) => collide_arc_seg(self.arc(k1.1 as usize), &self.csegment(k2.0), &mut loc),
-                    (true, false) => collide_arc_seg(self.arc(k2.1 as usize), &self.csegment(k1.0), &mut loc),
-                    (false, false) => collide_arc_arc(self.arc(k1.1 as usize), self.arc(k2.1 as usize), &mut loc),
-                };
-                if hit {
-                    is.index_our = k1.0;
-                    is.index_their = k2.0;
-                    is.p = loc;
-                    return Some(is);
-                }
-            }
-        }
-        None
+                bbox
+            })
+            .collect();
+        spans.iter().enumerate().find_map(|(index, k1)| {
+            let near = |k2: &ShapeSpan| self.intersect_shapes(k1, k2);
+            let next_run = (index + 1).next_multiple_of(RUN).min(spans.len());
+            spans[index + 1..next_run].iter().find_map(near).or_else(|| {
+                (next_run / RUN..runs.len())
+                    .filter(|&run| next_run < spans.len() && k1.bbox.intersects(&runs[run]))
+                    .find_map(|run| spans[run * RUN..((run + 1) * RUN).min(spans.len())].iter().find_map(near))
+            })
+        })
+    }
+
+    pub fn arc_intersects_rest(&self, arc: usize) -> bool {
+        let spans = self.shape_spans();
+        let Some(own) = spans.iter().position(|span| span.arc == arc as isize) else { return self.self_intersecting_with_arcs().is_some() };
+        spans[..own].iter().any(|span| self.intersect_shapes(span, &spans[own]).is_some())
+            || spans[own + 1..].iter().any(|span| self.intersect_shapes(&spans[own], span).is_some())
     }
 
     pub fn nearest_point(&self, p: V2, allow_internal_shape_points: bool) -> V2 {
@@ -720,8 +762,8 @@ impl ShapeLineChain {
             let centroid = |pts: &[V2]| {
                 let (mut sx, mut sy) = (0.0, 0.0);
                 for p in pts {
-                    sx += p.x as f64;
-                    sy += p.y as f64;
+                    sx += f64::from(p.x);
+                    sy += f64::from(p.y);
                 }
                 (sx / pts.len() as f64, sy / pts.len() as f64)
             };
@@ -729,7 +771,7 @@ impl ShapeLineChain {
             let mut b_verts = b.points.clone();
             let a_c = centroid(&a_verts);
             let b_c = centroid(&b_verts);
-            let angle = |c: (f64, f64), p: &V2| (p.y as f64 - c.1).atan2(p.x as f64 - c.0);
+            let angle = |c: (f64, f64), p: &V2| (f64::from(p.y) - c.1).atan2(f64::from(p.x) - c.0);
             sort_by(&mut a_verts, |p1, p2| angle(a_c, p1) < angle(a_c, p2));
             sort_by(&mut b_verts, |p1, p2| angle(b_c, p1) < angle(b_c, p2));
             return a_verts.iter().zip(&b_verts).all(|(p, q)| close(*p, *q));
@@ -797,8 +839,8 @@ impl ShapeLineChain {
         let size = self.points.len();
         let mut j = size.wrapping_sub(1);
         for i in 0..size {
-            area += (self.points[j].x as f64 + self.points[i].x as f64)
-                * (self.points[j].y as f64 - self.points[i].y as f64);
+            area += (f64::from(self.points[j].x) + f64::from(self.points[i].x))
+                * (f64::from(self.points[j].y) - f64::from(self.points[i].y));
             j = i;
         }
         if absolute { (area * 0.5).abs() } else { -area * 0.5 }

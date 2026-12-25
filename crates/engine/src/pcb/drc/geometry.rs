@@ -2,11 +2,14 @@
 // overrides of pcbnew/pad.cpp, pcbnew/pcb_track.cpp, pcbnew/pcb_shape.cpp, pcbnew/pcb_text.cpp, pcbnew/zone.cpp,
 // pcbnew/pcb_point.cpp and pcbnew/footprint.cpp, with FOOTPRINT::BuildCourtyardCaches.
 
+use std::borrow::Cow;
+
+use crate::pcb::board::indices;
 use crate::font::{Metrics, TextItem};
 use crate::geom::box2::Box2I;
 use crate::geom::convert_basic_shapes_to_polygon::{transform_arc_to_polygon, transform_circle_to_polygon, transform_oval_to_polygon};
 use crate::geom::corner_strategy::CornerStrategy;
-use crate::geom::shape::{ErrorLoc, Shape};
+use crate::geom::shape::{ErrorLoc, Shape, ShapeRef};
 use crate::geom::shape_compound::ShapeCompound;
 use crate::geom::shape_poly_set::{ShapePolySet, Threads};
 use crate::geom::shape_segment::ShapeSegment;
@@ -168,7 +171,7 @@ fn via_hole(via: &Via) -> ShapeSegment {
 impl ExprBoard<'_> {
     pub fn pad_shapes(&self, footprint: u32, pad: u32) -> &PadShapes {
         self.pad_shapes[footprint as usize][pad as usize]
-            .get_or_init(|| self.board.footprints[footprint as usize].pads[pad as usize].build_effective_shapes(self.design.max_error))
+            .get_or_init(|| self.board.pad(footprint, pad).build_effective_shapes(self.design.max_error))
     }
 
     pub fn zone_outline(&self, item: ItemId) -> std::sync::Arc<ShapePolySet> {
@@ -234,7 +237,7 @@ impl ExprBoard<'_> {
             ItemRef::Dimension(dimension) => dimension_bbox(board, item.parent_footprint().map(|fp| &*board.footprints[fp]), dimension),
             ItemRef::Target(target) => target_bbox(target),
             ItemRef::Barcode(barcode) => barcode.bounding_box(board, item.parent_footprint().map(|fp| &*board.footprints[fp])),
-            ItemRef::Point(point) => Box2I::by_center(point.pos, V2L::new(point.size as i64, point.size as i64)),
+            ItemRef::Point(point) => Box2I::by_center(point.pos, V2L::new(i64::from(point.size), i64::from(point.size))),
             _ => Box2I::default(),
         }
     }
@@ -250,8 +253,8 @@ impl ExprBoard<'_> {
         bbox.inflate_by(mm_to_iu(0.25));
         let mut texts: Vec<&Text> = Vec::new();
         let sided = !include_text && fp.side() != UNDEFINED_LAYER;
-        for (d, drawing) in fp.drawings.iter().enumerate() {
-            let item = ItemId::FpDrawing { footprint: index as u32, drawing: d as u32 };
+        for (d, drawing) in (0..).zip(fp.drawings.iter()) {
+            let item = ItemId::FpDrawing { footprint: index as u32, drawing: d };
             let layer = item.layer(board);
             if layer != UNDEFINED_LAYER && fp.private_layers.contains(layer) {
                 continue;
@@ -274,14 +277,14 @@ impl ExprBoard<'_> {
             }
             texts.push(&field.text);
         }
-        for pad in 0..fp.pads.len() as u32 {
+        for pad in indices(&fp.pads) {
             bbox.merge(&self.pad_shapes(index as u32, pad).bbox);
         }
         for zone in &fp.zones {
             bbox.merge(&zone_bbox(zone));
         }
         for point in &fp.points {
-            bbox.merge(&Box2I::by_center(point.pos, V2L::new(point.size as i64, point.size as i64)));
+            bbox.merge(&Box2I::by_center(point.pos, V2L::new(i64::from(point.size), i64::from(point.size))));
         }
         let no_draw_items = fp.drawings.is_empty() && fp.pads.is_empty() && fp.zones.is_empty();
         if !include_text && !no_draw_items {
@@ -366,7 +369,7 @@ impl ExprBoard<'_> {
     }
 
     fn pad_effective_shape(&self, footprint: u32, pad_index: u32, layer: PcbLayerId) -> Shape {
-        let pad = &self.board.footprints[footprint as usize].pads[pad_index as usize];
+        let pad = self.board.pad(footprint, pad_index);
         let shapes = self.pad_shapes(footprint, pad_index);
         let flash = pad.attribute != PadAttrib::Pth || flash_layer(self, ItemId::Pad { footprint, pad: pad_index }, layer);
         match pad.effective_shape(shapes, layer, flash, self.board) {
@@ -387,7 +390,7 @@ impl ExprBoard<'_> {
             return Shape::Compound(compound);
         }
         let fp = &self.board.footprints[index];
-        for pad in 0..fp.pads.len() as u32 {
+        for pad in indices(&fp.pads) {
             compound.add_shape(self.pad_effective_shape(index as u32, pad, layer));
         }
         for drawing in &fp.drawings {
@@ -461,19 +464,22 @@ impl ExprBoard<'_> {
 
     pub fn zone_fill_collides(&self, item: ItemId, layer: PcbLayerId, area_bbox: &Box2I, area_outline: &ShapePolySet) -> bool {
         let fill = self.zone_fill(item, layer);
-        for index in 0..fill.triangulated_poly_count() {
-            for tri in fill.triangulated_polygon(index as i32).tri_refs() {
-                let tri = crate::geom::shape::ShapeRef::Tri(tri);
-                if !tri.bbox(0).intersects(area_bbox) {
-                    continue;
-                }
-                let mut actual = 0;
-                if area_outline.collide_shape(tri, 0, Some(&mut actual), None) {
-                    return true;
-                }
-            }
+        let mut area = Cow::Borrowed(area_outline);
+        if !area.is_triangulation_up_to_date() {
+            area.to_mut().cache_triangulation_with(false, false, Threads::Caller);
         }
-        false
+        let area_triangles: Vec<(Box2I, ShapeRef)> = (0..area.triangulated_poly_count())
+            .flat_map(|index| area.triangulated_polygon(index as i32).tri_refs())
+            .map(|tri| (tri.bbox(1), ShapeRef::Tri(tri)))
+            .collect();
+        (0..fill.triangulated_poly_count()).flat_map(|index| fill.triangulated_polygon(index as i32).tri_refs()).any(|tri| {
+            let bbox = tri.bbox(0);
+            let tri = ShapeRef::Tri(tri);
+            bbox.intersects(area_bbox)
+                && area_triangles.iter().any(|(area_box, area_tri)| {
+                    area_box.intersects(&bbox) && tri.collide(area_tri, 0, Some(&mut 0), Some(&mut V2::default()))
+                })
+        })
     }
 
     pub fn zones_named(&self, pattern: &str) -> Vec<ItemId> {
@@ -484,11 +490,11 @@ impl ExprBoard<'_> {
         }
         let board = self.board;
         let matches = |zone: &Zone| crate::libeval::units::wild_compare_string(pattern, &zone.name, true);
-        let mut zones: Vec<ItemId> = (0..board.zones.len() as u32).filter(|&i| matches(&board.zones[i as usize])).map(ItemId::Zone).collect();
-        for (f, fp) in board.footprints.iter().enumerate() {
-            for (z, zone) in fp.zones.iter().enumerate() {
+        let mut zones: Vec<ItemId> = indices(&board.zones).filter(|&i| matches(board.zone(i))).map(ItemId::Zone).collect();
+        for (f, fp) in (0..).zip(board.footprints.iter()) {
+            for (z, zone) in (0..).zip(fp.zones.iter()) {
                 if matches(zone) {
-                    zones.push(ItemId::FpZone { footprint: f as u32, zone: z as u32 });
+                    zones.push(ItemId::FpZone { footprint: f, zone: z });
                 }
             }
         }

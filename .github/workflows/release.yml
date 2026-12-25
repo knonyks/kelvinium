@@ -27,6 +27,7 @@ env:
   KELVIN_OFFLINE: "1"
   KELVIN_REF: ${{ github.workspace }}/stock/ref
   KELVIN_KICAD_CONFIG: ${{ github.workspace }}/stock/config
+  KELVIN_ORACLE: ${{ github.workspace }}/stock/oracle
 
 jobs:
   tag:
@@ -55,8 +56,10 @@ jobs:
         with:
           persist-credentials: false
       - run: bash tools/release/ci-kicad.sh stock qa demos resources template api utils pcbnew/dialogs
+      - run: bash tools/release/ngspice-linux.sh stock/ngspice
       - name: Test
         env:
+          KELVIN_NGSPICE: ${{ github.workspace }}/stock/ngspice/lib/libngspice.so.0
           KICAD_STOCK_DATA_HOME: ${{ github.workspace }}/stock/kicad/share/kicad
         run: |
           exec &> >(tee -a "$RUNNER_TEMP/log")
@@ -103,9 +106,16 @@ jobs:
           exec &> >(tee -a "$RUNNER_TEMP/log")
           if [ "$RUNNER_OS" = Linux ]; then
             export OPENSSL_STATIC=1 OPENSSL_LIB_DIR=/usr/lib/x86_64-linux-gnu OPENSSL_INCLUDE_DIR=/usr/include
+            sudo fallocate -l 8G /mnt/link.swap
+            sudo chmod 600 /mnt/link.swap
+            sudo mkswap /mnt/link.swap
+            sudo swapon /mnt/link.swap
+            free -h
           fi
           rustup update stable --no-self-update
-          cargo +stable build --release --locked --bin kelvin-app --bin kelvin --bin kelvin-launcher --bin kelvin-cli-launcher --bin xtask
+          for bin in kelvin-app kelvin kelvin-launcher kelvin-cli-launcher xtask; do # one at a time: two fat LTO links do not fit in the runner's memory
+            cargo +stable build --release --locked --bin "$bin"
+          done
       - name: Package and check
         run: |
           exec &> >(tee -a "$RUNNER_TEMP/log")

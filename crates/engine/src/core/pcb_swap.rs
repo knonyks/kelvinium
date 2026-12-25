@@ -14,7 +14,7 @@ use super::args::{ArgDef, ArgKind, Args};
 use super::commands::CommandDef;
 use super::commit::Commit;
 use super::design::{Design, DocId, Item};
-use super::pcb_align::{Children, hierarchy, refuse_locked, top_items};
+use super::pcb_align::{Children, hierarchy, refuse_locked};
 use super::pcb_item::{self, BoardItem, BoardRef};
 use super::pcb_property::{get_property, set_property};
 use super::pcb_select::group_bbox;
@@ -38,11 +38,10 @@ pub(super) const SWAP: CommandDef = CommandDef {
 };
 
 pub(super) fn position(design: &Design, id: Kiid) -> Result<V2, CommandError> {
-    let items = top_items(design);
-    let item = items.get(&id).copied().ok_or(CommandError::UnknownItem(id))?;
+    let item = design.top_item(id).ok_or(CommandError::UnknownItem(id))?;
     let position = match item {
         BoardRef::Track(BoardTrack::Track(track)) => Some(track.mid.map_or(track.start, |mid| calc_arc_center(track.start, mid, track.end))),
-        BoardRef::Group(group) => group_bbox(design.pcb(), &|id| items.get(&id).copied(), &group.members).map(|bbox| bbox.centre()),
+        BoardRef::Group(group) => group_bbox(design.pcb(), &|id| design.top_item(id), &group.members).map(|bbox| bbox.centre()),
         BoardRef::Generator(_) => None,
         _ => pcb_item::position(item),
     };
@@ -111,8 +110,7 @@ fn swap_pair(commit: &mut Commit, context: &FlipContext, a: Kiid, b: Kiid) -> Re
         }
         return Ok(());
     }
-    let items = top_items(design);
-    let (Some(&a_item), Some(&b_item)) = (items.get(&a), items.get(&b)) else { return Err(CommandError::UnknownItem(a)) };
+    let (Some(a_item), Some(b_item)) = (design.top_item(a), design.top_item(b)) else { return Err(CommandError::UnknownItem(a)) };
     if !same_type(a_item, b_item) || matches!(a_item, BoardRef::Group(_)) {
         return Ok(());
     }
@@ -135,11 +133,10 @@ fn swap_pair(commit: &mut Commit, context: &FlipContext, a: Kiid, b: Kiid) -> Re
 fn swap(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
     let design = commit.design();
     let mut ids = hierarchy(design, args.ids("ids"), Children::PromotePads)?;
-    let items = top_items(design);
-    ids.retain(|id| !matches!(items.get(id), Some(BoardRef::Track(BoardTrack::Track(track))) if track.mid.is_none()));
+    ids.retain(|&id| !matches!(design.top_item(id), Some(BoardRef::Track(BoardTrack::Track(track))) if track.mid.is_none()));
     refuse_locked(commit, &ids)?;
     if ids.len() < 2 {
-        return Err(CommandError::argument("ids", "a swap needs two items that are not straight tracks".to_string()));
+        return Err(CommandError::bad_argument("ids", "a swap needs two items that are not straight tracks"));
     }
     let context = FlipContext::new(commit.design().pcb());
     for pair in ids.windows(2) {

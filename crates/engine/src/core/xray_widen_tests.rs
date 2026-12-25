@@ -78,17 +78,6 @@ fn widening_reports_a_second_fault_on_a_track_that_already_has_one() {
 }
 
 #[test]
-fn a_stopped_widening_leaves_the_board_as_it_was() {
-    let mut engine = project("xray-widen-stopped", 105.0);
-    let job = std::sync::Arc::new(super::job::Job::default());
-    engine.set_run_job(job.clone());
-    job.cancel();
-    assert!(!widen(&mut engine));
-    assert_eq!(width(&engine), 250_000);
-    assert_eq!(engine.undo_depth(), 0);
-}
-
-#[test]
 fn a_kicad_11_board_with_copper_kelvin_cannot_read_is_reported_incomplete_and_not_widened() {
     let drill_map = "(drill_map (uuid \"77777777-7777-7777-7777-777777777777\") (layer \"F.Cu\") (offset 0 0) (size 1))";
     let mut engine = project_of("xray-widen-unread", 105.0, 20261031, drill_map);

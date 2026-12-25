@@ -9,6 +9,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::import::common::wx_log::WxLog;
+use crate::io_error::IoError;
 use crate::pcb::board::Board;
 
 const SNIFFED_BYTES: usize = 4096;
@@ -25,7 +26,7 @@ pub fn can_read_board(path: &Path) -> bool {
     parser::sniff(&decode(&bytes[..bytes.len().min(SNIFFED_BYTES)]))
 }
 
-pub fn load_board_file(path: &Path, log: &mut WxLog) -> Result<Board, String> {
+pub fn load_board_file(path: &Path, log: &mut WxLog) -> Result<Board, IoError> {
     let bytes = fs::read(path).map_err(|_| format!("Could not read file '{}'.", path.display()))?;
     let data = parser::parse(&decode(&bytes), log).ok_or_else(|| format!("'{}' is not a valid Protel Autotrax file.", path.display()))?;
     Ok(board::build_board(&data, log))

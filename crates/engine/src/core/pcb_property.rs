@@ -167,11 +167,7 @@ fn owner(design: &super::design::Design, id: Kiid) -> Result<Kiid, CommandError>
             _ => Err(CommandError::Refused(format!("{id} is not a board item"))),
         };
     }
-    design
-        .board_items()
-        .find(|(_, item)| pcb_item::ids(*item).contains(&id))
-        .map(|(_, item)| item.uuid())
-        .ok_or(CommandError::UnknownItem(id))
+    design.holders_of(id).next().map(|item| item.uuid()).ok_or(CommandError::UnknownItem(id))
 }
 
 fn top_item(design: &super::design::Design, id: Kiid) -> Result<BoardItem, CommandError> {
@@ -252,7 +248,7 @@ fn value_from_json(board: &Board, kind: ValueKind, limit: Option<LayerLimit>, js
                 Choices::Fixed(list) => list.iter().find(|(_, label)| label.eq_ignore_ascii_case(text)).map(|(code, _)| *code),
                 Choices::AllLayers => layer_by_name(board, text).filter(|&layer| within_limit(board, limit, layer)).map(|layer| layer.0),
                 Choices::FootprintLayers => layer_by_name(board, text).filter(|&layer| layer == F_CU || layer == B_CU).map(|layer| layer.0),
-                Choices::Nets => board.find_net_by_name(text),
+                Choices::Nets => super::pcb_net_query::named_net(board, text),
                 Choices::Dynamic => None,
             };
             Value::Enum(code.ok_or_else(|| format!("{text:?} is not a choice of this property"))?)
@@ -424,7 +420,7 @@ pub(super) fn get_property(design: &super::design::Design, id: Kiid, name: &str)
 }
 
 pub(super) fn is_locked(design: &super::design::Design, id: Kiid) -> Result<bool, CommandError> {
-    let footprint = design.pcb().footprints.iter().any(|footprint| footprint.uuid == id);
+    let footprint = design.locate(DocId::Board, id).is_some_and(|slot| matches!(design.board_ref(slot), BoardRef::Footprint(_)));
     if !footprint
         && let Some(group) = design.parent_group(DocId::Board, id)
         && is_locked(design, group)?

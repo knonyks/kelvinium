@@ -11,6 +11,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::io_error::IoError;
 use crate::pcb::board::Board;
 use crate::pcb::footprint::Footprint;
 
@@ -32,7 +33,7 @@ pub fn can_read_board(path: &Path) -> bool {
     (has_extension(path, "lay6") || has_extension(path, "lay")) && fs::read(path).is_ok_and(|bytes| parser::has_board_header(&bytes))
 }
 
-pub fn load_board_file(path: &Path) -> Result<Board, String> {
+pub fn load_board_file(path: &Path) -> Result<Board, IoError> {
     let file = parser::parse_board_file(&read(path)?)?;
     Ok(board::create_board(&file, 0))
 }
@@ -70,7 +71,7 @@ pub fn footprint_enumerate(library: &Path) -> Vec<String> {
     macro_files(library).into_iter().filter_map(relative).collect()
 }
 
-pub fn footprint_load(library: &Path, name: &str) -> Result<Option<Footprint>, String> {
+pub fn footprint_load(library: &Path, name: &str) -> Result<Option<Footprint>, IoError> {
     let candidates = if is_macro_file(library) { vec![library.to_path_buf()] } else { vec![library.join(format!("{name}.LMK")), library.join(format!("{name}.lmk"))] };
     let Some(path) = candidates.into_iter().find(|path| path.is_file()) else { return Ok(None) };
     let macro_name = path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();

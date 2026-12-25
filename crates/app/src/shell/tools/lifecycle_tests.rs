@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use kelvin_engine::core::Call;
 use kelvin_engine::geom::V2;
@@ -88,6 +89,10 @@ fn escape(rt: &mut Runtime<State>) {
     rt.frame(1.0 / 60.0);
 }
 
+fn undo_reason(s: &State) -> Option<&'static str> {
+    crate::shell::palette::reason_for_action(s, Action::Undo)
+}
+
 #[test]
 fn esc_during_a_held_move_drag_puts_the_items_back() {
     let (mut rt, _) = running_board();
@@ -101,7 +106,10 @@ fn esc_during_a_held_move_drag_puts_the_items_back() {
     });
     let from = window_point(&mut rt, at);
     drag_by(&mut rt, from, (60.0, 40.0));
-    rt.update(|s: &mut State, _| assert!(matches!(s.tools.active, Some(Active::Move(_))), "the drag started a move"));
+    rt.update(|s: &mut State, _| {
+        assert!(matches!(s.tools.active, Some(Active::Move(_))), "the drag started a move");
+        assert_eq!(undo_reason(s), None, "Undo ends the move, also with an empty history");
+    });
     escape(&mut rt);
     rt.pointer_up(from.0 + 60.0, from.1 + 40.0);
     rt.frame(1.0 / 60.0);
@@ -112,6 +120,7 @@ fn esc_during_a_held_move_drag_puts_the_items_back() {
         assert!(s.tools.active.is_none(), "Esc ends the move");
         assert_eq!(drawn(s, &handles), before, "the footprint is back where it was");
         assert_eq!(revision(s), start, "nothing was committed");
+        assert_eq!(undo_reason(s), Some("Nothing to undo."));
     });
 }
 
@@ -128,34 +137,23 @@ fn esc_during_a_held_route_drag_restores_the_track() {
     });
     let from = window_point(&mut rt, middle);
     drag_by(&mut rt, from, (0.0, 40.0));
-    rt.update(|s: &mut State, _| assert!(matches!(&s.tools.active, Some(Active::Route(r)) if r.dragging()), "the drag started a router drag"));
+    rt.update(|s: &mut State, _| {
+        assert!(matches!(&s.tools.active, Some(Active::Route(r)) if r.dragging()), "the drag started a router drag");
+        assert_eq!(undo_reason(s), None, "Undo ends the drag, also with an empty history");
+    });
     escape(&mut rt);
     rt.pointer_up(from.0, from.1 + 40.0);
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while rt.state.engine.as_ref().is_some_and(|engine| engine.route_lent()) {
+        assert!(Instant::now() < deadline, "the router thread answers");
+        std::thread::sleep(Duration::from_millis(1));
+        rt.frame(1.0 / 60.0);
+    }
     rt.frame(1.0 / 60.0);
     rt.update(|s: &mut State, _| {
         assert!(s.tools.active.is_none(), "Esc ends the drag");
         assert_eq!(tracks(s), before, "the track is where it was");
     });
-}
-
-#[test]
-fn a_cancelled_up_does_not_cancel_a_move_started_by_the_m_key() {
-    let (mut rt, centre) = running_board();
-    let mut at = V2::ZERO;
-    rt.update(|s: &mut State, _| {
-        select_footprints(s, &["U1"]);
-        at = named(s, "U1").pos;
-    });
-    let from = window_point(&mut rt, at);
-    rt.pointer_move(from.0, from.1);
-    rt.pointer_down(centre.0, centre.1);
-    rt.frame(1.0 / 60.0);
-    rt.update(|s: &mut State, _| {
-        s.run(Action::Move);
-        assert!(matches!(s.tools.active, Some(Active::Move(_))), "the M key started the move");
-    });
-    escape(&mut rt);
-    rt.update(|s: &mut State, _| assert!(matches!(s.tools.active, Some(Active::Move(_))), "the release of an older press leaves the move alone"));
 }
 
 #[test]

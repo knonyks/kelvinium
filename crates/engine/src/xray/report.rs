@@ -8,7 +8,7 @@ use crate::pcb::board::Board;
 
 use super::XrayError;
 use super::guess::is_ground;
-use super::network::{DcResult, Narrow, Network, Piece, PieceKind, PinResult, PinRole, Probe, ViaResult};
+use super::network::{DcResult, Narrow, Network, Piece, PieceKind, PinResult, PinRole, Probe, Shapes, ViaResult};
 use super::setup::{Question, PinRef, Setup, is_connector};
 use super::session::Xray;
 use super::thermal::{HotSpot, ThermalOptions, ThermalResult};
@@ -116,12 +116,12 @@ fn densest_of(dc: &DcResult) -> Option<Densest> {
             if best.as_ref().is_some_and(|best| density <= best.amps_per_mm2) {
                 continue;
             }
-            let [a, b, c] = corners.map(|index| field.points[index as usize].map(f64::from));
-            let twice_area = ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).abs() * 1e-12;
+            let [[ax, ay], [bx, by], [cx, cy]] = corners.map(|index| field.points[index as usize].map(f64::from));
+            let twice_area = ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)).abs() * 1e-12;
             if twice_area < 0.005 {
                 continue;
             }
-            let at = [((a[0] + b[0] + c[0]) / 3.0) as i32, ((a[1] + b[1] + c[1]) / 3.0) as i32];
+            let at = [ax + bx + cx, ay + by + cy].map(|sum| (sum / 3.0) as i32);
             best = Some(Densest { net: field.net.clone(), layer: field.layer.clone(), at, amps_per_mm2: density });
         }
     }
@@ -295,25 +295,28 @@ fn distance(a: [i32; 2], b: [i32; 2]) -> f64 {
     (f64::from(a[0]) - f64::from(b[0])).hypot(f64::from(a[1]) - f64::from(b[1]))
 }
 
-pub(super) fn report_on(xray: &Xray, heat: Option<&ThermalOptions>) -> Result<Report, XrayError> {
+pub(super) fn report_on(xray: &Xray, heat: Option<&ThermalOptions>, shapes: &mut Shapes) -> Result<Report, XrayError> {
     let (network, factored) = (&xray.network, &xray.factored);
     let setup = &network.setup;
     let celsius = setup.copper.temperature_c;
     let started = Instant::now();
-    let dc = network.result(factored, &|_, _, _| celsius)?;
+    let dc = network.result(factored, &|_, _| celsius)?;
     let found = chips(network, setup);
     let injections: Vec<Vec<(usize, f64)>> = found.iter().map(one_amp_into).collect();
-    let probes = network.probe(factored, &|_, _, _| celsius, &injections);
+    let probes = network.probe(factored, &|_, _| celsius, &injections);
     let solve = xray.factor_seconds + started.elapsed().as_secs_f64();
     let paths = ranked(found.iter().zip(&probes).filter_map(|(chip, probe)| path_of(chip, probe, setup)).collect());
 
     let started = Instant::now();
-    let mut thermal = match heat {
-        Some(options) => Some(xray.heat(options)?),
-        None => None,
+    let (thermal, dc) = match heat {
+        Some(options) => {
+            let mut thermal = xray.heat_from(options, xray.solved_at(options.ambient_c).then_some(dc), shapes)?;
+            let dc = std::mem::take(&mut thermal.dc);
+            (Some(thermal), dc)
+        }
+        None => (None, dc),
     };
     let heat_seconds = started.elapsed().as_secs_f64();
-    let dc = thermal.as_mut().map_or(dc, |thermal| std::mem::take(&mut thermal.dc));
 
     let worst = worst_of(&dc).cloned();
     let guesses = worst

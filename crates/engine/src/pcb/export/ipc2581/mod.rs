@@ -13,6 +13,7 @@ pub(crate) use shapes::shape_poly_set;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+use crate::geom::shape_poly_set::ShapePolySet;
 use crate::geom::V2;
 use crate::jobs::{Ipc2581Units, Ipc2581Version};
 use crate::pcb::board::Board;
@@ -54,6 +55,7 @@ struct Ipc2581Writer<'a> {
     stackup: Stackup,
     now: String,
     doc: XmlDoc,
+    number: String,
     root: NodeId,
     content_node: NodeId,
     units_str: &'static str,
@@ -83,6 +85,7 @@ struct Ipc2581Writer<'a> {
     cad_header_node: Option<NodeId>,
     footprint_dict: HashMap<u128, String>,
     package_digests: Vec<u128>,
+    package_hulls: HashMap<usize, ShapePolySet>,
     footprint_refdes_dict: HashMap<String, usize>,
     footprint_refdes_reverse_dict: HashMap<usize, String>,
     oem_ref_dict: BTreeMap<usize, String>,
@@ -118,7 +121,7 @@ fn acceptable_in_version_b(c: char) -> bool {
     c.is_ascii_alphanumeric() || "_\\-.+><".contains(c)
 }
 
-impl<'a> Ipc2581Writer<'a> {
+impl Ipc2581Writer<'_> {
     fn sanitize_id(&self, text: &str) -> String {
         if self.version == 'C' {
             return text.replace(':', "_");
@@ -160,10 +163,6 @@ impl<'a> Ipc2581Writer<'a> {
         self.reporter.report(message, severity);
     }
 
-    fn float_val(&self, value: f64) -> String {
-        float_val(value, self.sigfig)
-    }
-
     fn append_node(&mut self, parent: NodeId, name: &str) -> NodeId {
         let node = self.doc.new_node(name);
         self.doc.add_child(parent, node);
@@ -182,10 +181,14 @@ impl<'a> Ipc2581Writer<'a> {
 
     fn add_xy(&mut self, node: NodeId, point: V2, names: Option<(&str, &str)>) {
         let (x_name, y_name) = names.unwrap_or(("x", "y"));
-        let x = self.float_val(self.scale * point.x as f64);
-        let y = self.float_val(-self.scale * point.y as f64);
-        self.add_attribute(node, x_name, &x);
-        self.add_attribute(node, y_name, &y);
+        self.add_float_attribute(node, x_name, self.scale * f64::from(point.x));
+        self.add_float_attribute(node, y_name, -self.scale * f64::from(point.y));
+    }
+
+    fn add_float_attribute(&mut self, node: NodeId, name: &str, value: f64) {
+        self.number.clear();
+        write_float_val(&mut self.number, value, self.sigfig);
+        self.doc.add_attribute(node, name, &self.number);
     }
 
     fn add_location_node(&mut self, node: NodeId, x: f64, y: f64) {
@@ -345,6 +348,7 @@ pub fn write_ipc2581(board: &Board, connectivity: &ConnectivityData, board_name:
         stackup: synchronize_with_board(board),
         now: now.iso8601(),
         doc,
+        number: String::new(),
         root: placeholder,
         content_node: placeholder,
         units_str,
@@ -377,6 +381,7 @@ pub fn write_ipc2581(board: &Board, connectivity: &ConnectivityData, board_name:
         cad_header_node: None,
         footprint_dict: HashMap::new(),
         package_digests: Vec::new(),
+        package_hulls: HashMap::new(),
         footprint_refdes_dict: HashMap::new(),
         footprint_refdes_reverse_dict: HashMap::new(),
         oem_ref_dict: BTreeMap::new(),
@@ -391,18 +396,4 @@ pub fn write_ipc2581(board: &Board, connectivity: &ConnectivityData, board_name:
     };
     let root = writer.save_board();
     (Ipc2581Xml { doc: writer.doc, root }, writer.reporter)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::float_val;
-
-    #[test]
-    fn float_val_keeps_one_trailing_zero() {
-        assert_eq!(float_val(1.0, 6), "1.0");
-        assert_eq!(float_val(1.5, 6), "1.50");
-        assert_eq!(float_val(-0.0000001, 6), "0.0");
-        assert_eq!(float_val(-0.5, 6), "-0.50");
-        assert_eq!(float_val(2.54, 3), "2.540");
-    }
 }

@@ -9,7 +9,7 @@ use crate::geom::shape_line_chain::ShapeLineChain;
 fn msvc_hash_int(v: i32) -> u64 {
     let mut h: u64 = 14695981039346656037;
     for byte in v.to_le_bytes() {
-        h ^= byte as u64;
+        h ^= u64::from(byte);
         h = h.wrapping_mul(1099511628211);
     }
     h
@@ -158,6 +158,7 @@ impl ShapePolySet {
         for path in &mut self.polys {
             unfracture_single(path);
         }
+        self.polys.retain(|path| !path.is_empty());
         self.simplify();
     }
 }

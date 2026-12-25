@@ -63,7 +63,7 @@ pub(crate) fn resolve(screen: &mut Screen) {
                 let alternate = variant.symbol_override.as_ref().filter(|id| **id != own_id).and_then(|id| lib_symbols.get(id));
                 variant.alternate = alternate
                     .filter(|alternate| base.is_none_or(|base| problems(base, alternate).is_empty()))
-                    .map(|alternate| alternate.fields.iter().filter(|field| field.id != FieldId::Reference && !field.text.text.is_empty()).map(|field| (field.display_name(), field.text.text.clone())).collect());
+                    .map(|alternate| alternate.fields.iter().filter(|field| field.id != FieldId::Reference && !field.text.text.is_empty()).map(|field| (field.display_name().into_owned(), field.text.text.clone())).collect());
             }
         }
     }
