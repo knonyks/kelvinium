@@ -1,5 +1,6 @@
 pub mod allegro;
 pub mod altium;
+pub mod autotrax;
 pub mod cadstar;
 pub mod common;
 pub mod eagle;
