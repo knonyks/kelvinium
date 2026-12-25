@@ -289,7 +289,7 @@ fn schematic_parity_reports_what_kicad_11_reports_and_follows_the_current_varian
         ]
     );
     let mut swapped = (*board.footprints[1]).clone();
-    swapped.fpid = crate::sch::common::LibId::parse("FP:V2");
+    swapped.fpid = crate::pcb::footprint::LibId::parse("FP:V2");
     swapped.add_variant("V").expect("a variant").dnp = true;
     board.footprints.push(swapped.into());
     assert_eq!(found(&board), ["", "Value (22k) doesn't match symbol value (10k)", simulation]);
