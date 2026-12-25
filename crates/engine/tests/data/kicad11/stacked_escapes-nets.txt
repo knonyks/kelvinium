@@ -1,0 +1,31 @@
+	(nets
+		(net
+			(code "1")
+			(name "/N")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "1,2")
+				(pinfunction "A_1,2")
+				(pintype "passive")
+			)
+			(node
+				(ref "U1")
+				(pin "3")
+				(pinfunction "A_3")
+				(pintype "passive")
+			)
+		)
+		(net
+			(code "2")
+			(name "unconnected-(U1-B-Pad[A\\-1-A3])")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "[A\\-1-A3]")
+				(pinfunction "B_[A\\-1-A3]")
+				(pintype "passive")
+			)
+		)
+	)
+)

@@ -111,3 +111,18 @@ fn operating_point_pins_follow_the_simulation_model() {
         assert_eq!(token_text, expected, "{reference} ${{{token}}}");
     }
 }
+
+#[test]
+fn stacked_pin_numbers_keep_escaped_commas_dashes_and_brackets_as_kicad_11_reads_them() {
+    let expand = |name: &str| super::items::expand_stacked_pin_notation(name);
+    let owned = |names: &[&str]| names.iter().map(|name| name.to_string()).collect::<Vec<_>>();
+    assert_eq!(expand(r"[1\,2, 3]"), (owned(&["1,2", "3"]), true));
+    assert_eq!(expand(r"[A\-1,B\]]"), (owned(&["A-1", "B]"]), true));
+    assert_eq!(expand(r"[A\B,C]"), (owned(&[r"A\B", "C"]), true));
+    assert_eq!(expand(r"[P1-P3,\\]"), (owned(&["P1", "P2", "P3", r"\"]), true));
+    assert_eq!(expand("[3-1]"), (owned(&["[3-1]"]), false));
+    let data = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let written = crate::sch::netlist::export_file(&data.join("stacked_escapes.kicad_sch"), crate::jobs::SchNetlistFormat::KicadSexpr, &[]).expect("a netlist");
+    let nets = &written[written.find("\t(nets").expect("the nets")..];
+    assert_eq!(nets, std::fs::read_to_string(data.join("stacked_escapes-nets.txt")).expect("the KiCad 11 nets"));
+}

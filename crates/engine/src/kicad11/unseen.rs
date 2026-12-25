@@ -72,7 +72,7 @@ impl Gap {
             Gap::Image => "reference images (size, rotation or opacity may differ)",
             Gap::PinDisplay => "pin number display settings",
             Gap::PinMap => "pin-to-pad maps (shown and used by netlists and checks; Kelvin cannot edit them)",
-            Gap::StackedPinEscape => "stacked pin numbers with escaped characters",
+            Gap::StackedPinEscape => "escaped characters in stacked pin numbers (the canvas shows the escapes)",
             Gap::VariantOverride => "symbol replacements in variants",
             Gap::RuleAreaVariant => "rule area variants",
             Gap::Constraint => "geometric constraints",
@@ -92,7 +92,7 @@ impl Gap {
     }
 
     fn matters_to_checks(self) -> bool {
-        self.is_drawn() || matches!(self, Gap::NonComponentPad | Gap::NetChain | Gap::SimulationExclusion | Gap::PinMap | Gap::StackedPinEscape | Gap::VariantOverride | Gap::RuleAreaVariant)
+        self.is_drawn() || matches!(self, Gap::NonComponentPad | Gap::NetChain | Gap::SimulationExclusion | Gap::PinMap | Gap::VariantOverride | Gap::RuleAreaVariant)
     }
 }
 
@@ -125,7 +125,7 @@ impl Unseen {
             Output::DrillMap => gap == Gap::DrillSymbol || gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
             Output::BoardOutline => gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
             Output::SchematicPlot => matches!(gap, Gap::Image | Gap::PinDisplay),
-            Output::Netlist => matches!(gap, Gap::StackedPinEscape | Gap::VariantOverride | Gap::RuleAreaVariant),
+            Output::Netlist => matches!(gap, Gap::VariantOverride | Gap::RuleAreaVariant),
             Output::PartsList => matches!(gap, Gap::VariantOverride | Gap::RuleAreaVariant),
             Output::Statistics => gap == Gap::NonComponentPad || gap.is_drawn() && self.on_any(&[EDGE_CUTS]),
         }

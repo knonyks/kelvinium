@@ -206,18 +206,19 @@ pub fn expand_stacked_pin_notation(pin_name: &str) -> (Vec<String>, bool) {
         return (vec![pin_name.to_string()], !has_brackets);
     }
     let chars: Vec<char> = pin_name.chars().collect();
-    let inner: String = chars[1..chars.len().saturating_sub(1).max(1)].iter().collect();
+    let inner: Vec<char> = chars[1..chars.len().saturating_sub(1).max(1)].to_vec();
     let mut expanded = Vec::new();
-    for part in inner.split(',') {
-        let part = part.trim_matches(|c| matches!(c, ' ' | '\t' | '\n' | '\r'));
+    for part in split_stacked_pin_items(&inner) {
+        let part: String = part.iter().collect();
+        let part: Vec<char> = part.trim_matches(|c| matches!(c, ' ' | '\t' | '\n' | '\r')).chars().collect();
         if part.is_empty() {
             continue;
         }
-        if let Some(dash) = part.find('-') {
-            let start_text = part[..dash].trim();
-            let end_text = part[dash + 1..].trim();
-            let (start_prefix, start_value) = parse_alpha_numeric_pin(start_text);
-            let (end_prefix, end_value) = parse_alpha_numeric_pin(end_text);
+        if let Some(dash) = find_unescaped(&part, '-') {
+            let start_text = unescape_stacked_pin_item(&part[..dash]);
+            let end_text = unescape_stacked_pin_item(&part[dash + 1..]);
+            let (start_prefix, start_value) = parse_alpha_numeric_pin(start_text.trim());
+            let (end_prefix, end_value) = parse_alpha_numeric_pin(end_text.trim());
             if start_prefix != end_prefix || start_value == -1 || end_value == -1 || start_value > end_value {
                 return (vec![pin_name.to_string()], false);
             }
@@ -225,13 +226,60 @@ pub fn expand_stacked_pin_notation(pin_name: &str) -> (Vec<String>, bool) {
                 expanded.push(format!("{start_prefix}{value}"));
             }
         } else {
-            expanded.push(part.to_string());
+            expanded.push(unescape_stacked_pin_item(&part));
         }
     }
     if expanded.is_empty() {
         return (vec![pin_name.to_string()], false);
     }
     (expanded, true)
+}
+
+fn is_escape_at(text: &[char], index: usize) -> bool {
+    text[index] == '\\' && text.get(index + 1).is_some_and(|next| matches!(next, '[' | ']' | ',' | '-' | '\\'))
+}
+
+fn split_stacked_pin_items(inner: &[char]) -> Vec<Vec<char>> {
+    let mut parts = vec![Vec::new()];
+    let mut index = 0;
+    while index < inner.len() {
+        if is_escape_at(inner, index) {
+            parts.last_mut().expect("a part").extend_from_slice(&inner[index..index + 2]);
+            index += 1;
+        } else if inner[index] == ',' {
+            parts.push(Vec::new());
+        } else {
+            parts.last_mut().expect("a part").push(inner[index]);
+        }
+        index += 1;
+    }
+    parts
+}
+
+fn find_unescaped(text: &[char], wanted: char) -> Option<usize> {
+    let mut index = 0;
+    while index < text.len() {
+        if is_escape_at(text, index) {
+            index += 1;
+        } else if text[index] == wanted {
+            return Some(index);
+        }
+        index += 1;
+    }
+    None
+}
+
+fn unescape_stacked_pin_item(item: &[char]) -> String {
+    let mut out = String::new();
+    let mut index = 0;
+    while index < item.len() {
+        if is_escape_at(item, index) {
+            index += 1;
+        }
+        out.push(item[index]);
+        index += 1;
+    }
+    out
 }
 
 fn parse_alpha_numeric_pin(number: &str) -> (String, i64) {

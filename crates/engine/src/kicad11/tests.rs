@@ -78,7 +78,8 @@ fn an_erc_report_and_the_netlist_name_what_the_schematic_hides() {
     let dir = folder("erc");
     let file = dir.join("s.kicad_sch");
     let source = r#"(kicad_sch (version 20261130) (generator "eeschema") (generator_version "11.0") (uuid "55555555-5555-5555-5555-555555555555") (paper "A4")
-(lib_symbols (symbol "d:P" (symbol "P_1_1" (pin passive line (at 0 0 0) (length 2.54) (name "A") (number "[1\\,2]")))))
+(lib_symbols (symbol "d:P" (symbol "P_1_1" (pin passive line (at 0 0 0) (length 2.54) (name "A") (number "1")))))
+(symbol (lib_id "d:P") (at 50 50 0) (unit 1) (uuid "77777777-7777-7777-7777-777777777777") (instances (project "p" (path "/55555555-5555-5555-5555-555555555555" (reference "U1") (unit 1) (variant (name "V") (symbol_override "d:Q"))))))
 (polyline (pts (xy 10 10) (xy 20 10)) (stroke (width 0) (type default)) (start_shape arrow (length 1) (width 1)) (fill (type none)) (uuid "66666666-6666-6666-6666-666666666666"))
 (sheet_instances (path "/" (page "1")))
 )
@@ -89,8 +90,8 @@ fn an_erc_report_and_the_netlist_name_what_the_schematic_hides() {
     let netlist = crate::sch::netlist::export_file(&file, crate::jobs::SchNetlistFormat::KicadSexpr, &[]);
     std::fs::remove_dir_all(&dir).ok();
     assert!(report.contains("This check is incomplete"), "{report}");
-    let refused = netlist.expect_err("an escaped stacked pin number changes the netlist");
-    assert!(refused.contains("stacked pin numbers with escaped characters"), "{refused}");
+    let refused = netlist.expect_err("a symbol replaced in a variant changes the netlist");
+    assert!(refused.contains("symbol replacements in variants"), "{refused}");
 }
 
 #[test]
