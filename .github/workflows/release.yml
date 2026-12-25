@@ -106,12 +106,14 @@ jobs:
           exec &> >(tee -a "$RUNNER_TEMP/log")
           if [ "$RUNNER_OS" = Linux ]; then
             export OPENSSL_STATIC=1 OPENSSL_LIB_DIR=/usr/lib/x86_64-linux-gnu OPENSSL_INCLUDE_DIR=/usr/include
+            export CFLAGS="-ffile-prefix-map=$HOME=~" CXXFLAGS="-ffile-prefix-map=$HOME=~"
             sudo fallocate -l 8G /mnt/link.swap
             sudo chmod 600 /mnt/link.swap
             sudo mkswap /mnt/link.swap
             sudo swapon /mnt/link.swap
             free -h
           fi
+          export RUSTFLAGS="--remap-path-prefix=${USERPROFILE:-$HOME}=~"
           rustup update stable --no-self-update
           for bin in kelvin-app kelvin kelvin-launcher kelvin-cli-launcher xtask; do # one at a time: two fat LTO links do not fit in the runner's memory
             cargo +stable build --release --locked --bin "$bin"
