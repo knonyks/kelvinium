@@ -23,7 +23,7 @@ use crate::pcb::padstack::PadShape;
 use crate::pcb::polyline::LineChain;
 use crate::pcb::shape::{FillType, Shape, ShapeType};
 use crate::pcb::text::{FieldId, HAlign, Text, VAlign};
-use crate::pcb::trigo::{ANGLE_180, ANGLE_90, EdaAngle, rotate_point};
+use crate::pcb::trigo::{ANGLE_0, ANGLE_180, ANGLE_90, EdaAngle, rotate_point};
 use crate::pcb::units::{ki_round, mils_to_iu, mm_to_iu};
 use crate::pcb::zone::{IslandRemovalMode, Zone, ZoneConnection};
 
@@ -343,6 +343,7 @@ impl<'a> Builder<'a> {
         if is_standalone && !is_plated && layer.is_back() {
             self.footprints[index].layer = B_CU;
         }
+        pad.set_orientation(self.footprints[index].orient);
         let center = pad.pos;
         pad.rotate(center, -pad_angle(object, &points));
         if !object.soldermask {
@@ -610,7 +611,11 @@ impl<'a> Builder<'a> {
         let mut text = match field {
             Some((index, id)) => self.footprints[index].field(id).text.clone(),
             None if object.text.is_empty() => return,
-            None => Text::new_on_board(),
+            None => {
+                let mut text = Text::new_on_board();
+                text.base.set_text_angle(owner.map_or(ANGLE_0, |index| self.footprints[index].orient.normalized()));
+                text
+            }
         };
         text.layer = layer;
         text.base.text = convert_string(&object.text);

@@ -5,11 +5,11 @@ use crate::import::common::rc1_reference::{assert_same_board, assert_same_footpr
 fn sprint_layout_boards_of_every_version_and_a_macro_get_the_items_of_kicad_11() {
     let data = data("sprint_layout");
     let read = |name: &str| std::fs::read_to_string(data.join(name)).expect("a KiCad 11 reference");
-    for version in 1..=6 {
-        let source = data.join(format!("v{version}.lay6"));
+    for sample in ["v1", "v2", "v3", "v4", "v5", "v6", "turned"] {
+        let source = data.join(format!("{sample}.lay6"));
         assert!(super::can_read_board(&source));
         let board = super::load_board_file(&source).expect("the sample loads");
-        assert_same_board(&board, &read(&format!("v{version}-rc1.kicad_pcb")));
+        assert_same_board(&board, &read(&format!("{sample}-rc1.kicad_pcb")));
     }
     let library = data.join("lib");
     assert!(super::can_read_library(&library));
