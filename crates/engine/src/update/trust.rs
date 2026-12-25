@@ -4,7 +4,7 @@ use std::path::Path;
 use ed25519_compact::{KeyPair, PublicKey, Seed, Signature};
 use sha2::{Digest, Sha256};
 
-pub(super) const PUBLIC_KEY: &str = "b02910e854247bc4f03bff3b89c7d3badef37402326c8836818777f56233f670";
+pub(super) const PUBLIC_KEY: &str = "fd09f507917e822e9b16877acc8bd0c3089fc14f0ee2ebde3805ea6e48ad1145";
 pub(super) const SUMS: &str = "SHA256SUMS";
 pub(super) const SIGNATURE: &str = "SHA256SUMS.sig";
 
@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn a_signature_that_the_owners_vault_key_made_with_openssl_verifies_with_the_compiled_key() {
-        let signature = "15ad486e17592833f69e246e73ef5eaa45d41af79d10066582998e0ec084c63b09874bd64d6c2c874e736bf487be6963c950df81d6de730213425558f032f609";
+        let signature = "8af87fcf1ed00ea34f44085c11ab8c10f37ee09bce0374a8e41c94c2d3fbe008eb590c6989793ac3b545ab6d8a7d929a830a8a7350385dc8a9d3f250fc47fd0e";
         verify_sums(b"kelvin update key check 1\n", signature.as_bytes(), &compiled_key()).unwrap();
         assert!(verify_sums(b"kelvin update key check 2\n", signature.as_bytes(), &compiled_key()).is_err());
     }

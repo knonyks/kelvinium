@@ -313,7 +313,7 @@ pub fn manual_scene(s: &mut State) {
 fn scene(updates: &mut Updates, ready: bool) {
     let version = "0.3.0".to_owned();
     updates.found = Some(Release {
-        page: format!("https://github.com/hridaya423/kelvin/releases/tag/v{version}"),
+        page: format!("https://github.com/knonyks/kelvinium/releases/tag/v{version}"),
         notes: vec!["What changed is listed on the release page.".to_owned(), "The update installs when Kelvin restarts.".to_owned()],
         assets: Vec::new(),
         version: version.clone(),
@@ -531,7 +531,7 @@ mod tests {
     use super::*;
 
     fn release(version: &str) -> Release {
-        Release { version: version.to_owned(), page: format!("https://github.com/hridaya423/kelvin/releases/tag/v{version}"), notes: Vec::new(), assets: Vec::new() }
+        Release { version: version.to_owned(), page: format!("https://github.com/knonyks/kelvinium/releases/tag/v{version}"), notes: Vec::new(), assets: Vec::new() }
     }
 
     fn settle(updates: &mut Updates) {

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'plan/**']
     paths: &rust
       - crates/**
       - xtask/**
@@ -89,10 +89,10 @@ jobs:
           cargo +stable test --locked -p kelvin-engine \
             --test barcode_load_save --test kill_mid_save --test pcb_text_vars \
             --test 'font_*' --test 'text_eval_*' --test 'weird*'
-      - if: github.ref == 'refs/heads/main'
+      - if: github.event_name == 'push'
         run: python3 .github/unchanged_files.py record target/built-from.json
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         with:
           path: *build
           key: ${{ steps.cache.outputs.cache-primary-key }}

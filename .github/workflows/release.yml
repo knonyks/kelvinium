@@ -1,0 +1,170 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+    branches: ['plan/**']
+    paths:
+      - .github/workflows/release.yml
+      - tools/release/ci-kicad.sh
+      - tools/release/ngspice-linux.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  KELVIN_OFFLINE: "1"
+  KELVIN_REF: ${{ github.workspace }}/stock/ref
+  KELVIN_KICAD_CONFIG: ${{ github.workspace }}/stock/config
+
+jobs:
+  tag:
+    name: Version and signing key
+    runs-on: ubuntu-24.04
+    if: github.ref_type == 'tag'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          HAS_KEY: ${{ secrets.KELVIN_UPDATE_SIGNING_KEY != '' }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml says $version."; exit 1; }
+          [ "$HAS_KEY" = true ] || { echo "::error::Add the repository secret KELVIN_UPDATE_SIGNING_KEY."; exit 1; }
+
+  test:
+    name: Engine and drawing tests
+    needs: tag
+    if: ${{ !cancelled() && needs.tag.result != 'failure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash tools/release/ci-kicad.sh stock qa demos resources template api utils pcbnew/dialogs
+      - name: Test
+        env:
+          KICAD_STOCK_DATA_HOME: ${{ github.workspace }}/stock/kicad/share/kicad
+        run: |
+          exec &> >(tee -a "$RUNNER_TEMP/log")
+          rustup update stable --no-self-update
+          cargo +stable test --locked --no-fail-fast -p kelvin-engine -p kelvin-render -p kelvin-launcher --lib
+          cargo +stable test --locked --no-fail-fast -p kelvin-engine \
+            --test barcode_load_save --test kill_mid_save --test pcb_text_vars \
+            --test 'font_*' --test 'text_eval_*' --test 'weird*'
+      - name: Show the cause on the run page
+        if: failure()
+        run: bash tools/release/ci-cause.sh
+
+  package:
+    name: Package (${{ matrix.name }})
+    needs: tag
+    if: ${{ !cancelled() && needs.tag.result != 'failure' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-22.04, archive: Kelvin-linux-x86_64.tar.xz }
+          - { name: Windows, os: windows-2025, archive: Kelvin-windows-x64.exe }
+    steps:
+      - name: Stop the virus scanner reading every build file
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash tools/release/ci-kicad.sh stock demos
+      - name: Build ngspice
+        if: runner.os == 'Linux'
+        run: |
+          exec &> >(tee -a "$RUNNER_TEMP/log")
+          bash tools/release/ngspice-linux.sh stock/ngspice
+      - name: Build
+        run: |
+          exec &> >(tee -a "$RUNNER_TEMP/log")
+          if [ "$RUNNER_OS" = Linux ]; then
+            export OPENSSL_STATIC=1 OPENSSL_LIB_DIR=/usr/lib/x86_64-linux-gnu OPENSSL_INCLUDE_DIR=/usr/include
+          fi
+          rustup update stable --no-self-update
+          cargo +stable build --release --locked --bin kelvin-app --bin kelvin --bin kelvin-launcher --bin kelvin-cli-launcher --bin xtask
+      - name: Package and check
+        run: |
+          exec &> >(tee -a "$RUNNER_TEMP/log")
+          xtask=$PWD/target/release/xtask
+          args=(--stock-from stock/kicad/share/kicad)
+          [ "$RUNNER_OS" = Windows ] || args+=(--ngspice-from "$PWD/stock/ngspice/lib")
+          "$xtask" package out/Kelvin "${args[@]}"
+          cd out
+          mkdir unpacked
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a -bso0 -bsp0 -t7z -mx=5 -sfx7z.sfx "${{ matrix.archive }}" Kelvin
+            7z x -bso0 -bsp0 -y -ounpacked "${{ matrix.archive }}"
+          else
+            tar -I "xz -T0 -6" -cf "${{ matrix.archive }}" Kelvin
+            tar -xf "${{ matrix.archive }}" -C unpacked
+            missing=$(ldd unpacked/Kelvin/app-*/bin/{kelvin,kelvin-app} | grep "not found" || true)
+            [ -z "$missing" ] || { echo "$missing"; exit 1; }
+          fi
+          "$xtask" package-check unpacked/Kelvin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.archive }}
+          path: out/${{ matrix.archive }}
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Show the cause on the run page
+        if: failure()
+        run: bash tools/release/ci-cause.sh
+
+  publish:
+    name: Draft release
+    needs: [tag, test, package]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out
+          merge-multiple: true
+      - name: Sign the checksums
+        env:
+          KEY: ${{ secrets.KELVIN_UPDATE_SIGNING_KEY }}
+        run: |
+          umask 077
+          key=$RUNNER_TEMP/key.der
+          printf '302e020100300506032b657004220420%s' "$KEY" | perl -0ne 's/\s//g; print pack "H*", $_' > "$key"
+          public=$(openssl pkey -inform DER -in "$key" -pubout -outform DER | tail -c 32 | od -An -v -tx1 | tr -d ' \n')
+          grep -q "\"$public\"" crates/engine/src/update/trust.rs || { echo "::error::The secret is not the key that this build trusts."; exit 1; }
+          cd out
+          sha256sum Kelvin-* > SHA256SUMS
+          openssl pkeyutl -sign -rawin -keyform DER -inkey "$key" -in SHA256SUMS | od -An -v -tx1 | tr -d ' \n' > SHA256SUMS.sig
+          echo >> SHA256SUMS.sig
+          rm "$key"
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          kind=()
+          [[ $GITHUB_REF_NAME != *-* ]] || kind=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft "${kind[@]}" --title "Kelvinium ${GITHUB_REF_NAME#v}" --generate-notes out/*

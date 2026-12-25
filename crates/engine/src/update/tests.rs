@@ -50,7 +50,7 @@ pub(super) fn build_with(name: &str, package_version: &str, tweak: impl FnOnce(&
     std::fs::write(source.join("SHA256SUMS"), &sums).unwrap();
     let keys = pair(5);
     std::fs::write(source.join("SHA256SUMS.sig"), format!("{}\n", hex(&keys.sk.sign(sums.as_bytes(), None)[..]))).unwrap();
-    std::fs::write(source.join("release.json"), format!("{{\"tag_name\":\"v{NEW}\",\"html_url\":\"https://github.com/hridaya423/kelvin/releases/tag/v{NEW}\",\"body\":\"- A change\"}}")).unwrap();
+    std::fs::write(source.join("release.json"), format!("{{\"tag_name\":\"v{NEW}\",\"html_url\":\"https://github.com/knonyks/kelvinium/releases/tag/v{NEW}\",\"body\":\"- A change\"}}")).unwrap();
     let install = target::fake_install(&directory.join("installed"), OLD);
     Fixture { release: local_release(&source).unwrap(), work: Work(install.state.clone()), install, key: keys.pk, directory }
 }

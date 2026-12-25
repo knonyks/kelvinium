@@ -590,7 +590,7 @@ mod tests {
     }
 
     fn ready_update(s: &mut State) {
-        s.updates.found = Some(kelvin_engine::update_check::Release { version: "99.0.0".to_owned(), page: "https://github.com/hridaya423/kelvin/releases/tag/v99.0.0".to_owned(), notes: Vec::new(), assets: Vec::new() });
+        s.updates.found = Some(kelvin_engine::update_check::Release { version: "99.0.0".to_owned(), page: "https://github.com/knonyks/kelvinium/releases/tag/v99.0.0".to_owned(), notes: Vec::new(), assets: Vec::new() });
         s.updates.ready = Some(crate::update_notice::ready_for_tests("99.0.0"));
     }
 
