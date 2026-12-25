@@ -18,7 +18,7 @@ impl Schematic {
     pub fn read(path: &Path) -> Result<Schematic, String> {
         crate::sch::netlist::with_netlist(path, |netlist| {
             let mut found = Schematic::default();
-            for (name, pins) in netlist.sorted_net_pins(str::to_string, |_| true) {
+            for (name, pins) in netlist.sorted_net_pins(str::to_string, |_, _| true) {
                 if pins.iter().any(|(reference, _)| reference.starts_with("#FLG")) {
                     found.flagged.insert(name.clone());
                 }

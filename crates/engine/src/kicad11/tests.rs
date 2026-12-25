@@ -407,6 +407,19 @@ fn netlists_of_a_schematic_with_pin_maps_name_the_pads_that_kicad_11_names() {
 }
 
 #[test]
+fn netlists_of_a_kicad_11_schematic_resolve_the_chosen_variant_as_kicad_11_does() {
+    use crate::jobs::SchNetlistFormat;
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let file = data.join("variants.kicad_sch");
+    let dated = ["(source", "(date", "(tool", "<source>", "<date>", "<tool>", "variants.kicad_sch"];
+    let undated = |text: &str| text.lines().filter(|line| !dated.iter().any(|mark| line.contains(mark))).map(|line| format!("{line}\n")).collect::<String>();
+    for (format, variants, expected) in [(SchNetlistFormat::KicadXml, vec!["V".to_owned()], "variants-V.xml"), (SchNetlistFormat::KicadSexpr, vec![], "variants.net"), (SchNetlistFormat::Pads, vec!["V".to_owned()], "variants-V.asc")] {
+        let written = crate::sch::netlist::export_file(&file, format, &variants).expect("a netlist");
+        assert_eq!(undated(&written), undated(&std::fs::read_to_string(data.join(expected)).expect("the KiCad 11 netlist")), "{expected}");
+    }
+}
+
+#[test]
 fn schematic_and_symbol_ellipses_plot_as_kicad_11_draws_them_and_save_as_ellipses_after_a_turn() {
     use crate::jobs::{ExportSchPlot, SchPlotFormat};
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");

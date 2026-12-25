@@ -1,4 +1,4 @@
-// Port of KiCad 10.0.8 eeschema/netlist_exporters/netlist_exporter_xml.cpp (makeRoot and the parts it builds).
+// Port of KiCad 10.0.8 eeschema/netlist_exporters/netlist_exporter_xml.cpp (makeRoot and the parts it builds), with the KiCad 11.0.0-rc1 export variant, unit ranking and exclusion for KiCad 11 schematics.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -14,6 +14,7 @@ use crate::sch::lib_write::pin_type_token;
 use crate::sch::screen::SchItem;
 use crate::sch::std_sort;
 use crate::sch::symbol::Symbol;
+use crate::sch::variants::Attribute;
 
 use super::{EESCHEMA_TOOL, Netlist};
 use super::base::{SymbolRef, field_text};
@@ -35,6 +36,7 @@ pub struct XmlExporter<'n, 'a> {
     sheet_classes: Vec<(Vec<Kiid>, Vec<String>)>,
     symbols_by_reference: HashMap<String, Vec<(usize, SymbolRef<'a>)>>,
     syntax: Syntax,
+    export_variant: String,
 }
 
 impl<'n, 'a> XmlExporter<'n, 'a> {
@@ -46,7 +48,7 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
             }
         }
         let mut exporter =
-            XmlExporter { n, references_found: HashSet::new(), lib_parts: BTreeMap::new(), sheet_classes: Vec::new(), symbols_by_reference, syntax: Syntax::Sexpr };
+            XmlExporter { n, references_found: HashSet::new(), lib_parts: BTreeMap::new(), sheet_classes: Vec::new(), symbols_by_reference, syntax: Syntax::Sexpr, export_variant: String::new() };
         exporter.sheet_classes = exporter.sheet_component_classes();
         exporter
     }
@@ -104,6 +106,49 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
         self.n.design.symbol_text(screen, symbol, text, sheet, 0)
     }
 
+    fn field_shown(&self, s: SymbolRef<'a>, field: &Field, sheet: usize) -> String {
+        let raw = match self.export_variant.as_str() {
+            "" => None,
+            variant => s.2.get_field_text(&field.display_name(), Some(&self.n.design.sheets[sheet].path), variant),
+        };
+        self.shown(s, raw.as_deref().unwrap_or(&field.text.text), sheet)
+    }
+
+    fn mandatory_shown(&self, s: SymbolRef<'a>, id: FieldId, sheet: usize) -> String {
+        s.2.fields.iter().find(|field| field.id == id).map_or_else(|| self.shown(s, field_text(s.2, id), sheet), |field| self.field_shown(s, field, sheet))
+    }
+
+    fn excluded(&self, ctl: u32, s: SymbolRef<'a>, sheet: usize) -> bool {
+        let current = self.n.loaded.schematic.variants.get_current_variant();
+        let flag = |attribute| self.n.sheet_attribute(sheet, current, attribute) || self.n.resolve_attribute(s, sheet, current, attribute);
+        ctl & GNL_OPT_BOM != 0 && flag(Attribute::ExcludedFromBom) || ctl & GNL_OPT_KICAD != 0 && flag(Attribute::ExcludedFromBoard)
+    }
+
+    fn ranked_fields(&self, s: SymbolRef<'a>, sheet: usize) -> ([String; 4], Vec<(String, String)>) {
+        type Rank = (i32, Kiid);
+        let mut picked: [Option<(Rank, String)>; 4] = Default::default();
+        let mut fields: Vec<(String, (bool, Rank), String)> = Vec::new();
+        for (other_sheet, s2) in self.same_reference(&self.n.reference(s, sheet)) {
+            let rank = (self.n.design.unit_selection(s2.2, other_sheet), s2.2.uuid);
+            for (slot, id) in [FieldId::Value, FieldId::Footprint, FieldId::Datasheet, FieldId::Description].into_iter().enumerate() {
+                let candidate = self.mandatory_shown(s2, id, other_sheet);
+                if !candidate.is_empty() && picked[slot].as_ref().is_none_or(|(old, _)| rank < *old) {
+                    picked[slot] = Some((rank, candidate));
+                }
+            }
+            for field in s2.2.fields.iter().filter(|f| !f.id.is_mandatory() && !f.private) {
+                let candidate = self.field_shown(s2, field, other_sheet);
+                let key = (candidate.is_empty(), rank);
+                match fields.iter_mut().find(|(name, _, _)| *name == field.display_name()) {
+                    Some(entry) if key < entry.1 => (entry.1, entry.2) = (key, candidate),
+                    Some(_) => {}
+                    None => fields.push((field.display_name(), key, candidate)),
+                }
+            }
+        }
+        (picked.map(|slot| slot.map(|(_, text)| text).unwrap_or_default()), fields.into_iter().map(|(name, _, text)| (name, text)).collect())
+    }
+
     fn add_symbol_fields(&self, node: &mut XNode, s: SymbolRef<'a>, sheet: usize) {
         let d = self.n.design;
         let (mut value, mut footprint, mut datasheet, mut description) = (String::new(), String::new(), String::new(), String::new());
@@ -113,7 +158,10 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
             None => fields.push((name, text)),
         };
         let user_fields = |symbol: &'a Symbol| symbol.fields.iter().filter(|f| !f.id.is_mandatory() && !f.private).collect::<Vec<&Field>>();
-        if self.lib_symbol(s).is_some_and(|lib| lib.unit_count > 1) {
+        let multi_unit = self.lib_symbol(s).is_some_and(|lib| lib.unit_count > 1);
+        if multi_unit && self.n.is_kicad11() {
+            ([value, footprint, datasheet, description], fields) = self.ranked_fields(s, sheet);
+        } else if multi_unit {
             let reference = self.n.reference(s, sheet);
             let mut min_unit = d.unit_selection(s.2, sheet);
             for (other_sheet, s2) in self.same_reference(&reference) {
@@ -146,12 +194,12 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
             }
         } else {
             let symbol = s.2;
-            value = d.symbol_value(s.0, symbol, sheet);
-            footprint = self.shown(s, field_text(symbol, FieldId::Footprint), sheet);
-            datasheet = self.shown(s, field_text(symbol, FieldId::Datasheet), sheet);
-            description = self.shown(s, field_text(symbol, FieldId::Description), sheet);
+            value = self.mandatory_shown(s, FieldId::Value, sheet);
+            footprint = self.mandatory_shown(s, FieldId::Footprint, sheet);
+            datasheet = self.mandatory_shown(s, FieldId::Datasheet, sheet);
+            description = self.mandatory_shown(s, FieldId::Description, sheet);
             for field in user_fields(symbol) {
-                set_field(&mut fields, field.display_name(), self.shown(s, &field.text.text, sheet));
+                set_field(&mut fields, field.display_name(), self.field_shown(s, field, sheet));
             }
         }
         set_field(&mut fields, FieldId::Footprint.canonical_name(), footprint.clone());
@@ -174,11 +222,13 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
         let mut components = XNode::new("components", "");
         self.references_found.clear();
         self.lib_parts.clear();
+        let rc1 = self.n.is_kicad11();
+        self.export_variant = if rc1 && ctl & GNL_OPT_KICAD == 0 { self.n.loaded.schematic.variants.get_current_variant().to_owned() } else { String::new() };
         let variant_names = self.n.variant_names();
         for sheet in self.n.hierarchy() {
             let mut ordered: Vec<(String, SymbolRef<'a>)> = Vec::new();
             let mut extra_units: Vec<(String, SymbolRef<'a>)> = Vec::new();
-            for s in self.n.sheet_symbols(sheet) {
+            for s in self.n.sheet_symbols(sheet).into_iter().filter(|&s| !rc1 || !self.excluded(ctl, s, sheet)) {
                 let reference = self.n.reference(s, sheet);
                 let found = ordered.binary_search_by(|(r, _)| str_num_cmp_ignore_case(r, &reference));
                 match found {
@@ -198,10 +248,10 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
                     continue;
                 }
                 let symbol = s.2;
-                if ctl & GNL_OPT_BOM != 0 && (d.excluded_from_bom(sheet) || self.n.resolve_excluded_from_bom(s, sheet)) {
+                if !rc1 && ctl & GNL_OPT_BOM != 0 && (d.excluded_from_bom(sheet) || self.n.resolve_excluded_from_bom(s, sheet)) {
                     continue;
                 }
-                if ctl & GNL_OPT_KICAD != 0 && (d.excluded_from_board(sheet) || self.n.resolve_excluded_from_board(s, sheet)) {
+                if !rc1 && ctl & GNL_OPT_KICAD != 0 && (d.excluded_from_board(sheet) || self.n.resolve_excluded_from_board(s, sheet)) {
                     continue;
                 }
                 let lib = self.lib_symbol(s);
@@ -219,23 +269,34 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
                 for field in symbol.fields.iter().filter(|f| !f.id.is_mandatory() && !f.private) {
                     comp.add(XNode::new("property", ""))
                         .attr("name", &field.canonical_name(FieldParent::Symbol))
-                        .attr("value", &self.shown(s, &field.text.text, sheet));
+                        .attr("value", &self.field_shown(s, field, sheet));
                 }
                 for (name, value) in self.n.sheet_fields(sheet) {
                     comp.add(XNode::new("property", "")).attr("name", &name).attr("value", &d.field_shown_text(&value, sheet));
                 }
-                let flags: [(&str, bool); 4] = [
-                    ("exclude_from_bom", self.n.resolve_excluded_from_bom(s, sheet) || d.excluded_from_bom(sheet)),
-                    ("exclude_from_board", self.n.resolve_excluded_from_board(s, sheet) || d.excluded_from_board(sheet)),
-                    ("exclude_from_pos_files", symbol.excluded_from_pos_files),
-                    ("dnp", self.n.resolve_dnp(s, sheet) || d.dnp(sheet)),
-                ];
+                let in_export = |attribute| self.n.resolve_attribute(s, sheet, &self.export_variant, attribute) || self.n.sheet_attribute(sheet, &self.export_variant, attribute);
+                let flags: Vec<(&str, bool)> = if rc1 {
+                    vec![
+                        ("exclude_from_bom", in_export(Attribute::ExcludedFromBom)),
+                        ("exclude_from_sim", in_export(Attribute::ExcludedFromSim)),
+                        ("exclude_from_board", in_export(Attribute::ExcludedFromBoard)),
+                        ("exclude_from_pos_files", in_export(Attribute::ExcludedFromPosFiles)),
+                        ("dnp", in_export(Attribute::Dnp)),
+                    ]
+                } else {
+                    vec![
+                        ("exclude_from_bom", self.n.resolve_excluded_from_bom(s, sheet) || d.excluded_from_bom(sheet)),
+                        ("exclude_from_board", self.n.resolve_excluded_from_board(s, sheet) || d.excluded_from_board(sheet)),
+                        ("exclude_from_pos_files", symbol.excluded_from_pos_files),
+                        ("dnp", self.n.resolve_dnp(s, sheet) || d.dnp(sheet)),
+                    ]
+                };
                 for (name, set) in flags {
                     if set {
                         comp.add(XNode::new("property", "")).attr("name", name);
                     }
                 }
-                if !variant_names.is_empty() {
+                if !variant_names.is_empty() && (!rc1 || ctl & GNL_OPT_KICAD != 0) {
                     self.add_symbol_variants(comp, s, sheet, &variant_names);
                 }
                 if let Some(lib) = lib {
@@ -318,6 +379,7 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
         let symbol = s.2;
         let instance = symbol.instance(&d.sheets[sheet].path);
         let mut variants: Option<XNode> = None;
+        let base = |attribute, raw: bool| if self.n.is_kicad11() { self.n.resolve_attribute(s, sheet, "", attribute) || self.n.sheet_attribute(sheet, "", attribute) } else { raw };
         for name in variant_names {
             let mut xvariant = XNode::new("variant", "");
             xvariant.attr("name", name);
@@ -326,26 +388,26 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
             let flags = [
                 (
                     "dnp",
-                    symbol.dnp,
+                    base(Attribute::Dnp, symbol.dnp),
                     variant.map_or(symbol.dnp, |v| v.dnp) || self.n.rule_area_flag(s, sheet, |a| a.dnp) || self.n.sheet_flag(sheet, name, |v| v.dnp, |s| s.dnp),
                 ),
                 (
                     "exclude_from_bom",
-                    symbol.excluded_from_bom,
+                    base(Attribute::ExcludedFromBom, symbol.excluded_from_bom),
                     variant.map_or(symbol.excluded_from_bom, |v| v.excluded_from_bom)
                         || self.n.rule_area_flag(s, sheet, |a| a.excluded_from_bom)
                         || self.n.sheet_flag(sheet, name, |v| v.excluded_from_bom, |s| s.excluded_from_bom),
                 ),
                 (
                     "exclude_from_sim",
-                    symbol.excluded_from_sim,
+                    base(Attribute::ExcludedFromSim, symbol.excluded_from_sim),
                     variant.map_or(symbol.excluded_from_sim, |v| v.excluded_from_sim)
                         || self.n.rule_area_flag(s, sheet, |a| a.excluded_from_sim)
                         || self.n.sheet_flag(sheet, name, |v| v.excluded_from_sim, |s| s.excluded_from_sim),
                 ),
                 (
                     "exclude_from_pos_files",
-                    symbol.excluded_from_pos_files,
+                    base(Attribute::ExcludedFromPosFiles, symbol.excluded_from_pos_files),
                     variant.map_or(symbol.excluded_from_pos_files, |v| v.excluded_from_pos_files),
                 ),
             ];
@@ -615,6 +677,7 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
     fn make_list_of_nets(&self, ctl: u32) -> XNode {
         let variant = if ctl & GNL_OPT_KICAD != 0 { "" } else { self.n.loaded.schematic.variants.get_current_variant() };
         let graph = self.graph();
+        let rc1 = self.n.is_kicad11();
         let d = self.n.design;
         let mut xnets = XNode::new("nets", "");
         struct Record {
@@ -643,10 +706,13 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
                     }
                     let symbol = d.symbol(g.screen, g.index);
                     let symbol_ref = (g.screen, g.index, symbol);
-                    if ctl & GNL_OPT_BOM != 0 && (d.excluded_from_bom(sheet) || self.n.resolve_excluded_from_bom(symbol_ref, sheet)) {
+                    if rc1 {
+                        if self.excluded(ctl, symbol_ref, sheet) {
+                            continue;
+                        }
+                    } else if ctl & GNL_OPT_BOM != 0 && (d.excluded_from_bom(sheet) || self.n.resolve_excluded_from_bom(symbol_ref, sheet)) {
                         continue;
-                    }
-                    if ctl & GNL_OPT_KICAD != 0 && (d.excluded_from_board(sheet) || self.n.resolve_excluded_from_board(symbol_ref, sheet)) {
+                    } else if ctl & GNL_OPT_KICAD != 0 && (d.excluded_from_board(sheet) || self.n.resolve_excluded_from_board(symbol_ref, sheet)) {
                         continue;
                     }
                     record.nodes.push((item, sheet));

@@ -51,8 +51,32 @@ impl<'a> Netlist<'a> {
         self.design.symbol_ref(screen, symbol, sheet, false)
     }
 
-    pub fn footprint(&self, (screen, _, symbol): SymbolRef<'a>, sheet: usize) -> String {
-        self.design.symbol_text(screen, symbol, field_text(symbol, FieldId::Footprint), sheet, 0)
+    pub fn footprint(&self, s: SymbolRef<'a>, sheet: usize) -> String {
+        self.design.symbol_text(s.0, s.2, &self.raw_field(s, sheet, FieldId::Footprint), sheet, 0)
+    }
+
+    pub fn value(&self, s: SymbolRef<'a>, sheet: usize) -> String {
+        self.design.symbol_text(s.0, s.2, &self.raw_field(s, sheet, FieldId::Value), sheet, 0)
+    }
+
+    pub fn export_variant(&self) -> &str {
+        if self.is_kicad11() { self.loaded.schematic.variants.get_current_variant() } else { "" }
+    }
+
+    pub fn variant_text(&self, s: SymbolRef<'a>, sheet: usize, field: &crate::sch::field::Field) -> String {
+        match self.export_variant() {
+            "" => None,
+            variant => s.2.get_field_text(&field.display_name(), Some(&self.design.sheets[sheet].path), variant),
+        }
+        .unwrap_or_else(|| field.text.text.clone())
+    }
+
+    pub fn raw_field(&self, s: SymbolRef<'a>, sheet: usize, id: FieldId) -> String {
+        s.2.fields.iter().find(|field| field.id == id).map_or_else(|| field_text(s.2, id).to_owned(), |field| self.variant_text(s, sheet, field))
+    }
+
+    pub fn excluded_from_board_in_export(&self, s: SymbolRef<'a>, sheet: usize) -> bool {
+        s.2.get_attribute(crate::sch::variants::Attribute::ExcludedFromBoard, Some(&self.design.sheets[sheet].path), self.export_variant())
     }
 
     pub fn find_next_symbol(&self, references_found: &mut HashSet<String>, s: SymbolRef<'a>, sheet: usize) -> Option<&'a LibSymbol> {
@@ -91,7 +115,7 @@ impl<'a> Netlist<'a> {
         pins
     }
 
-    pub fn sorted_net_pins(&self, net_name: impl Fn(&str) -> String, keep: impl Fn(&Symbol) -> bool) -> Vec<(String, Vec<(String, String)>)> {
+    pub fn sorted_net_pins(&self, net_name: impl Fn(&str) -> String, keep: impl Fn(SymbolRef<'a>, usize) -> bool) -> Vec<(String, Vec<(String, String)>)> {
         let graph = &self.graph;
         let d = self.design;
         let mut all_nets = Vec::new();
@@ -105,7 +129,7 @@ impl<'a> Netlist<'a> {
                         continue;
                     }
                     let symbol = d.symbol(g.screen, g.index);
-                    if keep(symbol) {
+                    if keep((g.screen, g.index, symbol), sheet) {
                         let number = g.pin.as_ref().expect("a pin item has pin data").number.clone();
                         sorted_items.push((d.symbol_ref(g.screen, symbol, sheet, false), number));
                     }

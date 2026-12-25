@@ -13,7 +13,7 @@ impl Netlist<'_> {
         let mut references_found = HashSet::new();
         for sheet in self.hierarchy() {
             for s in self.sheet_symbols_by_uuid(sheet) {
-                if self.find_next_symbol(&mut references_found, s, sheet).is_none() || s.2.excluded_from_board {
+                if self.find_next_symbol(&mut references_found, s, sheet).is_none() || self.excluded_from_board_in_export(s, sheet) {
                     continue;
                 }
                 let pins = self.create_pin_list(s, sheet);
@@ -23,7 +23,7 @@ impl Netlist<'_> {
                 }
                 out.push_str(&format!(" ( {}{} {footprint}", d.path_as_string(sheet), s.2.uuid));
                 out.push_str(&format!("  {}", self.reference(s, sheet)));
-                out.push_str(&format!(" {}\n", d.symbol_value(s.0, s.2, sheet).replace(' ', "_")));
+                out.push_str(&format!(" {}\n", self.value(s, sheet).replace(' ', "_")));
                 for pin in pins.iter().filter(|pin| !pin.num.is_empty()) {
                     out.push_str(&format!("  ( {:>4} {} )\n", pin.num, pin.net_name.replace(' ', "_")));
                 }

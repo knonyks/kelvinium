@@ -27,6 +27,7 @@ use crate::sch::field::FieldParent;
 use crate::project::env_paths::make_relative_path;
 use crate::sch::plot::job::screen_load_trees;
 use crate::sch::symbol::Variant;
+use crate::sch::variants::Attribute;
 use crate::geom::rtree::RTree;
 use crate::geom::V2;
 use base::SymbolRef;
@@ -237,10 +238,30 @@ impl<'a> Netlist<'a> {
         self.rule_areas[s.0].iter().any(|area| of_area(area.area) && area.collides_box(min, max))
     }
 
+    pub fn is_kicad11(&self) -> bool {
+        self.loaded.schematic.screens.first().is_some_and(|root| root.screen.kicad11.is_some())
+    }
+
+    pub fn resolve_attribute(&self, s: SymbolRef<'a>, sheet: usize, variant: &str, attribute: Attribute) -> bool {
+        s.2.get_attribute(attribute, Some(&self.design.sheets[sheet].path), variant)
+            || match attribute {
+                Attribute::Dnp => self.rule_area_flag(s, sheet, |area| area.dnp),
+                Attribute::ExcludedFromBom => self.rule_area_flag(s, sheet, |area| area.excluded_from_bom),
+                Attribute::ExcludedFromBoard => self.rule_area_flag(s, sheet, |area| area.excluded_from_board),
+                Attribute::ExcludedFromSim => self.sim_rule_area(s.0, s.2, sheet),
+                Attribute::ExcludedFromPosFiles => false,
+            }
+    }
+
+    pub fn sheet_attribute(&self, sheet: usize, variant: &str, attribute: Attribute) -> bool {
+        attribute != Attribute::ExcludedFromPosFiles && self.sheet_flag(sheet, variant, |found| found.get(attribute), |item| item.get_attribute(attribute, None, ""))
+    }
+
     pub fn resolve_excluded_from_sim(&self, screen: usize, symbol: &crate::sch::symbol::Symbol, sheet: usize) -> bool {
-        if symbol.excluded_from_sim {
-            return true;
-        }
+        symbol.excluded_from_sim || self.sim_rule_area(screen, symbol, sheet)
+    }
+
+    fn sim_rule_area(&self, screen: usize, symbol: &crate::sch::symbol::Symbol, sheet: usize) -> bool {
         let design = self.design;
         let shown = |field: &crate::sch::field::Field| crate::sch::bounding_box::field_shown_text(field, &design.symbol_field_text(screen, symbol, field, sheet));
         let bbox = crate::sch::bounding_box::symbol_bbox(symbol, design.lib_symbol(screen, symbol), crate::sch::bounding_box::DrawingSettings::default().max_error, &shown);

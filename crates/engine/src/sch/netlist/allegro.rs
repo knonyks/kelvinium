@@ -9,7 +9,7 @@ use crate::sch::lib_symbol::{LibItem, str_num_cmp_ignore_case};
 use crate::sch::std_sort;
 
 use super::Netlist;
-use super::base::{SymbolRef, field_text};
+use super::base::SymbolRef;
 
 type SymbolSheet<'a> = (SymbolRef<'a>, usize);
 
@@ -50,7 +50,7 @@ impl<'a> Netlist<'a> {
                     }
                     _ => false,
                 });
-                if s.2.excluded_from_board || !has_lib_pins {
+                if self.excluded_from_board_in_export(s, sheet) || !has_lib_pins {
                     continue;
                 }
                 package_properties.push((self.format_room(sheet), self.reference(s, sheet)));
@@ -62,7 +62,7 @@ impl<'a> Netlist<'a> {
     }
 
     fn to_allegro_packages(&self, out: &mut String, mut ordered_symbols_sheetpath: Vec<SymbolSheet<'a>>) {
-        let raw = |(s, _): SymbolSheet<'a>, id: FieldId| field_text(s.2, id).to_string();
+        let raw = |(s, sheet): SymbolSheet<'a>, id: FieldId| self.raw_field(s, sheet, id);
         let mut component_groups: Vec<Vec<SymbolSheet<'a>>> = Vec::new();
         while !ordered_symbols_sheetpath.is_empty() {
             let first_ele = ordered_symbols_sheetpath.remove(0);
@@ -114,7 +114,8 @@ impl<'a> Netlist<'a> {
         for &(s, sheet) in group {
             for name in names {
                 if let Some(field) = s.2.fields.iter().find(|f| f.display_name().eq_ignore_ascii_case(name)) {
-                    let text = if field.show_name { format!("{}: {}", field.display_name(), field.text.text) } else { field.text.text.clone() };
+                    let raw = self.variant_text(s, sheet, field);
+                    let text = if field.show_name { format!("{}: {raw}", field.display_name()) } else { raw };
                     let text = self.design.symbol_text(s.0, s.2, &text, sheet, 0);
                     if !text.is_empty() {
                         return format_text(&text);
@@ -156,7 +157,7 @@ impl<'a> Netlist<'a> {
     fn to_allegro_nets(&self, out: &mut String) {
         out.push_str("$NETS\n");
         let pads = self.pads_by_pin();
-        for (net_name, nodes) in self.sorted_net_pins(str::to_string, |symbol| !symbol.excluded_from_board) {
+        for (net_name, nodes) in self.sorted_net_pins(str::to_string, |s, sheet| !self.excluded_from_board_in_export(s, sheet)) {
             let mut net_nodes: Vec<(String, String)> = nodes.into_iter().filter(|(reference, _)| !reference.starts_with('#')).collect();
             if net_nodes.is_empty() {
                 continue;
