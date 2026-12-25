@@ -251,6 +251,51 @@ fn non_component_pads_are_checked_exported_counted_and_saved_as_kicad_11_does_an
 }
 
 #[test]
+fn schematic_parity_reports_what_kicad_11_reports_and_follows_the_current_variant() {
+    use crate::pcb::drc::{job::schematic_netlist, schematic_parity::test_netlist};
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let dir = folder("parity");
+    let file = dir.join("parity.kicad_pcb");
+    for name in ["parity.kicad_pcb", "parity.kicad_sch", "parity.kicad_pro"] {
+        std::fs::copy(data.join("parity").join(name), dir.join(name)).expect("the project is copied");
+    }
+    let engine = Engine::open(&file).expect("the board opens");
+    let options = RunOptions { units: crate::libeval::units::EdaUnits::Mm, report_all_track_errors: false, test_footprints: true };
+    let severities = crate::jobs::RPT_SEVERITY_ERROR | crate::jobs::RPT_SEVERITY_WARNING;
+    let report = DrcInput::new(&engine).expect("a board").report(options, severities, false, None).expect("a report").replace('\r', "");
+    let netlist = schematic_netlist(&dir.join("parity.kicad_sch"));
+    std::fs::remove_dir_all(&dir).ok();
+    let (_, parity) = report.split_once("Footprint errors **\n").expect("the parity section");
+    let (parity, _) = parity.split_once("** Ignored checks").expect("the end of the section");
+    assert_eq!(parity.trim(), std::fs::read_to_string(data.join("parity-rc1.txt")).expect("the KiCad 11 report").trim());
+
+    let netlist = netlist.expect("a netlist");
+    let mut board = engine.design().pcb().clone();
+    board.set_current_variant("v");
+    let found = |board: &crate::pcb::board::Board| {
+        test_netlist(board, &netlist).into_iter().map(|violation| violation.message).filter(|message| !message.starts_with("Pad missing net")).collect::<Vec<_>>()
+    };
+    let simulation = "Footprint attributes don't match symbol: 'Exclude from simulation' settings differ";
+    let mut first = (*board.footprints[0]).clone();
+    first.add_variant("V").expect("a variant").fields.insert("Value".to_owned(), "VV".to_owned());
+    board.footprints[0] = first.into();
+    assert_eq!(
+        found(&board),
+        [
+            "Value (22k) doesn't match symbol value (10k)",
+            "FP:R doesn't match footprint given by symbol (FP:V2)",
+            "Footprint attributes don't match symbol: 'Do not populate' settings differ",
+            simulation,
+        ]
+    );
+    let mut swapped = (*board.footprints[1]).clone();
+    swapped.fpid = crate::sch::common::LibId::parse("FP:V2");
+    swapped.add_variant("V").expect("a variant").dnp = true;
+    board.footprints.push(swapped.into());
+    assert_eq!(found(&board), ["", "Value (22k) doesn't match symbol value (10k)", simulation]);
+}
+
+#[test]
 fn an_unread_drill_map_on_the_edge_refuses_hyperlynx_and_statistics() {
     let dir = folder("outline");
     let file = dir.join("b.kicad_pcb");

@@ -1,15 +1,18 @@
-// Port of KiCad 10.0.8 pcbnew/drc/drc_test_provider_schematic_parity.cpp.
+// Port of KiCad 10.0.8 pcbnew/drc/drc_test_provider_schematic_parity.cpp and, for KiCad 11 boards, of the same file in
+// 11.0.0-rc1 (variants, shown text, simulation mark).
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 
 use crate::geom::vector2d::V2;
 use crate::libeval::units::wild_compare_string;
 
 use super::super::board::Board;
-use super::super::footprint::{FP_BOARD_ONLY, FP_DNP, FP_EXCLUDE_FROM_BOM, FP_EXCLUDE_FROM_SIM};
+use super::super::footprint::{FP_BOARD_ONLY, Footprint};
 use super::super::layer::UNDEFINED_LAYER;
 use super::super::netlist_reader::{ComponentNet, Netlist};
 use super::super::text::FieldId;
+use super::super::text_vars::field_shown_text;
 use super::code::DrcCode;
 use super::provider::DrcRun;
 use super::report::{MarkerLayer, Violation};
@@ -48,16 +51,27 @@ pub fn test_netlist(board: &Board, netlist: &Netlist) -> Vec<Violation> {
         }
     }
 
+    let kicad11 = board.kicad11.is_some();
+    let variant = if kicad11 { board.get_current_variant() } else { "" };
     for component in &netlist.components {
-        let Some(footprint) = board.footprints.iter().find(|footprint| footprint.reference() == component.reference) else {
+        let component = &if kicad11 { Cow::Owned(component.for_variant(variant)) } else { Cow::Borrowed(component) };
+        let named = || board.footprints.iter().filter(|footprint| footprint.reference() == component.reference);
+        let swapped = named().find(|footprint| kicad11 && footprint.fpid == component.fpid);
+        let Some(footprint) = swapped.or_else(|| named().next()) else {
             let message = format!("Missing footprint {} ({})", component.reference, component.value);
             out.push(marker(DrcCode::MissingFootprint, Vec::new(), V2::default(), message));
             continue;
         };
         let at = footprint.pos;
         let item = vec![footprint.uuid];
-        if component.value != footprint.value() {
-            let message = format!("Value ({}) doesn't match symbol value ({})", footprint.reference(), footprint.value());
+        let (value, differing) = if kicad11 {
+            let value = footprint.fields.iter().find(|field| field.id == FieldId::Value).map_or_else(String::new, |field| field_shown_text(board, footprint, field, 0));
+            (value.clone(), [value, component.value.clone()])
+        } else {
+            (footprint.value().to_owned(), [footprint.reference().to_owned(), footprint.value().to_owned()])
+        };
+        if component.value != value {
+            let message = format!("Value ({}) doesn't match symbol value ({})", differing[0], differing[1]);
             out.push(marker(DrcCode::SchematicParity, item.clone(), at, message));
         }
         let fp_id = footprint.fpid.format();
@@ -80,16 +94,21 @@ pub fn test_netlist(board: &Board, netlist: &Netlist) -> Vec<Violation> {
             out.push(marker(DrcCode::FootprintFilters, item.clone(), at, message));
         }
 
-        let attribute_differs = |property: &str, flag: i32| component.properties.contains_key(property) != (footprint.attributes & flag != 0);
-        let simulation = board.kicad11.is_some().then_some(("exclude_from_sim", FP_EXCLUDE_FROM_SIM, "Exclude from simulation"));
-        for (property, flag, setting) in [("dnp", FP_DNP, "Do not populate"), ("exclude_from_bom", FP_EXCLUDE_FROM_BOM, "Exclude from bill of materials")].into_iter().chain(simulation) {
-            if attribute_differs(property, flag) {
+        let simulation = kicad11.then(|| ("exclude_from_sim", footprint.excluded_from_sim_for_variant(variant), "Exclude from simulation"));
+        for (property, set, setting) in [
+            ("dnp", footprint.dnp_for_variant(variant), "Do not populate"),
+            ("exclude_from_bom", footprint.excluded_from_bom_for_variant(variant), "Exclude from bill of materials"),
+        ]
+        .into_iter()
+        .chain(simulation)
+        {
+            if component.properties.contains_key(property) != set {
                 let message = format!("{}: '{setting}' settings differ", DrcCode::SchematicParity.title());
                 out.push(marker(DrcCode::SchematicParity, item.clone(), at, message));
             }
         }
 
-        if let Some(message) = field_mismatch(footprint, &component.fields) {
+        if let Some(message) = field_mismatch(board, footprint, &component.fields) {
             out.push(marker(DrcCode::SchematicFieldsParity, item.clone(), at, message));
         }
 
@@ -141,19 +160,23 @@ pub fn test_netlist(board: &Board, netlist: &Netlist) -> Vec<Violation> {
     out
 }
 
-fn field_mismatch(footprint: &super::super::footprint::Footprint, component_fields: &[(String, String)]) -> Option<String> {
-    let fp_fields: HashMap<String, &str> = footprint
+fn field_mismatch(board: &Board, footprint: &Footprint, component_fields: &[(String, String)]) -> Option<String> {
+    let kicad11 = board.kicad11.is_some();
+    let mut fp_fields: HashMap<String, String> = footprint
         .fields
         .iter()
         .filter(|field| !matches!(field.id, FieldId::Reference | FieldId::Value) && field.name() != "Component Class")
-        .map(|field| (field.name(), field.text.base.text.as_str()))
+        .map(|field| (field.name(), if kicad11 { field_shown_text(board, footprint, field, 0) } else { field.text.base.text.clone() }))
         .collect();
+    if let Some(variant) = footprint.variant(board.get_current_variant()).filter(|_| kicad11) {
+        fp_fields.extend(variant.fields.iter().map(|(name, value)| (name.clone(), value.clone())));
+    }
     let is_blank = |text: &str| text.is_empty() || text == "~";
     for (name, value) in component_fields {
         if matches!(name.as_str(), "Reference" | "Value" | "Footprint" | "Component Class") {
             continue;
         }
-        let Some(&text) = fp_fields.get(name) else {
+        let Some(text) = fp_fields.get(name) else {
             return Some(format!("Missing symbol field '{name}' in footprint"));
         };
         if name == "Datasheet" && is_blank(text) && is_blank(value) {

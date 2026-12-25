@@ -133,6 +133,32 @@ impl Component {
         }
     }
 
+    pub fn for_variant(&self, name: &str) -> Component {
+        let mut component = self.clone();
+        let Some(variant) = self.variant(name) else { return component };
+        for (field, value) in &variant.fields {
+            ordered_insert(&mut component.fields, field, value.clone());
+            match field.as_str() {
+                "Value" => component.value = value.clone(),
+                "Footprint" if !value.is_empty() => component.fpid = LibId::parse(value),
+                _ => {}
+            }
+        }
+        for (property, set, value) in [
+            ("dnp", variant.has_dnp, variant.dnp),
+            ("exclude_from_bom", variant.has_excluded_from_bom, variant.excluded_from_bom),
+            ("exclude_from_sim", variant.has_excluded_from_sim, variant.excluded_from_sim),
+            ("exclude_from_pos_files", variant.has_excluded_from_pos_files, variant.excluded_from_pos_files),
+        ] {
+            if set && value {
+                component.properties.insert(property.to_owned(), String::new());
+            } else if set {
+                component.properties.remove(property);
+            }
+        }
+        component
+    }
+
     pub fn footprint_path(&self) -> KiidPath {
         let mut path = self.path.clone();
         if let Some(first) = self.kiids.first() {

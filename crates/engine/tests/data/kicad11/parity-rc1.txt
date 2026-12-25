@@ -1,0 +1,25 @@
+[net_conflict]: Pad missing net given by schematic (unconnected-(R1-~-Pad1))
+    Local override; warning
+    @(19.0000 mm, 20.0000 mm): Pad 1 [<no net>] of R1 on F.Cu
+[net_conflict]: Pad missing net given by schematic (unconnected-(R1-~-Pad2))
+    Local override; warning
+    @(21.0000 mm, 20.0000 mm): Pad 2 [<no net>] of R1 on F.Cu
+[footprint_symbol_mismatch]: Value (22k) doesn't match symbol value (10k)
+    Local override; warning
+    @(40.0000 mm, 20.0000 mm): Footprint R2
+[net_conflict]: Pad missing net given by schematic (unconnected-(R2-~-Pad1))
+    Local override; warning
+    @(39.0000 mm, 20.0000 mm): Pad 1 [<no net>] of R2 on F.Cu
+[net_conflict]: Pad missing net given by schematic (unconnected-(R2-~-Pad2))
+    Local override; warning
+    @(41.0000 mm, 20.0000 mm): Pad 2 [<no net>] of R2 on F.Cu
+[footprint_symbol_mismatch]: Footprint attributes don't match symbol: 'Exclude from simulation' settings differ
+    Local override; warning
+    @(60.0000 mm, 20.0000 mm): Footprint R3
+[net_conflict]: Pad missing net given by schematic (unconnected-(R3-~-Pad1))
+    Local override; warning
+    @(59.0000 mm, 20.0000 mm): Pad 1 [<no net>] of R3 on F.Cu
+[net_conflict]: Pad missing net given by schematic (unconnected-(R3-~-Pad2))
+    Local override; warning
+    @(61.0000 mm, 20.0000 mm): Pad 2 [<no net>] of R3 on F.Cu
+
