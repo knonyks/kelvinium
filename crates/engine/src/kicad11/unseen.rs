@@ -8,7 +8,6 @@ const IMAGE_SCALE_VERSION: i32 = 20260623;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Gap {
     Thieving,
-    Knockout,
     DrillChart,
     DrillSymbol,
     DrillTolerance,
@@ -52,7 +51,6 @@ impl Gap {
     fn label(self) -> &'static str {
         match self {
             Gap::Thieving => "copper thieving zone fills",
-            Gap::Knockout => "knockout table cells",
             Gap::DrillChart => "drill charts and drill maps",
             Gap::DrillSymbol => "drill symbol settings",
             Gap::DrillTolerance => "drill hole tolerances",
@@ -74,7 +72,7 @@ impl Gap {
     }
 
     fn is_drawn(self) -> bool {
-        matches!(self, Gap::Thieving | Gap::Knockout | Gap::DrillChart | Gap::StackupTable)
+        matches!(self, Gap::Thieving | Gap::DrillChart | Gap::StackupTable)
     }
 
     fn matters_to_checks(self) -> bool {
@@ -228,7 +226,6 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
             "grid_item" => Gap::GridItem,
             "net_chains" | "net_chain" | "passthrough" => Gap::NetChain,
             "sim_electrical_type" => Gap::PadSimulation,
-            "knockout" => Gap::Knockout,
             "thieving" => Gap::Thieving,
             "mode" | "instances" => return None,
             "model" => Gap::ExtrudedModel,

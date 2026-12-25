@@ -80,6 +80,7 @@ impl ItemId {
             nets: &board.nets,
             legacy: Some(&board.legacy),
             has_board: true,
+            kicad11: board.kicad11.is_some(),
             legacy_teardrops: board.legacy_teardrops,
             in_footprint: self.parent_footprint().is_some(),
             parent: self.parent_footprint().map_or(BOARD_AS_PARENT, |footprint| board.footprints[footprint].reference()),

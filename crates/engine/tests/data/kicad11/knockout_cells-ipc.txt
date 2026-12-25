@@ -1,0 +1,5 @@
+<PolyBegin x="105.0" y="-45.0"/>
+<PolyStepSegment x="5.0" y="-45.0"/>
+<PolyStepSegment x="5.0" y="-5.0"/>
+<PolyStepSegment x="105.0" y="-5.0"/>
+<PolyStepSegment x="105.0" y="-45.0"/>

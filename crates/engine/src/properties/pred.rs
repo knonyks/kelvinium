@@ -320,6 +320,14 @@ pub mod zone {
     }
 }
 
+pub mod pcb_tablecell {
+    use super::*;
+
+    pub fn is_kicad_11_board(cx: &Cx, _: &ItemRef) -> bool {
+        cx.kicad11
+    }
+}
+
 pub mod pcb_barcode {
     use super::*;
     use crate::pcb::barcode::BarcodeKind;

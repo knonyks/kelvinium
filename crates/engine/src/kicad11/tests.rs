@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::core::{Call, Engine};
 use crate::core::checks::{DrcInput, erc_input, erc_report_file};
-use crate::jobs::{ExportPcbGerbers, ExportPcbIpc2581, ExportPcbIpcd356, ExportPcbStats, Job, JobBase};
+use crate::jobs::{ExportPcbGerbers, ExportPcbIpc2581, ExportPcbIpcd356, ExportPcbOdb, ExportPcbStats, Job, JobBase, OdbCompression};
 use crate::pcb::drc::provider::RunOptions;
 use crate::pcb::layer::{B_CU, F_CU};
 use crate::sch::erc::describe::Units;
@@ -296,6 +296,42 @@ fn schematic_parity_reports_what_kicad_11_reports_and_follows_the_current_varian
 }
 
 #[test]
+fn knockout_table_cells_are_exported_saved_and_set_as_in_kicad_11_and_a_kicad_10_board_refuses_them() {
+    gerber_matches_kicad_11("knockout_cells", true);
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let dir = folder("knockout_cells_out");
+    let file = dir.join("b.kicad_pcb");
+    std::fs::copy(data.join("knockout_cells.kicad_pcb"), &file).expect("the board is copied");
+    let output = |name: &str| JobBase { output_path: dir.join(name).to_string_lossy().into_owned(), ..JobBase::new(false) };
+    let filename = file.to_string_lossy().into_owned();
+    let ipc = ExportPcbIpc2581 { filename: filename.clone(), base: output("b.xml"), ..Default::default() };
+    let odb = ExportPcbOdb { filename, base: output("odb"), compression_mode: OdbCompression::None, ..Default::default() };
+    for job in [Job::ExportPcbIpc2581(ipc), Job::ExportPcbOdb(odb)] {
+        let outcome = crate::pcb::export::jobs::run(&job).expect("an export job");
+        assert_eq!(outcome.code, 0, "{:?}", outcome.reporter.messages);
+    }
+    let [xml, features] = ["b.xml", "odb/steps/pcb/layers/f.cu/features"].map(|name| std::fs::read_to_string(dir.join(name)).expect("the export").replace('\r', ""));
+    let mut engine = Engine::open(&file).expect("the board opens");
+    let ten = std::fs::read_to_string(&file).expect("the board").replace("20261031", "20260206").replace("(knockout yes)", "").replace("(knockout no)", "");
+    std::fs::write(&file, ten).expect("the board is written");
+    let mut old = Engine::open(&file).expect("the KiCad 10 board opens");
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(drawn_in_ipc_2581(&xml), std::fs::read_to_string(data.join("knockout_cells-ipc.txt")).expect("the KiCad 11 export"));
+    assert_eq!(features, std::fs::read_to_string(data.join("knockout_cells-odb.txt")).expect("the KiCad 11 export"));
+
+    assert!(engine.design().pcb().unread().is_empty());
+    let crate::pcb::item::Drawing::Table(table) = &engine.design().pcb().drawings[1] else { panic!("a table") };
+    let id = table.cells[1].textbox.uuid.to_string();
+    let call = Call { command: "item.set".into(), args: serde_json::json!({"id": id, "property": "Knockout", "value": true}) };
+    let marks = |engine: &Engine| crate::pcb::write_board(engine.design().pcb()).matches("(knockout yes)").count();
+    assert_eq!(marks(&engine), 10);
+    engine.apply_batch(std::slice::from_ref(&call)).expect("a KiCad 11 board takes the flag");
+    assert_eq!(marks(&engine), 11);
+    assert!(old.apply_batch(&[call]).is_err());
+    assert_eq!(marks(&old), 0);
+}
+
+#[test]
 fn an_unread_drill_map_on_the_edge_refuses_hyperlynx_and_statistics() {
     let dir = folder("outline");
     let file = dir.join("b.kicad_pcb");
@@ -389,6 +425,11 @@ fn front_copper_gerber_matches_kicad_11(name: &str) {
     gerber_matches_kicad_11(name, false);
 }
 
+fn drawn_in_ipc_2581(xml: &str) -> String {
+    let tags = ["<Line ", "<Arc ", "<PolyBegin ", "<PolyStepSegment ", "<PolyStepCurve "];
+    xml.split('<').skip(1).map(|tag| format!("<{tag}")).filter(|tag| tags.iter().any(|t| tag.starts_with(t))).map(|tag| format!("{}\n", &tag[..=tag.find('>').unwrap()])).collect()
+}
+
 fn gerber_matches_kicad_11(name: &str, attributes: bool) {
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
     let dir = folder(name);
@@ -438,9 +479,7 @@ fn line_end_shapes_plot_as_kicad_11_draws_them_save_unchanged_and_stay_out_of_ip
     let xml = std::fs::read_to_string(dir.join("out.xml")).unwrap_or_default();
     std::fs::remove_dir_all(&dir).ok();
     assert_eq!(outcome.code, 0, "{:?}", outcome.reporter.messages);
-    let tags = ["<Line ", "<Arc ", "<PolyBegin ", "<PolyStepSegment ", "<PolyStepCurve "];
-    let drawn: String = xml.split('<').skip(1).map(|tag| format!("<{tag}")).filter(|tag| tags.iter().any(|t| tag.starts_with(t))).map(|tag| format!("{}\n", &tag[..=tag.find('>').unwrap()])).collect();
-    assert_eq!(drawn, std::fs::read_to_string(data.join("line_endings-ipc.txt")).expect("the KiCad 11 export"));
+    assert_eq!(drawn_in_ipc_2581(&xml), std::fs::read_to_string(data.join("line_endings-ipc.txt")).expect("the KiCad 11 export"));
 }
 
 #[test]
