@@ -44,6 +44,7 @@ pub(super) fn is_hidden(kind: Kind, parent: &str, child: &List) -> bool {
             "grid_item" => parent == "kicad_pcb",
             "link" => parent == "placement",
             "sim_electrical_type" => parent == "pad",
+            "knockout" => parent == "table_cell",
             "spec_frequency" | "dielectric_model" => parent == "layer",
             "thieving" => parent == "fill",
             "mode" => parent == "fill" && first == "thieving",

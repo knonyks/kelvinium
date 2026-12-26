@@ -108,7 +108,6 @@ pub struct Cx<'a> {
     pub nets: &'a [String],
     pub legacy: Option<&'a LegacySettings>,
     pub has_board: bool,
-    pub kicad11: bool,
     pub footprint_holder: bool,
     pub legacy_teardrops: bool,
     pub in_footprint: bool,
