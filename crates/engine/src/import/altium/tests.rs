@@ -192,7 +192,7 @@ fn bodies_that_carry_their_own_shape_become_one_embedded_model_at_their_place_an
             &format!("MODEL.MODELTYPE=0|{place}|STANDOFFHEIGHT=10mil|MODEL.EXTRUDED.MINZ=10mil|MODEL.EXTRUDED.MAXZ=50mil|BODYCOLOR3D=255|MODEL.2D.ROTATION=30"),
             &[[900.0, 950.0], [1100.0, 950.0], [1100.0, 1050.0], [900.0, 1050.0]],
         ),
-        body_record("MODEL.MODELTYPE=2|MODEL.2D.X=1200mil|MODEL.2D.Y=1000mil|STANDOFFHEIGHT=0mil|MODEL.CYLINDER.RADIUS=20mil|MODEL.CYLINDER.HEIGHT=100mil", &[]),
+        body_record("MODEL.MODELTYPE=2|MODEL.2D.X=1200mil|MODEL.2D.Y=1000mil|STANDOFFHEIGHT=30mil|MODEL.CYLINDER.RADIUS=20mil|MODEL.CYLINDER.HEIGHT=100mil", &[]),
         body_record("MODEL.MODELTYPE=3|MODEL.2D.X=700mil|MODEL.2D.Y=1000mil|STANDOFFHEIGHT=20mil|MODEL.SPHERE.RADIUS=50mil", &[]),
         body_record("MODEL.MODELTYPE=2|MODEL.CYLINDER.RADIUS=20mil|MODEL.CYLINDER.HEIGHT=99999999999mil", &[]),
     ];
@@ -215,7 +215,7 @@ fn bodies_that_carry_their_own_shape_become_one_embedded_model_at_their_place_an
     let scene = crate::pcb::model3d::step::load_text(&step).expect("the 3D view loads the model");
     let points: Vec<[f64; 3]> = scene.coords.iter().flatten().copied().collect();
     let span = |axis: usize| points.iter().fold([f64::MAX, f64::MIN], |[low, high], point| [low.min(point[axis]), high.max(point[axis])]);
-    for (axis, [low, high]) in [(0, [-8.89, 5.588]), (1, [-1.27, 1.27]), (2, [0.0, 3.048])] {
+    for (axis, [low, high]) in [(0, [-8.89, 5.588]), (1, [-1.27, 1.27]), (2, [0.254, 3.302])] {
         let [found_low, found_high] = span(axis);
         assert!((found_low - low).abs() < 0.02 && (found_high - high).abs() < 0.02, "axis {axis}: {found_low} {found_high}");
     }
