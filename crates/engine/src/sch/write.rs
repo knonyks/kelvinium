@@ -178,20 +178,6 @@ pub fn write_shape(w: &mut Writer, shape: &Shape, invert_y: bool) {
             }
             w.close();
         }
-        ShapeKind::Poly if let Some(ellipse) = shape.ellipse() => {
-            open(w, if ellipse.arc.is_some() { "ellipse_arc" } else { "ellipse" });
-            point(w, "center", ellipse.center, invert_y);
-            for (name, radius) in [("major_radius", ellipse.major), ("minor_radius", ellipse.minor)] {
-                w.open(name);
-                iu(w, radius);
-                w.close();
-            }
-            let (start, end) = ellipse.arc.unwrap_or_default();
-            let angles = [("rotation_angle", ellipse.rotation), ("start_angle", start), ("end_angle", end)];
-            for (name, degrees) in &angles[..if ellipse.arc.is_some() { 3 } else { 1 }] {
-                w.open(name).raw(&super::format::format_angle(*degrees)).close();
-            }
-        }
         ShapeKind::Poly => {
             open(w, "polyline");
             w.open("pts");

@@ -12,7 +12,7 @@ use super::items::{Bitmap, BusAlias, BusEntry, Group, Junction, Line, LineLayer,
 use super::label::{Label, LabelKind, LabelShape, SpinStyle, keep_upright, set_spin_style};
 use super::lib_read::{move_rectangle_to, place_text_box};
 use super::read::{
-    new_ellipse, parse_ellipse_param, R, bool_arg, child_lists, lists_named, color_args, convert_to_new_overbar_notation, expect_list, f64_arg, int_arg, iu_arg,
+    R, bool_arg, child_lists, lists_named, color_args, convert_to_new_overbar_notation, expect_list, f64_arg, int_arg, iu_arg,
     maybe_absent_bool, parse_err, parse_fill, parse_stroke, string_arg, token, xy_arg,
 };
 use super::sch_read::{SchReader, child_lists_from};
@@ -194,10 +194,8 @@ impl SchReader {
             "arc" => ShapeKind::Arc,
             "circle" => ShapeKind::Circle,
             "rectangle" => ShapeKind::Rectangle,
-            "ellipse" | "ellipse_arc" => ShapeKind::Poly,
             _ => ShapeKind::Bezier,
         };
-        let mut ellipse = (kind == ShapeKind::Poly).then(|| new_ellipse(list.name() == "ellipse_arc"));
         let mut shape = Shape::new(kind, Kiid::random());
         let mut stroke = default_stroke();
         let (mut start, mut mid, mut end, mut center) = (V2::ZERO, V2::ZERO, V2::ZERO, V2::ZERO);
@@ -229,7 +227,6 @@ impl SchReader {
                         }
                     }
                 }
-                (ShapeKind::Poly, _) if parse_ellipse_param(child, ellipse.as_mut().expect("an ellipse"), |child| xy_arg(child, 0))? => {}
                 (_, "stroke") => {
                     parse_stroke(child, &mut stroke)?;
                     shape.stroke = stroke;
@@ -249,9 +246,6 @@ impl SchReader {
                 shape.end = V2::new(center.x + radius, center.y);
             }
             _ => {}
-        }
-        if let Some(ellipse) = ellipse {
-            shape.set_ellipse(ellipse);
         }
         Ok(shape)
     }

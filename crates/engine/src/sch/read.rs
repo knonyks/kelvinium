@@ -1,5 +1,4 @@
-// Port of KiCad 10.0.8 eeschema/sch_io/kicad_sexpr/sch_io_kicad_sexpr_parser.cpp (shared helpers, with parseEllipseBody of
-// KiCad 11.0.0-rc1),
+// Port of KiCad 10.0.8 eeschema/sch_io/kicad_sexpr/sch_io_kicad_sexpr_parser.cpp (shared helpers),
 // common/stroke_params.cpp (STROKE_PARAMS_PARSER) and common/string_utils.cpp (ConvertToNewOverbarNotation).
 
 use std::collections::HashSet;
@@ -300,22 +299,3 @@ fn validate_hyperlink(url: &str) -> bool {
 }
 
 pub use crate::pcb::overbar::convert_to_new_overbar_notation;
-
-pub fn new_ellipse(arc: bool) -> crate::pcb::ellipse::Ellipse {
-    crate::pcb::ellipse::Ellipse { center: V2::ZERO, major: 1, minor: 1, rotation: 0.0, arc: arc.then_some((0.0, 90.0)), max_error: super::shape::ELLIPSE_MAX_ERROR }
-}
-
-pub fn parse_ellipse_param(child: &List<'_>, ellipse: &mut crate::pcb::ellipse::Ellipse, center: impl Fn(&List<'_>) -> R<V2>) -> R<bool> {
-    match child.name() {
-        "center" => ellipse.center = center(child)?,
-        "major_radius" => ellipse.major = iu_arg(child, 0)?,
-        "minor_radius" => ellipse.minor = iu_arg(child, 0)?,
-        "rotation_angle" => ellipse.rotation = f64_arg(child, 0)?,
-        "start_angle" | "end_angle" if ellipse.arc.is_some() => {
-            let (start, end) = ellipse.arc.get_or_insert((0.0, 90.0));
-            *if child.name() == "start_angle" { start } else { end } = f64_arg(child, 0)?;
-        }
-        _ => return Ok(false),
-    }
-    Ok(true)
-}

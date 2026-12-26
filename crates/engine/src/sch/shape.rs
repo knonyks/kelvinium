@@ -1,5 +1,4 @@
-// Port of KiCad 10.0.8 common/eda_shape.cpp (the schematic subset, with the ellipses of KiCad 11.0.0-rc1) and
-// libs/kimath/src/trigo.cpp (CalcArcCenter, RotatePoint).
+// Port of KiCad 10.0.8 common/eda_shape.cpp (the schematic subset) and libs/kimath/src/trigo.cpp (CalcArcCenter, RotatePoint).
 
 use std::cmp::Ordering;
 use std::f64::consts::FRAC_1_SQRT_2;
@@ -7,7 +6,6 @@ use std::f64::consts::FRAC_1_SQRT_2;
 use crate::geom::eda_angle::EdaAngle;
 use crate::geom::{trigo, V2, V2D};
 use crate::kiid::Kiid;
-use crate::pcb::ellipse::Ellipse;
 
 use super::common::{Fill, LineStyle, Stroke};
 use super::format::ki_round;
@@ -46,17 +44,6 @@ pub struct Shape {
     pub private: bool,
     pub unit: i32,
     pub body_style: i32,
-    pub ellipse: Option<Ellipse>,
-}
-
-pub const ELLIPSE_MAX_ERROR: i32 = 200;
-
-fn ellipse_points(ellipse: &Ellipse) -> Vec<V2> {
-    let mut points = ellipse.polyline().points;
-    if ellipse.arc.is_none() && let Some(&first) = points.first() {
-        points.push(first);
-    }
-    points
 }
 
 impl Shape {
@@ -77,18 +64,7 @@ impl Shape {
             private: false,
             unit: 0,
             body_style: 0,
-            ellipse: None,
         }
-    }
-
-    pub fn ellipse(&self) -> Option<Ellipse> {
-        self.ellipse.filter(|ellipse| self.kind == ShapeKind::Poly && self.points == ellipse_points(ellipse))
-    }
-
-    pub fn set_ellipse(&mut self, ellipse: Ellipse) {
-        self.kind = ShapeKind::Poly;
-        self.points = ellipse_points(&ellipse);
-        self.ellipse = Some(ellipse);
     }
 
     pub fn position(&self) -> V2 {

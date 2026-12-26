@@ -459,10 +459,7 @@ pub fn shape_move(shape: &mut Shape, delta: V2) {
             shape.start += delta;
             shape.end += delta;
         }
-        ShapeKind::Poly => match shape.ellipse() {
-            Some(ellipse) => shape.set_ellipse(ellipse.moved(delta)),
-            None => shape.points.iter_mut().for_each(|point| *point += delta),
-        },
+        ShapeKind::Poly => shape.points.iter_mut().for_each(|point| *point += delta),
         ShapeKind::Bezier => {
             shape.start += delta;
             shape.end += delta;
@@ -491,10 +488,7 @@ pub fn shape_rotate(shape: &mut Shape, centre: V2, ccw: bool) {
                 turn(&mut cache.center);
             }
         }
-        ShapeKind::Poly => match shape.ellipse() {
-            Some(ellipse) => shape.set_ellipse(ellipse.rotated(centre, crate::pcb::trigo::EdaAngle(angle.as_degrees()))),
-            None => shape.points.iter_mut().for_each(turn),
-        },
+        ShapeKind::Poly => shape.points.iter_mut().for_each(turn),
         ShapeKind::Bezier => {
             turn(&mut shape.start);
             turn(&mut shape.end);
@@ -517,10 +511,7 @@ pub fn shape_mirror(shape: &mut Shape, centre: i32, direction: FlipDirection) {
             flip(&mut shape.arc_center);
             std::mem::swap(&mut shape.start, &mut shape.end);
         }
-        ShapeKind::Poly => match shape.ellipse() {
-            Some(ellipse) => shape.set_ellipse(ellipse.flipped(V2::new(centre, centre), direction == FlipDirection::LeftRight)),
-            None => shape.points.iter_mut().for_each(flip),
-        },
+        ShapeKind::Poly => shape.points.iter_mut().for_each(flip),
         ShapeKind::Bezier => {
             flip(&mut shape.start);
             flip(&mut shape.end);
