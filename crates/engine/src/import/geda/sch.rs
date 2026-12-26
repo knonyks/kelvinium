@@ -647,7 +647,7 @@ impl SchIoGeda {
         let target_width = to_kicad_dist(w);
         let ppi = crate::sch::items::png_ppi(&data);
         let image_width = f64::from(pixels.x) * (254_000.0 / f64::from(ppi));
-        let mut bitmap = Bitmap { position: center, scale: 1.0, uuid: Kiid::random(), data, ppi, transform_origin_offset: V2::ZERO, rotation: 0.0, opacity: 1.0 };
+        let mut bitmap = Bitmap { position: center, scale: 1.0, uuid: Kiid::random(), data, ppi, transform_origin_offset: V2::ZERO };
         if image_width > 0.0 {
             bitmap.set_image_scale(f64::from(target_width) / image_width);
         }

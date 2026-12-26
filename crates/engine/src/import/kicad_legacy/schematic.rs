@@ -324,7 +324,7 @@ impl<'a> SchReader<'a> {
 
     fn load_bitmap(&mut self) -> R<Bitmap> {
         let mut bitmap =
-            Bitmap { position: V2::ZERO, scale: 1.0, uuid: Kiid::random(), data: Vec::new(), ppi: 300, transform_origin_offset: V2::ZERO, rotation: 0.0, opacity: 1.0 };
+            Bitmap { position: V2::ZERO, scale: 1.0, uuid: Kiid::random(), data: Vec::new(), ppi: 300, transform_origin_offset: V2::ZERO };
         while let Some(line) = self.reader.read_line() {
             if let Some(rest) = str_compare("Pos", line) {
                 let (x, rest) = parse_int(&self.reader, rest)?;

@@ -675,30 +675,6 @@ fn stacked_pin_numbers_plot_in_their_kicad_11_display_mode_and_save_it() {
 }
 
 #[test]
-fn images_plot_at_their_kicad_11_size_and_quarter_turn_and_mirror_their_turn_on_save() {
-    use crate::jobs::{ExportSchPlot, SchPlotFormat};
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let dir = folder("sch-images");
-    let file = dir.join("sch_images.kicad_sch");
-    std::fs::copy(data.join("sch_images.kicad_sch"), &file).expect("the schematic is copied");
-    let mut job = ExportSchPlot::new(SchPlotFormat::Svg);
-    job.plot.filename = file.to_string_lossy().into_owned();
-    job.plot.plot_drawing_sheet = false;
-    job.base.output_path = format!("{}/", dir.display());
-    crate::sch::plot::job::run_export(&job).expect("an SVG plot");
-    let svg = std::fs::read_to_string(dir.join("sch_images.svg")).unwrap_or_default();
-    let images = svg.find("<image").zip(svg.rfind("preserveAspectRatio")).and_then(|(start, last)| svg[last..].find("/>").map(|end| svg[start..last + end + 2].to_owned()));
-    let mut engine = Engine::open(&file).expect("the schematic opens");
-    let call = Call { command: "item.mirror".to_owned(), args: serde_json::json!({ "ids": ["a0a0a0a0-0000-4000-8000-000000000001"], "flip": "left_right" }) };
-    engine.apply_batch(&[call]).expect("the image mirrors");
-    engine.save().expect("the schematic saves");
-    let saved = std::fs::read_to_string(&file).unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
-    std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(images.as_deref(), Some(std::fs::read_to_string(data.join("sch_images-images.txt")).expect("the KiCad 11 plot").as_str()));
-    assert!(saved.contains("(rotate -90) (scale 10)") && saved.contains("(rotate 270) (scale 10)"), "{saved}");
-}
-
-#[test]
 fn scaled_footprints_plot_as_kicad_11_draws_them_and_keep_their_scale_when_another_footprint_turns() {
     front_copper_gerber_matches_kicad_11("scaled");
     let source = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/scaled.kicad_pcb")).expect("the board");

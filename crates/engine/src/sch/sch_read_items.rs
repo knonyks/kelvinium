@@ -42,7 +42,7 @@ const IMAGE_DATA_ERROR: &str = "Failed to read image data.";
 
 impl SchReader {
     pub(super) fn parse_image(&mut self, list: &List<'_>) -> R<Bitmap> {
-        let mut bitmap = Bitmap { position: V2::ZERO, scale: 1.0, uuid: Kiid::random(), data: Vec::new(), ppi: 300, transform_origin_offset: V2::ZERO, rotation: 0.0, opacity: 1.0 };
+        let mut bitmap = Bitmap { position: V2::ZERO, scale: 1.0, uuid: Kiid::random(), data: Vec::new(), ppi: 300, transform_origin_offset: V2::ZERO };
         for child in child_lists(list) {
             let child = child?;
             match child.name() {
@@ -51,8 +51,6 @@ impl SchReader {
                     let scale = f64_arg(child, 0)?;
                     bitmap.set_image_scale(if scale.is_normal() { scale } else { 1.0 });
                 }
-                "rotate" => bitmap.rotation = f64_arg(child, 0)?,
-                "opacity" => bitmap.opacity = f64_arg(child, 0)?,
                 "uuid" => bitmap.uuid = self.r.kiid(child, 0)?,
                 "data" => {
                     let mut text = String::new();
@@ -63,7 +61,7 @@ impl SchReader {
                     bitmap.data = base64_decode(&text).filter(|data| crate::sch::bitmap_base::loads_in_kicad(data)).ok_or_else(|| parse_err(child.span.start, IMAGE_DATA_ERROR))?;
                     bitmap.ppi = png_ppi(&bitmap.data);
                 }
-                _ => return Err(parse_err(child.span.start, "Expecting at, rotate, opacity, scale, uuid or data")),
+                _ => return Err(parse_err(child.span.start, "Expecting at, scale, uuid or data")),
             }
         }
         if self.r.version <= 20230121 {

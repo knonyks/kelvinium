@@ -1,4 +1,4 @@
-// Port of KiCad 11.0.0-rc1 eeschema/sch_painter.cpp (draw( SCH_BITMAP ): turn and opacity), KiCad 10.0.8 common/drawing_sheet/ds_painter.cpp
+// Port of KiCad 10.0.8 eeschema/sch_painter.cpp (draw( SCH_BITMAP )), common/drawing_sheet/ds_painter.cpp
 // (draw( DS_DRAW_ITEM_BITMAP )), common/gal/opengl/opengl_gal.cpp (DrawBitmap), common/bitmap_base.cpp
 // (GetScalingFactor) and common/plotters/SVG_plotter.cpp (PlotImage in black and white).
 
@@ -74,37 +74,15 @@ pub(super) fn draw_centred(gal: &mut Gal, center: V2D, scaling: f64, image: Imag
     gal.draw_bitmap(center - half, center + half, image);
 }
 
-fn turned(image: Image, degrees: f64, opacity: f64) -> Image {
-    let (sin, cos) = degrees.to_radians().sin_cos();
-    let (width, height) = (f64::from(image.width), f64::from(image.height));
-    let (turned_width, turned_height) = ((width * cos.abs() + height * sin.abs()).round(), (width * sin.abs() + height * cos.abs()).round());
-    let mut rgba = vec![0; turned_width as usize * turned_height as usize * 4];
-    for (at, pixel) in rgba.chunks_exact_mut(4).enumerate() {
-        let x = (at % turned_width as usize) as f64 + 0.5 - turned_width / 2.0;
-        let y = (at / turned_width as usize) as f64 + 0.5 - turned_height / 2.0;
-        let (source_x, source_y) = ((x * cos - y * sin + width / 2.0).floor(), (x * sin + y * cos + height / 2.0).floor());
-        if (0.0..width).contains(&source_x) && (0.0..height).contains(&source_y) {
-            let from = (source_y as usize * image.width as usize + source_x as usize) * 4;
-            pixel.copy_from_slice(&image.rgba[from..from + 4]);
-            pixel[3] = (f64::from(pixel[3]) * opacity).round() as u8;
-        }
-    }
-    Image { width: turned_width as u32, height: turned_height as u32, rgba }
-}
-
 impl Painter<'_> {
     pub fn draw_bitmap(&self, out: &mut Vec<Prim>, item: usize, bitmap: &Bitmap, layer: i32) {
         let scaling = IU_PER_INCH / f64::from(bitmap.ppi) * bitmap.scale;
         let center = V2D::from(bitmap.position);
-        let state = self.state(bitmap.uuid);
         if layer == LAYER_DRAW_BITMAPS {
-            let Some(mut image) = decode_png(&bitmap.data, self.settings.print_black_and_white) else { return };
-            let opacity = if state.selected || state.brightened { bitmap.opacity.max(0.1) } else { bitmap.opacity };
-            if bitmap.rotation != 0.0 || opacity < 1.0 {
-                image = turned(image, bitmap.rotation, opacity);
-            }
+            let Some(image) = decode_png(&bitmap.data, self.settings.print_black_and_white) else { return };
             draw_centred(&mut self.gal(out, layer, item), center, scaling, image);
         }
+        let state = self.state(bitmap.uuid);
         if layer == LAYER_SELECTION_SHADOWS && (state.selected || state.brightened) {
             let Some(header) = PngHeader::read(&bitmap.data) else { return };
             let mut gal = self.gal(out, layer, item);
@@ -112,10 +90,8 @@ impl Painter<'_> {
             gal.stroke_color = self.render_color(&ColorKey::Plain, LAYER_DRAW_BITMAPS, state, true, false, false);
             gal.line_width = self.shadow_width(state.brightened);
             gal.is_fill = false;
-            let (half_x, half_y) = (f64::from(header.width) * scaling / 2.0, f64::from(header.height) * scaling / 2.0);
-            let (sin, cos) = bitmap.rotation.to_radians().sin_cos();
-            let corner = |x: f64, y: f64| center + V2D::new(x * cos + y * sin, y * cos - x * sin);
-            gal.draw_polyline(&[corner(-half_x, -half_y), corner(half_x, -half_y), corner(half_x, half_y), corner(-half_x, half_y), corner(-half_x, -half_y)]);
+            let half = V2D::new(f64::from(header.width) * scaling / 2.0, f64::from(header.height) * scaling / 2.0);
+            gal.draw_rectangle(center - half, center + half);
         }
     }
 
@@ -123,19 +99,5 @@ impl Painter<'_> {
         let DsItemKind::Bitmap(data) = &self.sheet.drawing_sheet.items[bitmap.peer.item].kind else { return };
         let Some(image) = decode_png(&data.image, self.settings.print_black_and_white) else { return };
         draw_centred(gal, V2D::from(bitmap.position), bitmap.scaling_factor, image);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_quarter_turned_faded_image_swaps_its_sides_and_fades_each_pixel_as_kicad_11_draws_it() {
-        let rgba = (0..6u8).flat_map(|pixel| [pixel, 0, 0, 255]).collect();
-        let image = turned(Image { width: 3, height: 2, rgba }, 90.0, 0.5);
-        let reds: Vec<u8> = image.rgba.chunks_exact(4).map(|pixel| pixel[0]).collect();
-        assert_eq!((image.width, image.height, reds), (2, 3, vec![2, 5, 1, 4, 0, 3]));
-        assert!(image.rgba.chunks_exact(4).all(|pixel| pixel[3] == 128));
     }
 }

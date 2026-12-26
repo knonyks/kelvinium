@@ -112,8 +112,6 @@ pub struct Bitmap {
     pub data: Vec<u8>,
     pub ppi: i32,
     pub transform_origin_offset: V2,
-    pub rotation: f64,
-    pub opacity: f64,
 }
 
 impl Bitmap {
@@ -130,13 +128,6 @@ impl Bitmap {
 
 pub fn png_ppi(data: &[u8]) -> i32 {
     crate::drawing_sheet::PngHeader::read(data).map_or(300, |header| header.ppi as i32)
-}
-
-pub fn exact_png_ppi(data: &[u8]) -> i32 {
-    match crate::sch::wx_image::header(data).and_then(|header| header.pixels_per_metre).map(|metre| f64::from(metre) / 100.0) {
-        Some(per_cm) if per_cm > 1.0 => crate::geom::util::ki_round(per_cm * 2.54),
-        _ => png_ppi(data),
-    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

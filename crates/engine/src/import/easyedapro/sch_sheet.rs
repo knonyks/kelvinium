@@ -337,7 +337,7 @@ impl SchParser {
         let kcenter = V2D::new(kstart.x + ksize.x / 2.0, kstart.y + ksize.y / 2.0).to_v2();
         let pixel_size = 254000.0 / f64::from(ppi);
         let scale_factor = scale_size(size.x) / (f64::from(pixels.x) * pixel_size);
-        let mut bitmap = Bitmap { position: kcenter, scale: 1.0, uuid: Kiid::random(), ppi, data, transform_origin_offset: V2::ZERO, rotation: 0.0, opacity: 1.0 };
+        let mut bitmap = Bitmap { position: kcenter, scale: 1.0, uuid: Kiid::random(), ppi, data, transform_origin_offset: V2::ZERO };
         bitmap.set_image_scale(scale_factor);
         let origin = to_v2(kstart);
         let mut left = angle;

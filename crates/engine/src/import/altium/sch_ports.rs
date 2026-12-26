@@ -254,7 +254,7 @@ impl SchLoader<'_> {
         let scale_x = (f64::from(expected.x) / (f64::from(width) * pixel_size)).abs();
         let scale_y = (f64::from(expected.y) / (f64::from(height) * pixel_size)).abs();
         let mut bitmap =
-            Bitmap { position: center, scale: 1.0, uuid: Kiid::random(), ppi: png_ppi(&data), data, transform_origin_offset: V2::ZERO, rotation: 0.0, opacity: 1.0 };
+            Bitmap { position: center, scale: 1.0, uuid: Kiid::random(), ppi: png_ppi(&data), data, transform_origin_offset: V2::ZERO };
         bitmap.set_image_scale(scale_x.min(scale_y));
         self.append(SchItem::Bitmap(bitmap));
     }
