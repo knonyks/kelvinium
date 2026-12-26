@@ -5,9 +5,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::geom::eda_angle::unwound;
 use crate::io_error::IoError;
-use crate::import::common::embedded_files::embed_model;
+use crate::import::common::embedded_files::compress_and_encode;
 use crate::import::common::layer_mapping::{valid_remapping_layers, InputLayerDesc};
 use crate::kiid::Kiid;
+use crate::pcb::embedded::{EmbeddedFile, EmbeddedFileType};
 use crate::pcb::export::Severity;
 use crate::pcb::footprint::{Footprint, Model3d};
 use crate::pcb::item::Drawing;
@@ -106,6 +107,15 @@ fn is_layer_name_top_side(name: &str) -> bool {
         }
     }
     true
+}
+
+pub(super) fn embed_file(footprint: &mut Footprint, name: &str, data: &[u8]) -> String {
+    if !footprint.embedded_files.contains_key(name) {
+        let (compressed_encoded_data, data_hash) = compress_and_encode(data);
+        let file = EmbeddedFile { name: name.to_owned(), file_type: EmbeddedFileType::Model, compressed_encoded_data, data_hash };
+        crate::pcb::embedded::add_file(&mut footprint.embedded_files, file);
+    }
+    format!("kicad-embed://{name}")
 }
 
 pub(super) fn placed_model(filename: String, elem: &AComponentBody6, [mut x, mut y, mut z]: [f64; 3], footprint: &Footprint, board_thickness: f64) -> Model3d {
@@ -536,7 +546,7 @@ impl AltiumPcb<'_> {
 
     pub(super) fn helper_embed_model(footprint: &mut crate::pcb::footprint::Footprint, model_name: &str, compressed: &[u8]) -> String {
         let data = miniz_oxide::inflate::decompress_to_vec_zlib(compressed).unwrap_or_else(|error| error.output);
-        embed_model(&mut footprint.embedded_files, model_name, &data)
+        embed_file(footprint, model_name, &data)
     }
 
     pub(super) fn convert_component_body6_to_footprint_item(

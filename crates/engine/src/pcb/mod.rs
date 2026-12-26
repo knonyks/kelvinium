@@ -22,7 +22,6 @@ pub mod drill_map;
 pub mod drill_symbols;
 pub mod embedded;
 pub mod expr;
-pub mod extruded_body;
 pub mod export;
 pub mod fix_board_shape;
 pub mod footprint;

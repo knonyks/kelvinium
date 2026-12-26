@@ -6,7 +6,6 @@ use crate::geom::V2;
 use crate::jobs::{Export3dFormat, ExportPcb3d};
 use crate::libeval::units::wild_compare_string;
 use crate::pcb::board::Board;
-use crate::pcb::extruded_body::extruded_bodies;
 use crate::pcb::footprint::{Footprint, Model3d, FP_SMD, FP_THROUGH_HOLE};
 use crate::pcb::layer::{B_CU, F_CU};
 use crate::pcb::model3d::cache::ModelCache;
@@ -283,11 +282,4 @@ pub fn add_components(settings: &ComponentSettings<'_>, cache: &mut ModelCache, 
         }
         bodies.push(Body { name, product, label: "Component", material: parts[0].material, solids: Vec::new(), parts, instance: Some(Instance { key, matrix, parts: local, exact: None }) });
     }
-    let edge = |layer| {
-        let (position, thickness) = settings.z.layer(layer);
-        [position, position + thickness]
-    };
-    let (front, back) = (edge(F_CU), edge(B_CU));
-    let (surface, underside) = (front[0].max(front[1]), back[0].min(back[1]));
-    bodies.extend(extruded_bodies(settings.board, footprint, surface - underside, |_, [bottom, top]| if footprint.layer == B_CU { underside - top } else { surface + bottom }));
 }

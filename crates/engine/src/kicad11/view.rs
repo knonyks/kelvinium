@@ -47,6 +47,7 @@ pub(super) fn is_hidden(kind: Kind, parent: &str, child: &List) -> bool {
             "spec_frequency" | "dielectric_model" => parent == "layer",
             "thieving" => parent == "fill",
             "mode" => parent == "fill" && first == "thieving",
+            "model" => child.child("type").is_some(),
             "generated" => child.child("type").and_then(|list| list.atom(0)).is_some_and(|atom| atom.raw != "tuning_pattern"),
             _ => false,
         },
