@@ -73,6 +73,6 @@ pub fn popup_chords() -> Vec<Chord> {
 
 pub fn without(keys: Keybind, taken: &[Chord]) -> Keybind {
     let platform = KeyPlatform::current();
-    let kept: Vec<Chord> = keys.chords_on(platform).iter().filter(|chord| !taken.contains(chord)).cloned().collect();
+    let kept: Vec<Chord> = keys.chords_on(platform).iter().filter(|chord| !taken.contains(chord)).copied().collect();
     Keybind::default().on_chords(platform, &kept)
 }
