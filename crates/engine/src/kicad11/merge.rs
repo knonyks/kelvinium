@@ -186,7 +186,7 @@ fn same_atoms(a: &List, b: &List) -> bool {
     atoms(a) == atoms(b)
 }
 
-pub(super) fn same_list(a: &List, b: &List) -> bool {
+fn same_list(a: &List, b: &List) -> bool {
     a.items.len() == b.items.len()
         && a.items.iter().zip(&b.items).all(|pair| match pair {
             (Node::Atom(x), Node::Atom(y)) => x.raw == y.raw && x.quoted == y.quoted,

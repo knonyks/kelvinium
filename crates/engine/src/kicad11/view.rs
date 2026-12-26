@@ -7,7 +7,6 @@ use crate::geom::trigo::rotate_point;
 use crate::pcb::units::format_internal_units;
 use crate::sexpr::{self, FormatMode, List, Node, ParseError, ParseErrorKind};
 
-use super::scale::Scale;
 use super::{header_version, SEXPR_BOARD_FILE_VERSION_11, SEXPR_SCHEMATIC_FILE_VERSION_11, SEXPR_SYMBOL_LIB_FILE_VERSION_11, ViewError};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -169,9 +168,9 @@ pub(super) fn rename(source: &str, kind: Kind) -> Result<String, ViewError> {
     let mut edits = Vec::new();
     for footprint in footprints(&root) {
         let Some(transform) = footprint.child("transform") else { continue };
-        let scale = Scale::of(transform);
-        if let Some(scale) = scale {
-            scale.bake(footprint, &mut edits)?;
+        let scaled = transform.child("scale").is_some_and(|scale| scale.args().iter().filter_map(Node::as_atom).any(|atom| atom.f64() != Some(1.0)));
+        if scaled {
+            return Err(ViewError::ScaledFootprint);
         }
         let x = atom_text(transform, "translate", 0).unwrap_or("0");
         let y = atom_text(transform, "translate", 1).unwrap_or("0");
@@ -181,7 +180,6 @@ pub(super) fn rename(source: &str, kind: Kind) -> Result<String, ViewError> {
             let placement = Placement::of(position, atom_text(transform, "rotate", 0));
             for point in framed_points(footprint) {
                 if let Some(local) = coordinates(point) {
-                    let local = scale.map_or(local, |scale| scale.local(local));
                     move_point(point, formatted(placement.to_board(local)), &mut edits);
                 }
             }
@@ -232,23 +230,11 @@ pub(super) fn restore(merged: &str, original: &str, kind: Kind, mode: FormatMode
             Some((atom_text(footprint, "uuid", 0)?, points))
         })
         .collect();
-    let renamed = rename(original, kind)?;
-    let renamed_tree = tree(&renamed)?;
-    let scaled: HashMap<&str, (&str, &List)> = footprints(&before)
-        .into_iter()
-        .zip(footprints(&renamed_tree))
-        .filter(|(footprint, _)| footprint.child("transform").and_then(Scale::of).is_some())
-        .filter_map(|(footprint, baked)| Some((atom_text(footprint, "uuid", 0)?, (&original[footprint.span.clone()], baked))))
-        .collect();
     let root = sexpr::parse(merged)?;
     let mut edits = Vec::new();
     for footprint in footprints(&root) {
         let uuid = atom_text(footprint, "uuid", 0);
         if uuid.is_some_and(|uuid| renamed_before.contains(uuid)) {
-            continue;
-        }
-        if let Some((kept, _)) = uuid.and_then(|uuid| scaled.get(uuid)).filter(|(_, baked)| super::merge::same_list(baked, footprint)) {
-            edits.push((footprint.span.clone(), (*kept).to_owned()));
             continue;
         }
         let Some(at) = footprint.child("at") else { continue };
