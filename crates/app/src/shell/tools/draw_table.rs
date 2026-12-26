@@ -1,6 +1,7 @@
 // Port of KiCad 10.0.8 pcbnew/tools/drawing_tool.cpp (DrawTable: the first corner and the cell grid that follows the
 // cursor). The preview is the table that the engine commits: `Engine::table_preview` runs the builder of the command.
 
+use kelvin_engine::core::Call;
 use kelvin_render::pcb::paint::{table_borders, textbox_polylines};
 use rune::{El, LineCap, Shape, canvas};
 use serde_json::{Value, json};
@@ -10,6 +11,7 @@ use super::draw_marks;
 use super::measure::{dimension_label, units};
 use super::{editor, screen};
 use crate::shell::State;
+use crate::shell::engine_away::Preview;
 
 pub fn args(grid: i64, d: &Draw) -> Option<Value> {
     let &start = d.points.first()?;
@@ -123,4 +125,68 @@ pub fn overlay(s: &State, d: &Draw, mut out: Vec<El>) -> Vec<El> {
         out.push(draw_marks::value_pill(s, format!("{wide} \u{d7} {tall} \u{b7} {name}"), [at_x + 10.0, at_y + 10.0]));
     }
     out
+}
+
+pub fn pick_documentation_layer(s: &mut State, map: bool) -> bool {
+    use kelvin_engine::pcb::item::Drawing;
+    use kelvin_engine::pcb::generated_table::documentation_layers;
+    use kelvin_engine::pcb::layer::PcbLayerId;
+    let Some(board) = s.board() else { return true };
+    let free = |id: crate::shell::model::LayerId| {
+        let layer = PcbLayerId(i32::from(id.0));
+        documentation_layers().contains(layer) && !(map && board.drawings.iter().any(|item| matches!(item, Drawing::DrillMap(found) if found.layer == layer)))
+    };
+    if free(s.active_layer()) {
+        return true;
+    }
+    let next = documentation_layers().seq().find_map(|layer| s.shown_layers().iter().map(|row| row.id).find(|id| PcbLayerId(i32::from(id.0)) == layer && free(*id)));
+    match next {
+        Some(id) => s.set_active_layer(id),
+        None if map => s.say(crate::shell::feedback::Kind::Refusal { near: None }, "Add Drill Map", "Every documentation layer already has a drill map."),
+        None => s.say(crate::shell::feedback::Kind::Refusal { near: None }, "Add Drill Chart", "No documentation layer is enabled to hold a drill chart."),
+    }
+    next.is_some()
+}
+
+pub fn place_drill_map(s: &mut State) {
+    if !pick_documentation_layer(s, true) {
+        return;
+    }
+    let Some(layer) = super::draw::active_layer_name(s) else { return };
+    s.engine_send(Call { command: "board.add_drill_map".into(), args: json!({ "layer": layer }) }, Preview::None, |s| {
+        let added = std::mem::take(&mut s.last_added).into_iter().collect();
+        s.set_selection(added);
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use kelvin_engine::pcb::generated_table::documentation_layers;
+    use kelvin_engine::pcb::layer::PcbLayerId;
+
+    use crate::shell::keymap::Action;
+    use crate::shell::model::LayerId;
+    use crate::shell::tools::Active;
+    use crate::shell::{State, View};
+
+    fn on_copper() -> State {
+        let mut s = crate::shell::test_support::opened(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/tests/data/kicad11/drill.kicad_pcb"));
+        s.ui.view = View::Board;
+        s.set_active_layer(LayerId::F_CU);
+        s
+    }
+
+    #[test]
+    fn a_drill_chart_and_a_drill_map_asked_for_on_copper_go_to_a_documentation_layer() {
+        let mut s = on_copper();
+        s.run(Action::DrawDrillChart);
+        assert!(documentation_layers().contains(PcbLayerId(i32::from(s.active_layer().0))), "the chart tool leaves the copper layer");
+        assert!(matches!(s.tools.active, Some(Active::Draw(_))), "and starts");
+        let mut s = on_copper();
+        let maps = |s: &State| s.board().unwrap().drawings.iter().filter(|item| matches!(item, kelvin_engine::pcb::item::Drawing::DrillMap(_))).count();
+        let before = maps(&s);
+        s.run(Action::PlaceDrillMap);
+        s.finish_edit();
+        assert_eq!(maps(&s), before + 1, "the map lands on a free documentation layer");
+    }
 }

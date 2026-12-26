@@ -312,7 +312,7 @@ fn footprint_kind(kind: Kind) -> bool {
     matches!(kind, Kind::Line | Kind::Rectangle | Kind::Circle | Kind::Arc | Kind::Bezier | Kind::Polygon | Kind::RuleArea | Kind::Text | Kind::TextBox | Kind::Table | Kind::ReferenceImage | Kind::Point | Kind::DimAligned | Kind::DimOrthogonal | Kind::DimCenter | Kind::DimRadial | Kind::DimLeader)
 }
 
-fn active_layer_name(s: &State) -> Option<String> {
+pub fn active_layer_name(s: &State) -> Option<String> {
     let row = s.shown_layer(s.active_layer())?;
     Some(if s.ui.view == View::Footprint { PcbLayerId(i32::from(row.id.0)).name() } else { row.name.clone() })
 }
@@ -743,14 +743,6 @@ fn commit_then(s: &mut State, mut args: Value, then: impl FnOnce(&mut State) + '
     });
 }
 
-fn place_drill_map(s: &mut State) {
-    let Some(layer) = active_layer_name(s) else { return };
-    s.engine_send(Call { command: "board.add_drill_map".into(), args: json!({ "layer": layer }) }, Preview::None, |s| {
-        let added = std::mem::take(&mut s.last_added).into_iter().collect();
-        s.set_selection(added);
-    });
-}
-
 pub fn cancel(s: &mut State) {
     match draw(s) {
         Some(d) if d.started() => d.reset(),
@@ -802,9 +794,10 @@ pub fn action(s: &mut State, a: Action) -> bool {
         Action::DrawTable => Kind::Table,
         Action::DrawCharacteristics => Kind::Characteristics,
         Action::DrawStackupTable => Kind::StackupTable,
+        Action::DrawDrillChart if !draw_table::pick_documentation_layer(s, false) => return true,
         Action::DrawDrillChart => Kind::DrillChart,
         Action::PlaceDrillMap => {
-            place_drill_map(s);
+            draw_table::place_drill_map(s);
             return true;
         }
         Action::DrawPolygon => Kind::Polygon,
