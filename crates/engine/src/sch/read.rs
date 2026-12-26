@@ -1,5 +1,5 @@
-// Port of KiCad 10.0.8 eeschema/sch_io/kicad_sexpr/sch_io_kicad_sexpr_parser.cpp (shared helpers, with parseEllipseBody and
-// parseLineEnding of KiCad 11.0.0-rc1),
+// Port of KiCad 10.0.8 eeschema/sch_io/kicad_sexpr/sch_io_kicad_sexpr_parser.cpp (shared helpers, with parseEllipseBody of
+// KiCad 11.0.0-rc1),
 // common/stroke_params.cpp (STROKE_PARAMS_PARSER) and common/string_utils.cpp (ConvertToNewOverbarNotation).
 
 use std::collections::HashSet;
@@ -318,40 +318,4 @@ pub fn parse_ellipse_param(child: &List<'_>, ellipse: &mut crate::pcb::ellipse::
         _ => return Ok(false),
     }
     Ok(true)
-}
-
-pub fn parse_line_ending(list: &List<'_>) -> R<Option<crate::pcb::line_ending::LineEnding>> {
-    use crate::pcb::line_ending::{EndingStyle, LineEnding};
-    use crate::pcb::shape::{LineStyle as PcbStyle, Stroke as PcbStroke};
-    let style = match raw_arg(list, 0)? {
-        "arrow" => Some(EndingStyle::Arrow),
-        "circle" => Some(EndingStyle::Circle),
-        "square" => Some(EndingStyle::Square),
-        "arrow_open" => Some(EndingStyle::ArrowOpen),
-        "none" => None,
-        _ => return Err(parse_err(list.span.start, "Expecting arrow, circle, square, arrow_open, or none")),
-    };
-    let mut ending = LineEnding { style: style.unwrap_or(EndingStyle::Arrow), length: 0, width: 0, stroke: PcbStroke::new(0, PcbStyle::Default) };
-    for node in list.args().iter().skip(1) {
-        let child = expect_list(node)?;
-        match child.name() {
-            "length" => ending.length = iu_arg(child, 0)?,
-            "width" => ending.width = iu_arg(child, 0)?,
-            "stroke" => {
-                let mut stroke = Stroke::new(0, LineStyle::Default);
-                parse_stroke(child, &mut stroke)?;
-                let style = match stroke.style {
-                    LineStyle::Default => PcbStyle::Default,
-                    LineStyle::Solid => PcbStyle::Solid,
-                    LineStyle::Dash => PcbStyle::Dash,
-                    LineStyle::Dot => PcbStyle::Dot,
-                    LineStyle::DashDot => PcbStyle::DashDot,
-                    LineStyle::DashDotDot => PcbStyle::DashDotDot,
-                };
-                ending.stroke = PcbStroke::new(stroke.width, style);
-            }
-            _ => return Err(parse_err(child.span.start, "Expecting length, width, or stroke")),
-        }
-    }
-    Ok(style.map(|_| ending))
 }

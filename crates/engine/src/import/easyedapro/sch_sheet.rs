@@ -129,7 +129,6 @@ impl SchParser {
                             end: seg.b,
                             stroke,
                             uuid: Kiid::random(),
-                            endings: [None; 2],
                         })));
                     }
                 }
@@ -206,7 +205,6 @@ impl SchParser {
                             end: seg.b,
                             stroke: Stroke::new(0, LineStyle::Default),
                             uuid: Kiid::random(),
-                            endings: [None; 2],
                         })));
                     }
                     wire_lines.push(chain);

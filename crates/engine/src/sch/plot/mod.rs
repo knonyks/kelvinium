@@ -9,7 +9,6 @@ mod items;
 pub mod job;
 mod nets;
 pub(crate) mod label;
-pub mod line_ending;
 pub(crate) mod pin;
 pub(crate) mod resolve;
 pub(crate) mod shape;

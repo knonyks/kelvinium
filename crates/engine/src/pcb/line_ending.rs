@@ -71,7 +71,7 @@ impl LineEnding {
         local.into_iter().map(|p| rotate_point(p, -tangent) + point).collect()
     }
 
-    pub fn token(&self) -> &'static str {
+    fn token(&self) -> &'static str {
         match self.style {
             EndingStyle::Arrow => "arrow",
             EndingStyle::Circle => "circle",
@@ -81,21 +81,17 @@ impl LineEnding {
     }
 
     pub fn format(&self, out: &mut Out, key: &str) {
-        out.print(&self.text(key, iu));
-    }
-
-    pub fn text(&self, key: &str, unit: impl Fn(i32) -> String) -> String {
         let mut text = format!("({key} {}", self.token());
         if self.length > 0 {
-            text += &format!(" (length {})", unit(self.length));
+            text += &format!(" (length {})", iu(self.length));
         }
         if self.width > 0 {
-            text += &format!(" (width {})", unit(self.width));
+            text += &format!(" (width {})", iu(self.width));
         }
         if self.stroke.width > 0 {
-            text += &format!(" (stroke (width {}) (type {}))", unit(self.stroke.width), self.stroke.style.token());
+            text += &format!(" (stroke (width {}) (type {}))", iu(self.stroke.width), self.stroke.style.token());
         }
-        text + ")"
+        out.print(&(text + ")"));
     }
 
     fn effective_shapes(&self, point: V2, tangent: EdaAngle, line_width: i32, shapes: &mut Vec<GeomShape>) {
@@ -377,10 +373,8 @@ impl EdaShape {
 
     pub fn shortened_arc(&self, line_width: i32) -> Option<(EdaAngle, EdaAngle)> {
         let (start, end) = self.calc_arc_angles();
-        self.shorten_arc_for_endings(start, end - start, self.radius() as f64, line_width)
-    }
-
-    pub fn shorten_arc_for_endings(&self, mut start: EdaAngle, mut angle: EdaAngle, radius: f64, line_width: i32) -> Option<(EdaAngle, EdaAngle)> {
+        let (mut start, mut angle) = (start, end - start);
+        let radius = self.radius() as f64;
         let (start_depth, end_depth) = (depth(&self.start_ending, line_width), depth(&self.end_ending, line_width));
         let total = start_depth.max(0) + end_depth.max(0);
         if radius <= 0.0 || total <= 0 {
@@ -425,7 +419,7 @@ impl EdaShape {
         Some((curve.0.map(to_v2), points.into_iter().map(|p| V2::new(p.x as i32, p.y as i32)).collect()))
     }
 
-    pub fn shortened_poly_points(&self, outline: &[V2], closed: bool, line_width: i32) -> Option<Vec<V2>> {
+    fn shortened_poly_points(&self, outline: &[V2], closed: bool, line_width: i32) -> Option<Vec<V2>> {
         if outline.len() < 2 {
             return None;
         }

@@ -1,7 +1,6 @@
 // Port of KiCad 10.0.8 eeschema/sch_painter.cpp (draw( SCH_SHAPE )), eeschema/sch_shape.cpp (ViewGetLayers, Rotate,
 // MirrorHorizontally, MirrorVertically) and common/eda_shape.cpp (getBoundingBox, computeArcBBox, rotate, flip, move,
-// MakeEffectiveShapesForStroking), with the line endings of KiCad 11.0.0-rc1 (the end of draw( SCH_SHAPE ) and
-// LINE_ENDING::Draw).
+// MakeEffectiveShapesForStroking).
 
 use kelvin_engine::font;
 use kelvin_engine::geom::box2::Box2I;
@@ -15,10 +14,6 @@ use kelvin_engine::geom::shape_rect::ShapeRect;
 use kelvin_engine::geom::trigo::{calc_arc_center_d, rotate_point_around};
 use kelvin_engine::geom::{V2, V2D};
 use kelvin_engine::kiid::Kiid;
-use kelvin_engine::pcb::line_ending::EndingStyle;
-use kelvin_engine::pcb::shape::EdaShape;
-use kelvin_engine::sch::plot::line_ending::{body_chains, has_endings, shape_eda};
-use kelvin_engine::settings::color4d::Color4d;
 use kelvin_engine::sch::common::{FillType, LineStyle};
 use kelvin_engine::sch::shape::{Shape, ShapeKind};
 use kelvin_engine::settings::layer_ids::*;
@@ -144,7 +139,6 @@ pub fn mirror_shape(shape: &mut Shape, left_right: bool) {
             mirror(&mut shape.end);
             mirror(&mut shape.arc_center);
             std::mem::swap(&mut shape.start, &mut shape.end);
-            shape.endings.swap(0, 1);
         }
         ShapeKind::Poly => shape.points.iter_mut().for_each(mirror),
         ShapeKind::Bezier => {
@@ -220,22 +214,6 @@ pub fn draw_shape_geometry(gal: &mut Gal, shape: &Shape) {
             }
         }
         ShapeKind::Bezier => gal.draw_curve(V2D::from(shape.start), V2D::from(shape.bezier_c1), V2D::from(shape.bezier_c2), V2D::from(shape.end), 0.0),
-    }
-}
-
-pub fn draw_endings(gal: &mut Gal, eda: &EdaShape, width: f64, color: &Color4d) {
-    for (ending, polygon) in eda.line_ending_polygons(width.round() as i32, SCH_MAX_ERROR) {
-        let points: Vec<V2D> = polygon.iter().map(|&p| V2D::from(p)).collect();
-        let stroke = f64::from(ending.stroke.width);
-        gal.stroke_color = color.clone();
-        gal.fill_color = color.clone();
-        if ending.style == EndingStyle::ArrowOpen {
-            (gal.is_fill, gal.is_stroke, gal.line_width) = (false, true, if stroke > 0.0 { stroke } else { width });
-            gal.draw_polyline(&points);
-        } else {
-            (gal.is_fill, gal.is_stroke, gal.line_width) = (true, stroke > 0.0, stroke);
-            gal.draw_polygon(&points);
-        }
     }
 }
 
@@ -366,20 +344,8 @@ impl Painter<'_> {
                 gal.is_fill = false;
                 gal.is_stroke = true;
                 gal.line_width = line_width;
-                gal.stroke_color = color.clone();
-                if has_endings(&shape.endings) {
-                    let ratios = self.settings.dash_ratios();
-                    for chain in body_chains(&shape_eda(shape, line_width.round() as i32), line_width.round() as i32) {
-                        if line_style == LineStyle::Solid {
-                            gal.draw_polyline(&chain.iter().map(|&p| V2D::from(p)).collect::<Vec<_>>());
-                        } else {
-                            stroke(&StrokeShape::Chain(chain), line_style, line_width.round() as i32, &ratios, &mut |a, b| {
-                                let a = if a == b { a + V2::new(1, 1) } else { a };
-                                gal.draw_line(V2D::from(a), V2D::from(b));
-                            });
-                        }
-                    }
-                } else if line_style == LineStyle::Solid {
+                gal.stroke_color = color;
+                if line_style == LineStyle::Solid {
                     draw_shape_geometry(&mut gal, shape);
                 } else {
                     let ratios = self.settings.dash_ratios();
@@ -393,9 +359,6 @@ impl Painter<'_> {
                         });
                     }
                 }
-            }
-            if has_endings(&shape.endings) {
-                draw_endings(&mut gal, &shape_eda(shape, line_width.round() as i32), line_width, &color);
             }
         }
     }

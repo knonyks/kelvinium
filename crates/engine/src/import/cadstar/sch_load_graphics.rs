@@ -112,7 +112,6 @@ impl SchLoad<'_> {
                     end: transformed_end_point,
                     stroke: Stroke::new(line_width, line_style),
                     uuid: Kiid::random(),
-                    endings: [None; 2],
                 })
             } else {
                 let temp_arc = cur.build_arc(transformed_start_point, &point_transform);

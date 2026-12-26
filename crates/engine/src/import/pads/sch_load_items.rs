@@ -181,7 +181,6 @@ impl Loader<'_> {
                             end,
                             stroke: Stroke::new(0, crate::sch::common::LineStyle::Default),
                             uuid: Kiid::random(),
-                            endings: [None; 2],
                         }));
                     }
                 }
@@ -389,7 +388,7 @@ impl Loader<'_> {
                     }
                     items.push(SchItem::Shape(arc));
                 } else {
-                    items.push(SchItem::Line(Line { layer: LineLayer::Notes, start, end, stroke: stroke(), uuid: Kiid::random(), endings: [None; 2] }));
+                    items.push(SchItem::Line(Line { layer: LineLayer::Notes, start, end, stroke: stroke(), uuid: Kiid::random() }));
                 }
             }
         }

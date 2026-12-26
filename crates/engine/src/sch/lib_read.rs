@@ -12,7 +12,7 @@ use super::embedded::parse_embedded;
 use super::field::{Field, FieldId, MANDATORY_FIELDS};
 use super::lib_symbol::{LibItem, LibSymbol, NumberDisplay, Pin, PinAlt, PinOrientation, PinShape, PinType, PowerKind, SymbolLib};
 use super::read::{
-    new_ellipse, parse_ellipse_param, parse_line_ending, R, Reader, bool_arg, child_lists, lists_named, convert_to_new_overbar_notation, expect_list, f64_arg, int_arg, iu_arg,
+    new_ellipse, parse_ellipse_param, R, Reader, bool_arg, child_lists, lists_named, convert_to_new_overbar_notation, expect_list, f64_arg, int_arg, iu_arg,
     maybe_absent_bool, parse_err, parse_fill, parse_header, parse_stroke, raw_arg, string_arg, token, xy_arg,
 };
 use super::shape::{Shape, ShapeKind, calc_arc_center_angle, to_i};
@@ -379,7 +379,6 @@ fn parse_shape_style(child: &List<'_>, shape: &mut Shape, stroke: &mut Stroke) -
             shape.stroke = *stroke;
         }
         "fill" => shape.fill = parse_fill(child)?,
-        "start_shape" | "end_shape" => shape.endings[usize::from(child.name() == "end_shape")] = parse_line_ending(child)?,
         _ => return Ok(false),
     }
     Ok(true)

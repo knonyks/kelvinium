@@ -8,12 +8,9 @@ use crate::geom::eda_angle::EdaAngle;
 use crate::geom::{trigo, V2, V2D};
 use crate::kiid::Kiid;
 use crate::pcb::ellipse::Ellipse;
-use crate::pcb::line_ending::LineEnding;
 
 use super::common::{Fill, LineStyle, Stroke};
 use super::format::ki_round;
-
-pub type Endings = [Option<LineEnding>; 2];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ShapeKind {
@@ -50,7 +47,6 @@ pub struct Shape {
     pub unit: i32,
     pub body_style: i32,
     pub ellipse: Option<Ellipse>,
-    pub endings: Endings,
 }
 
 pub const ELLIPSE_MAX_ERROR: i32 = 200;
@@ -82,7 +78,6 @@ impl Shape {
             unit: 0,
             body_style: 0,
             ellipse: None,
-            endings: [None; 2],
         }
     }
 

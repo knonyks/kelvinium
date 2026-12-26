@@ -1,4 +1,4 @@
-// Port of KiCad 10.0.8 eeschema/sch_io/kicad_sexpr/sch_io_kicad_sexpr_common.cpp, common/line_ending.cpp of KiCad 11.0.0-rc1 (LINE_ENDING::Format), common/stroke_params.cpp
+// Port of KiCad 10.0.8 eeschema/sch_io/kicad_sexpr/sch_io_kicad_sexpr_common.cpp, common/stroke_params.cpp
 // (STROKE_PARAMS::Format), common/eda_text.cpp (EDA_TEXT::Format) and common/io/kicad/kicad_io_utils.cpp (FormatBool).
 
 use crate::geom::V2;
@@ -7,7 +7,7 @@ use crate::sexpr::Writer;
 
 use super::common::{Color, EdaText, Fill, FillType, HAlign, Stroke, VAlign};
 use super::format::{format_double, format_iu, ki_round};
-use super::shape::{Endings, Shape, ShapeKind};
+use super::shape::{Shape, ShapeKind};
 
 pub fn format_bool(w: &mut Writer, key: &str, value: bool) {
     w.open(key).sym(if value { "yes" } else { "no" }).close();
@@ -124,31 +124,8 @@ pub fn write_effects(w: &mut Writer, text: &EdaText) {
     w.close();
 }
 
-pub fn write_endings(w: &mut Writer, endings: &Endings) {
-    for (key, ending) in ["start_shape", "end_shape"].into_iter().zip(endings) {
-        let Some(ending) = ending else { continue };
-        w.open(key).sym(ending.token());
-        for (name, value) in [("length", ending.length), ("width", ending.width)] {
-            if value > 0 {
-                w.open(name);
-                iu(w, value);
-                w.close();
-            }
-        }
-        if ending.stroke.width > 0 {
-            w.open("stroke").open("width");
-            iu(w, ending.stroke.width);
-            w.close().open("type").sym(ending.stroke.style.token()).close().close();
-        }
-        w.close();
-    }
-}
-
 fn finish_shape(w: &mut Writer, shape: &Shape) {
     write_stroke(w, &shape.stroke);
-    if matches!(shape.kind, ShapeKind::Arc | ShapeKind::Bezier | ShapeKind::Poly) && shape.ellipse().is_none_or(|e| e.arc.is_some()) {
-        write_endings(w, &shape.endings);
-    }
     write_fill(w, &shape.fill);
     if shape.uuid != Kiid::NIL {
         w.open("uuid").string(&shape.uuid.to_string()).close();

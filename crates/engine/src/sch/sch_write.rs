@@ -549,9 +549,6 @@ fn save_line(w: &mut Writer, line: &Line) {
     }
     w.close();
     write_stroke(w, &line.stroke);
-    if line.layer == LineLayer::Notes {
-        super::write::write_endings(w, &line.endings);
-    }
     uuid(w, line.uuid);
     w.close();
 }
