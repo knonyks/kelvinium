@@ -158,7 +158,7 @@ pub fn footprint_bbox(board: &Board, visibility: &BoardVisibility, footprint: &F
             Drawing::Table(table) => table_bbox(table, max_error),
             Drawing::Barcode(barcode) => barcode.bounding_box(board, Some(footprint)),
             Drawing::Target(target) => target_bbox(target),
-            Drawing::Text(_) | Drawing::ReferenceImage(_) | Drawing::DrillMap(_) => unreachable!("footprint texts and images are skipped above, and a footprint has no drill map"),
+            Drawing::Text(_) | Drawing::ReferenceImage(_) | Drawing::DrillMap(_) | Drawing::Grid(_) => unreachable!("footprint texts and images are skipped above, and a footprint has no drill map or grid"),
         };
         bbox.merge(&item_box);
     }
@@ -235,6 +235,7 @@ pub fn compute_bounding_box(board: &Board, visibility: &BoardVisibility, board_e
             Drawing::Barcode(barcode) => barcode.bounding_box(board, None),
             Drawing::ReferenceImage(image) => reference_image_bbox(image),
             Drawing::DrillMap(map) => map.bounding_box(board),
+            Drawing::Grid(grid) => grid.bounding_box(),
         };
         bbox.merge(&item_box);
     }

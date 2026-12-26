@@ -110,6 +110,7 @@ fn unlock(item: &mut BoardItem) {
             Drawing::Table(table) => table.locked = false,
             Drawing::Barcode(barcode) => barcode.locked = false,
             Drawing::DrillMap(map) => map.locked = false,
+            Drawing::Grid(grid) => grid.locked = false,
             Drawing::Dimension(_) => {}
         },
         BoardItem::Track(BoardTrack::Track(track)) => track.locked = false,

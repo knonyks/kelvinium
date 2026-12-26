@@ -18,9 +18,11 @@ use kelvin_engine::kiid::Kiid;
 use kelvin_engine::geom::point_types::{PT_CENTER, PT_CORNER, PT_END, PT_INTERSECTION, PT_MID, PT_NONE, PT_ON_ELEMENT, PT_QUADRANT};
 use kelvin_engine::pcb::board::Board;
 use kelvin_engine::pcb::expr::item::ItemId;
+use kelvin_engine::pcb::grid_item::snap_to_grids;
 use kelvin_engine::pcb::layer::PcbLayerId;
 use kelvin_engine::pcb::shape::{EdaShape, ShapeType};
 use kelvin_engine::properties::ItemRef;
+use kelvin_engine::settings::layer_ids::LAYER_SUBGRIDS;
 use kelvin_render::{Handle, Scene, SlotsStamp};
 use rune::{Color, El, LineCap, Mods, Shape, canvas, col, el, text};
 
@@ -128,7 +130,16 @@ pub fn via_snap(s: &State, mouse: V2, mods: Mods) -> Option<V2> {
     let helper = GridHelper { manual_grid, manual_origin: editor.grid_origin(s), manual_grid_snapping: use_grid, ..GridHelper::default() };
     let (pads, tracks, graphics) = magnetic_settings(s);
     let magnetic = ViaMagnetic { tracks: tracks != NO_EFFECT, pads: pads != NO_EFFECT, graphics };
-    s.engine.as_ref()?.via_snap_position(mouse, &helper, magnetic)
+    let aligned = helper.align(mouse);
+    let snapped = s.engine.as_ref()?.via_snap_position(mouse, &helper, magnetic)?;
+    Some(if use_grid && snapped == aligned { on_local_grid(s, mouse, aligned, &|_| true) } else { snapped })
+}
+
+pub fn on_local_grid(s: &State, at: V2, aligned: V2, keep: &dyn Fn(Kiid) -> bool) -> V2 {
+    let Some(board) = s.board().filter(|_| s.ui.view == View::Board && s.appearance.visible(LAYER_SUBGRIDS)) else { return aligned };
+    let real = |point: V2| super::editor(s).mirror(s, point);
+    let range = (SNAP_SIZE * per_point(s)).min(s.grid() as f64) as i32;
+    real(snap_to_grids(board, real(at), real(aligned), range, |id| !keep(id) || s.selected.contains(&id)))
 }
 
 pub fn best_snap(s: &State, at: V2, mods: Mods, snapper: &mut Snapper, keep: &dyn Fn(Kiid) -> bool) -> (V2, Option<Anchor>) {
@@ -157,7 +168,7 @@ fn snap(s: &State, at: V2, mods: Mods, snapper: &mut Snapper, keep: &dyn Fn(Kiid
     let hysteresis = (SNAP_HYSTERESIS * pixel).round();
     let (snap_in, snap_out) = ((snap_range - hysteresis).max(0.0), snap_range + hysteresis);
     let grid_step = grid_size(s, kind) as f64 / editor.nm_per_iu();
-    let nearest_grid = if use_grid { align(at, grid_step, editor.grid_origin(s)) } else { at };
+    let nearest_grid = if use_grid { on_local_grid(s, at, align(at, grid_step, editor.grid_origin(s)), keep) } else { at };
     if mods.shift {
         snapper.item = None;
         snapper.lines.set_snap_line_end(None);

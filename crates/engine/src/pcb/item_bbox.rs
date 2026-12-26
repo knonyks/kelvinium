@@ -110,6 +110,7 @@ pub fn drawing_bbox(board: &Board, footprint: Option<&Footprint>, drawing: &Draw
         Drawing::Dimension(dimension) => dimension_bbox(board, footprint, dimension),
         Drawing::ReferenceImage(image) => reference_image_bbox(image),
         Drawing::DrillMap(map) => map.bounding_box(board),
+        Drawing::Grid(grid) => grid.bounding_box(),
     })
 }
 

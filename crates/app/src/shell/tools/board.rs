@@ -914,6 +914,7 @@ pub fn locked(board: &Board, item: ItemId) -> bool {
         ItemRef::ReferenceImage(image) => image.locked,
         ItemRef::Barcode(barcode) => barcode.locked,
         ItemRef::Point(point) => point.locked,
+        ItemRef::Grid(grid) => grid.locked,
         ItemRef::Dimension(dimension) => dimension.text.locked,
         _ => false,
     };

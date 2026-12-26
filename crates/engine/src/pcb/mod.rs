@@ -35,6 +35,7 @@ pub mod footprint_query;
 pub mod footprint_variant;
 pub mod generated_table;
 pub mod generator;
+pub mod grid_item;
 pub mod group;
 pub mod image;
 pub mod crosstalk;

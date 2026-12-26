@@ -283,7 +283,7 @@ pub fn pack_drawing(ctx: &BoardCtx, drawing: &Drawing, footprint: Option<Kiid>) 
         Drawing::Barcode(barcode) => pack_any(&pack_barcode(ctx, barcode, footprint)),
         Drawing::ReferenceImage(image) => pack_any(&pack_reference_image(ctx, image, footprint)),
         Drawing::Target(target) => pack_any(&pack_target(target)),
-        Drawing::DrillMap(_) => Any::default(),
+        Drawing::DrillMap(_) | Drawing::Grid(_) => Any::default(),
     }
 }
 

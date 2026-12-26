@@ -49,7 +49,7 @@ pub fn drawing_type(drawing: &Drawing) -> KicadT {
         Drawing::ReferenceImage(_) => KicadT::PcbReferenceImage,
         Drawing::Table(_) => KicadT::PcbTable,
         Drawing::Barcode(_) => KicadT::PcbBarcode,
-        Drawing::DrillMap(_) => KicadT::PcbGenerator,
+        Drawing::DrillMap(_) | Drawing::Grid(_) => KicadT::PcbGenerator,
     }
 }
 
@@ -62,7 +62,7 @@ impl ItemRef<'_> {
             ItemRef::Footprint(_) => KicadT::PcbFootprint,
             ItemRef::Pad(..) => KicadT::PcbPad,
             ItemRef::Field(..) => KicadT::PcbField,
-            ItemRef::Drawing(Drawing::DrillMap(_), _) => return None,
+            ItemRef::Drawing(Drawing::DrillMap(_) | Drawing::Grid(_), _) => return None,
             ItemRef::Drawing(drawing, _) => drawing_type(drawing),
             ItemRef::Zone(..) => KicadT::PcbZone,
             ItemRef::Group(..) => KicadT::PcbGroup,

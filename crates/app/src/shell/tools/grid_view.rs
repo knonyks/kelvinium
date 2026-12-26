@@ -32,8 +32,8 @@ fn frame_of(s: &State, view: View) -> (usize, f64, V2) {
 
 const TICK: i64 = 10;
 const MAX_MARKS: i64 = 40_000;
-const STYLE_LINES: i32 = 1;
-const STYLE_CROSSES: i32 = 2;
+pub const STYLE_LINES: i32 = 1;
+pub const STYLE_CROSSES: i32 = 2;
 
 pub fn window(s: &State) -> Option<&WindowSettings> {
     window_of(s, s.ui.view)

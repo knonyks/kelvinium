@@ -46,7 +46,7 @@ pub fn scene(s: &mut State, kind: Kind, state: &str) {
             d.points = vec![at(-12.0, -8.0)];
             d.end = at(12.0, 8.0);
         }
-        (_, Kind::Circle) => {
+        (_, Kind::Circle | Kind::Grid) => {
             d.points = vec![at(0.0, 0.0)];
             d.end = at(10.0, 6.0);
         }

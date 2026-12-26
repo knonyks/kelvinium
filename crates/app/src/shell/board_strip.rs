@@ -216,7 +216,7 @@ fn glyph(action: Action) -> Option<&'static Icon> {
 fn creating(action: Action) -> bool {
     matches!(
         action,
-        Action::RouteSingleTrack | Action::RouteDiffPair | Action::DrawLine | Action::DrawRectangle | Action::DrawCircle | Action::DrawArc | Action::DrawBezier | Action::DrawPolygon | Action::DrawZone | Action::DrawRuleArea | Action::DrawViaStitching | Action::DrawViaStack | Action::DrawText | Action::PlacePad | Action::PlaceAnchor | Action::DrawOrthogonalDimension
+        Action::RouteSingleTrack | Action::RouteDiffPair | Action::DrawLine | Action::DrawRectangle | Action::DrawCircle | Action::DrawArc | Action::DrawBezier | Action::DrawPolygon | Action::DrawZone | Action::DrawRuleArea | Action::DrawViaStitching | Action::DrawViaStack | Action::DrawSubGrid | Action::DrawText | Action::PlacePad | Action::PlaceAnchor | Action::DrawOrthogonalDimension
     )
 }
 

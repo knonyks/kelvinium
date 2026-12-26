@@ -51,6 +51,7 @@ pub fn kicad_t(item: &ItemRef) -> i32 {
         PcbGroup => 28,
         Point => 30,
         DrillMap => 1028,
+        Grid => 1031,
         DrillChart => 1029,
         StackupTable => 1030,
         LibSymbol => 50,

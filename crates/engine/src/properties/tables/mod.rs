@@ -30,7 +30,8 @@ pub mod pcb_barcode;
 pub mod pcb_dimension;
 pub mod pcb_field;
 pub mod pcb_generator;
-pub mod pcb_group;
+pub mod pcb_grid_item;
+mod pcb_group;
 pub mod pcb_marker;
 pub mod pcb_point;
 pub mod pcb_reference_image;
@@ -99,6 +100,7 @@ pub static ALL: &[&crate::properties::Class] = &[
     &pcb_tablecell::PCB_TABLECELL,
     &pcb_target::PCB_TARGET,
     &pcb_generated::PCB_DRILL_MAP,
+    &pcb_grid_item::PCB_GRID_ITEM,
     &pcb_generated::PCB_GENERATED_TABLE,
     &pcb_generated::PCB_DRILL_CHART,
     &pcb_generated::PCB_STACKUP_TABLE,

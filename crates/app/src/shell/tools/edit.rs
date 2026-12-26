@@ -10,6 +10,7 @@ use kelvin_engine::core::Call;
 use kelvin_engine::geom::V2;
 use kelvin_engine::geom::point_types::{PT_END, PT_ON_ELEMENT};
 use kelvin_engine::kiid::Kiid;
+use kelvin_engine::pcb::grid_item::{frame_angle_at, frame_turn, grids};
 use kelvin_render::Handle;
 use rune::{Drag, El, LineCap, Mods, Phase, Shape, canvas};
 use serde_json::json;
@@ -62,6 +63,7 @@ pub struct Move {
     guides: Guides,
     preview: Option<Box<wired::DragPreview>>,
     pivot: Option<V2>,
+    frame: Option<f64>,
     held: Option<u64>,
     turns: Vec<Call>,
 }
@@ -347,6 +349,7 @@ impl Move {
             guides: Guides::default(),
             preview: None,
             pivot: Some(origin),
+            frame: None,
             held: None,
             turns: Vec::new(),
         }
@@ -529,6 +532,7 @@ pub fn moved(s: &mut State, point: [f32; 2], mods: Mods) -> bool {
         }
     }
     if by != V2::ZERO {
+        follow_grid(s);
         refresh_shades(s);
     }
     let drop = drop_target(s, mods.cmd);
@@ -536,6 +540,29 @@ pub fn moved(s: &mut State, point: [f32; 2], mods: Mods) -> bool {
         m.drop = drop;
     }
     true
+}
+
+fn follow_grid(s: &mut State) {
+    let (Some(Active::Move(m)), Some(board)) = (&s.tools.active, s.board()) else { return };
+    if s.ui.view != View::Board || grids(board).next().is_none() {
+        return;
+    }
+    let Some(part) = board.footprints.iter().find(|part| m.moving.contains(&part.uuid)) else { return };
+    let real = |at: V2| editor(s).mirror(s, at);
+    let pivot = if m.ids.len() == 1 { real(part.pos) } else { m.origin };
+    let from = m.frame.unwrap_or_else(|| frame_angle_at(board, real(pivot)));
+    let to = frame_angle_at(board, real(pivot + m.shown));
+    let turn = frame_turn(from, to, f64::from(s.ui.pcbnew.editing_rotation_angle) / 10.0);
+    let Some(Active::Move(m)) = &mut s.tools.active else { return };
+    m.frame = Some(to);
+    if turn.abs() < 1e-6 {
+        return;
+    }
+    let held = m.pivot.replace(pivot);
+    carry::turn(s, "board_item.rotate", json!({ "angle": turn }));
+    if let Some(Active::Move(m)) = &mut s.tools.active {
+        m.pivot = held;
+    }
 }
 
 fn guide(s: &mut State, point: [f32; 2], mods: Mods, raw: V2, snapped: V2, anchor: Option<Anchor>, line_snapped: bool) -> (V2, Option<Anchor>) {

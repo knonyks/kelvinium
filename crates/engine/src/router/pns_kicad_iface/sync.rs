@@ -486,7 +486,7 @@ impl KicadIface<'_> {
             Drawing::Dimension(dimension) => {
                 self.sync_dimension(world, node, footprint, dimension, drawing.uuid());
             }
-            Drawing::Target(_) | Drawing::ReferenceImage(_) | Drawing::DrillMap(_) => {}
+            Drawing::Target(_) | Drawing::ReferenceImage(_) | Drawing::DrillMap(_) | Drawing::Grid(_) => {}
         }
     }
 

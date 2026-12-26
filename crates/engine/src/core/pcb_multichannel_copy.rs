@@ -90,6 +90,7 @@ pub(super) fn drawing_id(drawing: &Drawing) -> Kiid {
         Drawing::Table(table) => table.uuid,
         Drawing::Barcode(barcode) => barcode.uuid,
         Drawing::DrillMap(map) => map.uuid,
+        Drawing::Grid(grid) => grid.uuid,
     }
 }
 

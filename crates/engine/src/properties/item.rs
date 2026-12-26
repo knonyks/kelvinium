@@ -2,6 +2,7 @@ use crate::pcb::barcode::Barcode;
 use crate::pcb::dimension::{Dimension, DimensionKind};
 use crate::pcb::footprint::Footprint;
 use crate::pcb::generator::Generator;
+use crate::pcb::grid_item::GridItem;
 use crate::pcb::group::Group as PcbGroup;
 use crate::pcb::layer::Lset;
 use crate::pcb::image::ReferenceImage;
@@ -57,6 +58,7 @@ pub enum Kind {
     ViaStack,
     Point,
     DrillMap,
+    Grid,
     DrillChart,
     StackupTable,
     SchSymbol,
@@ -176,6 +178,7 @@ items! {
     TuningPattern(Generator),
     Point(Point),
     DrillMap(DrillMap),
+    Grid(GridItem),
     SchSymbol(Symbol),
     SchPin(LibPin),
     SchSymbolPin(SymbolPin),
@@ -232,6 +235,7 @@ impl ItemRef<'_> {
             ItemRef::TuningPattern(_) => Kind::TuningPattern,
             ItemRef::Point(_) => Kind::Point,
             ItemRef::DrillMap(_) => Kind::DrillMap,
+            ItemRef::Grid(_) => Kind::Grid,
             ItemRef::SchSymbol(_) => Kind::SchSymbol,
             ItemRef::SchPin(_) => Kind::SchPin,
             ItemRef::SchSymbolPin(_) => Kind::SchSymbolPin,
@@ -282,6 +286,7 @@ impl ItemRef<'_> {
             ItemRef::TuningPattern(i) => i.uuid,
             ItemRef::Point(i) => i.uuid,
             ItemRef::DrillMap(i) => i.uuid,
+            ItemRef::Grid(i) => i.uuid,
             ItemRef::SchSymbol(i) => i.uuid,
             ItemRef::SchSymbolPin(i) => i.uuid,
             ItemRef::SchLabel(i) => i.uuid,

@@ -27,6 +27,7 @@ pub fn drawing(drawing: &mut Drawing) -> ItemMut<'_> {
         Drawing::Table(t) => ItemMut::PcbTable(t),
         Drawing::Barcode(b) => ItemMut::Barcode(b),
         Drawing::DrillMap(m) => ItemMut::DrillMap(m),
+        Drawing::Grid(g) => ItemMut::Grid(g),
     }
 }
 

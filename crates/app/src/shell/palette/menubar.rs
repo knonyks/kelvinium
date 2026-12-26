@@ -201,6 +201,7 @@ pub const BOARD: &[Menu] = &[
             A("pcbnew.InteractiveDrawing.textbox"),
             A("pcbnew.InteractiveDrawing.drawTable"),
             A("pcbnew.InteractiveDrawing.placePoint"),
+            A("pcbnew.GridItem.place"),
             A("pcbnew.InteractiveDrawing.barcode"),
             Sep,
             S(

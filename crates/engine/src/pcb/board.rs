@@ -454,6 +454,10 @@ impl Parser<'_> {
                 let map = self.parse_drill_map()?;
                 self.board_mut().drawings.push(Drawing::DrillMap(Box::new(map)));
             }
+            "grid_item" => {
+                let grid = self.parse_grid_item()?;
+                self.board_mut().drawings.push(Drawing::Grid(Box::new(grid)));
+            }
             "barcode" => {
                 let barcode = self.parse_barcode()?;
                 self.board_mut().drawings.push(Drawing::Barcode(barcode));
@@ -794,6 +798,7 @@ impl Out<'_> {
                 Drawing::ReferenceImage(image) => self.format_reference_image(image),
                 Drawing::Table(table) => self.format_table(table, None),
                 Drawing::DrillMap(map) => self.format_drill_map(map),
+                Drawing::Grid(grid) => self.format_grid_item(grid),
                 Drawing::Barcode(barcode) => self.format_barcode(barcode),
             }
         }

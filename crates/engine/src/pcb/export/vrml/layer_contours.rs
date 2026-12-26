@@ -141,7 +141,7 @@ pub fn convert_brd_layer_to_polygonal_contours(
             Drawing::Table(_) => return Err(unported("A table", board, layer)),
             Drawing::Dimension(_) => return Err(unported("A dimension", board, layer)),
             Drawing::Barcode(barcode) => barcode.transform_shape_to_polygon(board, None, outlines, layer, 0, max_error, error_loc),
-            Drawing::Target(_) | Drawing::ReferenceImage(_) | Drawing::DrillMap(_) => {}
+            Drawing::Target(_) | Drawing::ReferenceImage(_) | Drawing::DrillMap(_) | Drawing::Grid(_) => {}
         }
     }
     Ok(())

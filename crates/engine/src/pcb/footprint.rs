@@ -952,6 +952,7 @@ impl Out<'_> {
                 Drawing::Table(table) => self.format_table(table, Some(&frame)),
                 Drawing::Barcode(barcode) => self.format_barcode(barcode),
                 Drawing::DrillMap(map) => self.format_drill_map(map),
+                Drawing::Grid(grid) => self.format_grid_item(grid),
             }
         }
         let mut points: Vec<&Point> = fp.points.iter().collect();

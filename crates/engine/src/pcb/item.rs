@@ -6,8 +6,9 @@ use super::barcode::Barcode;
 use super::dimension::Dimension;
 use super::drill_map::DrillMap;
 use super::generated_table::GeneratedKind;
+use super::grid_item::GridItem;
 use super::image::ReferenceImage;
-use super::layer::{Lset, PcbLayerId};
+use super::layer::{Lset, PcbLayerId, UNDEFINED_LAYER};
 use super::shape::Shape;
 use super::table::Table;
 use super::target::Target;
@@ -38,9 +39,10 @@ pub const PCB_TARGET_T: i32 = 21;
 pub const PCB_ZONE_T: i32 = 22;
 pub const PCB_GROUP_T: i32 = 25;
 pub const PCB_POINT_T: i32 = 27;
-pub const PCB_DRILL_CHART_T: i32 = 28;
-pub const PCB_DRILL_MAP_T: i32 = 29;
-pub const PCB_STACKUP_TABLE_T: i32 = 30;
+pub const PCB_GRID_ITEM_T: i32 = 28;
+pub const PCB_DRILL_CHART_T: i32 = 29;
+pub const PCB_DRILL_MAP_T: i32 = 30;
+pub const PCB_STACKUP_TABLE_T: i32 = 31;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Drawing {
@@ -53,6 +55,7 @@ pub enum Drawing {
     Table(Box<Table>),
     Barcode(Barcode),
     DrillMap(Box<DrillMap>),
+    Grid(Box<GridItem>),
 }
 
 const _: () = assert!(std::mem::size_of::<Drawing>() <= 112);
@@ -72,6 +75,7 @@ impl Drawing {
                 Some(GeneratedKind::Stackup) => PCB_STACKUP_TABLE_T,
             },
             Drawing::DrillMap(_) => PCB_DRILL_MAP_T,
+            Drawing::Grid(_) => PCB_GRID_ITEM_T,
             Drawing::Barcode(_) => PCB_BARCODE_T,
         }
     }
@@ -86,6 +90,7 @@ impl Drawing {
             Drawing::ReferenceImage(image) => image.layer,
             Drawing::Table(table) => table.layer,
             Drawing::DrillMap(map) => map.layer,
+            Drawing::Grid(_) => UNDEFINED_LAYER,
             Drawing::Barcode(barcode) => barcode.layer,
         }
     }
@@ -93,6 +98,7 @@ impl Drawing {
     pub fn layer_set(&self) -> Lset {
         match self {
             Drawing::Shape(shape) => shape.layer_set(),
+            Drawing::Grid(_) => Lset(u128::MAX),
             _ => Lset::of(&[self.layer()]),
         }
     }
@@ -107,6 +113,7 @@ impl Drawing {
             Drawing::ReferenceImage(image) => image.uuid,
             Drawing::Table(table) => table.uuid,
             Drawing::DrillMap(map) => map.uuid,
+            Drawing::Grid(grid) => grid.uuid,
             Drawing::Barcode(barcode) => barcode.uuid,
         }
     }

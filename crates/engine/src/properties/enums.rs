@@ -58,6 +58,7 @@ pub static GR_TEXT_H_ALIGN_T: Map = &[(-1, "Left"), (0, "Center"), (1, "Right")]
 pub static GR_TEXT_V_ALIGN_T: Map = &[(-1, "Top"), (0, "Center"), (1, "Bottom")];
 pub static ISLAND_REMOVAL_MODE: Map = &[(0, "Always"), (1, "Never"), (2, "Below area limit")];
 pub static LABEL_SHAPE: Map = &[(0, "Input"), (1, "Output"), (2, "Bidirectional"), (3, "Tri-state"), (4, "Passive")];
+pub static GRID_TYPE: Map = &[(0, "Cartesian"), (1, "Polar")];
 pub static VIA_STITCH_LAYOUT: Map = &[(0, "Plain grid"), (1, "Staggered grid"), (2, "Poisson disk")];
 pub static VIA_STITCH_MODE: Map = &[(0, "Stitch"), (1, "Guard")];
 pub static VIA_STACK_STYLE: Map = &[(0, "Stacked"), (1, "Staggered")];

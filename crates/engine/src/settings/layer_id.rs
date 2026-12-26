@@ -138,6 +138,7 @@ pub fn layer_name(layer: i32) -> String {
         LAYER_CURSOR => "Cursor",
         LAYER_AUX_ITEMS => "Helper items",
         LAYER_GRID => "Grid",
+        LAYER_SUBGRIDS => "Grids",
         LAYER_GRID_AXES => "Grid axes",
         LAYER_PCB_BACKGROUND => "Background",
         LAYER_SELECT_OVERLAY => "Selection highlight",

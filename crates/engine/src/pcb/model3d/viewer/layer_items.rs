@@ -242,7 +242,7 @@ impl BoardAdapter {
                     }
                 }
             }
-            Drawing::Table(_) | Drawing::DrillMap(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) => {}
+            Drawing::Table(_) | Drawing::DrillMap(_) | Drawing::Grid(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) => {}
         }
         Ok(())
     }
@@ -260,7 +260,7 @@ impl BoardAdapter {
             Drawing::TextBox(textbox) => self.add_text_box(textbox, None, container),
             Drawing::Table(table) if table.generated.is_none() => self.add_table(table, None, container),
             Drawing::Dimension(dimension) => self.add_dimension(dimension, None, container),
-            Drawing::Table(_) | Drawing::DrillMap(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) => {}
+            Drawing::Table(_) | Drawing::DrillMap(_) | Drawing::Grid(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) => {}
         }
         Ok(())
     }

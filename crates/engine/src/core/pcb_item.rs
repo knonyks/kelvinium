@@ -134,6 +134,7 @@ impl BoardRef<'_> {
                 Drawing::Table(_) => "table",
                 Drawing::Barcode(_) => "barcode",
                 Drawing::DrillMap(_) => "drill_map",
+                Drawing::Grid(_) => "grid_item",
             },
             BoardRef::Track(BoardTrack::Track(track)) if track.mid.is_some() => "arc",
             BoardRef::Track(BoardTrack::Track(_)) => "segment",
@@ -229,6 +230,7 @@ pub(crate) fn move_drawing(drawing: &mut Drawing, delta: V2) {
         }
         Drawing::Barcode(barcode) => barcode.pos += delta,
         Drawing::DrillMap(map) => map.offset += delta,
+        Drawing::Grid(grid) => grid.pos += delta,
     }
 }
 
@@ -273,6 +275,7 @@ pub fn position(item: BoardRef) -> Option<V2> {
             Drawing::Table(table) => table.cells.first().and_then(|cell| shape_position(&cell.textbox.shape)),
             Drawing::Barcode(barcode) => Some(barcode.pos),
             Drawing::DrillMap(map) => Some(map.offset),
+            Drawing::Grid(grid) => Some(grid.pos),
         },
         BoardRef::Track(BoardTrack::Track(track)) => Some(track.start),
         BoardRef::Track(BoardTrack::Via(via)) => Some(via.pos),
@@ -394,6 +397,7 @@ pub(super) fn format_ref(out: &mut Out, board: &Board, item: BoardRef) {
             Drawing::Table(table) => out.format_table(table, None),
             Drawing::Barcode(barcode) => out.format_barcode(barcode),
             Drawing::DrillMap(map) => out.format_drill_map(map),
+            Drawing::Grid(grid) => out.format_grid_item(grid),
         },
         BoardRef::Track(track) => out.format_track(track, &cu_stack),
         BoardRef::Zone(zone) => out.format_zone(zone),

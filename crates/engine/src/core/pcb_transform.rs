@@ -15,6 +15,7 @@ use crate::pcb::board::Board;
 use crate::pcb::dimension::{Dimension, DimensionKind};
 use crate::pcb::footprint::Footprint;
 use crate::pcb::generator::Generator;
+use crate::pcb::grid_item::GridItem;
 use crate::pcb::item::Drawing;
 use crate::pcb::layer::*;
 use crate::pcb::pad::{Pad, RECT_CHAMFER_BOTTOM_LEFT, RECT_CHAMFER_BOTTOM_RIGHT, RECT_CHAMFER_TOP_LEFT, RECT_CHAMFER_TOP_RIGHT};
@@ -582,6 +583,10 @@ fn rotate_drawing(drawing: &mut Drawing, centre: V2, angle: EdaAngle, max_error:
             barcode.angle = barcode.angle + angle;
         }
         Drawing::DrillMap(_) => {}
+        Drawing::Grid(grid) => {
+            grid.pos = rotate_point_about(grid.pos, centre, angle);
+            grid.set_orientation(grid.orientation + angle.0);
+        }
         Drawing::ReferenceImage(_) | Drawing::Table(_) => unreachable!("refused before the change"),
     }
 }
@@ -607,8 +612,15 @@ fn flip_drawing(drawing: &mut Drawing, centre: V2, direction: FlipDirection, con
             barcode.layer = context.opposites.flip(barcode.layer);
         }
         Drawing::DrillMap(map) => map.layer = context.opposites.flip(map.layer),
+        Drawing::Grid(grid) => mirror_grid(grid, centre, direction),
         Drawing::ReferenceImage(_) | Drawing::Table(_) => unreachable!("refused before the change"),
     }
+}
+
+fn mirror_grid(grid: &mut GridItem, centre: V2, direction: FlipDirection) {
+    let mut pos = grid.pos;
+    mirror(&mut pos, centre, direction);
+    grid.reflect(pos, if direction == FlipDirection::LeftRight { 90.0 } else { 0.0 });
 }
 
 fn sanitize_via_layers(via: &mut Via, copper_layer_count: i32) {
@@ -754,6 +766,7 @@ pub fn mirror_item(item: &mut BoardItem, centre: V2, direction: FlipDirection, c
             Drawing::TextBox(text_box) => mirror_text_box(text_box, centre, direction),
             Drawing::Dimension(dimension) => mirror_dimension(dimension, centre, direction, context),
             Drawing::Target(_) | Drawing::Barcode(_) | Drawing::DrillMap(_) => {}
+            Drawing::Grid(grid) => mirror_grid(grid, centre, direction),
             Drawing::ReferenceImage(_) | Drawing::Table(_) => unreachable!("refused before the change"),
         },
         BoardItem::Track(BoardTrack::Track(track)) => {

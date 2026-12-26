@@ -160,7 +160,7 @@ fn write_drawing_key(key: &mut String, drawing: &Drawing, footprint: Option<&Foo
                 table.stroke_external, table.stroke_header_separator, table.stroke_columns, table.stroke_rows, table.separators_stroke, table.border_stroke
             );
         }
-        Drawing::Dimension(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) | Drawing::DrillMap(_) => key.push('0'),
+        Drawing::Dimension(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) | Drawing::DrillMap(_) | Drawing::Grid(_) => key.push('0'),
     }
 }
 

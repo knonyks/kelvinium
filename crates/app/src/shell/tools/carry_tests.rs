@@ -119,3 +119,24 @@ fn escape_of_a_move_individually_never_undoes_an_edit_that_it_did_not_make() {
     super::cancel(&mut s);
     assert_eq!(named(&s, "P1").pos, moved_to, "the other edit stays");
 }
+
+#[test]
+fn a_part_carried_onto_a_turned_local_grid_turns_with_it_and_lands_on_its_points() {
+    let mut s = crate::shell::test_support::opened(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/tests/data/kicad11/drill.kicad_pcb"));
+    s.ui.view = View::Board;
+    let part = footprints(&s).remove(0);
+    let centre = part.pos + V2::new(60_000_000, 0);
+    s.engine.as_mut().unwrap().apply_batch(&[Call { command: "board.add_grid".into(), args: json!({ "at": [centre.x, centre.y], "to": [centre.x + 8_660_254, centre.y - 5_000_000] }) }]).unwrap();
+    s.finish_edit();
+    let start = depth(&s);
+    s.set_selection(HashSet::from([part.uuid]));
+    let from = super::screen(&s, part.pos);
+    edit::start_with_reference(&mut s, from, part.pos, false);
+    let to = super::screen(&s, centre + V2::new(1_732_051, -1_000_000));
+    edit::moved(&mut s, to, Mods { shift: true, ..Mods::default() });
+    edit::commit(&mut s);
+    let moved = footprints(&s).into_iter().find(|footprint| footprint.uuid == part.uuid).unwrap();
+    assert_eq!((moved.orient.degrees() - part.orient.degrees()).round(), 30.0);
+    assert_eq!(moved.pos, centre + V2::new(1_732_051, -1_000_000));
+    assert_eq!(depth(&s), start + 1);
+}

@@ -371,6 +371,7 @@ fn set_drawing_uuid(drawing: &mut Drawing) {
         }
         Drawing::Barcode(barcode) => barcode.uuid = Kiid::random(),
         Drawing::DrillMap(map) => map.uuid = Kiid::random(),
+        Drawing::Grid(grid) => grid.uuid = Kiid::random(),
     }
 }
 

@@ -41,7 +41,6 @@ pub(super) fn is_hidden(kind: Kind, parent: &str, child: &List) -> bool {
     match kind {
         Kind::Board | Kind::Footprint => match name {
             "constraint" => matches!(parent, "kicad_pcb" | "footprint"),
-            "grid_item" => parent == "kicad_pcb",
             "link" => parent == "placement",
             "gr_ellipse" | "gr_ellipse_arc" => parent == "primitives",
             "sim_electrical_type" => parent == "pad",

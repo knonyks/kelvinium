@@ -28,6 +28,8 @@ mod via_stack_tests;
 mod thieving_tests;
 #[cfg(test)]
 mod drill_tests;
+#[cfg(test)]
+mod grid_tests;
 mod unseen;
 mod variants;
 mod view;
@@ -344,6 +346,8 @@ pub(crate) fn refuse_in_kicad10(item: &BoardItem, kicad11: impl FnOnce() -> bool
         "This is a KiCad 10 file, which cannot hold knockout table cells. Add the item to a KiCad 11 file instead."
     } else if drawings.iter().any(|drawing| matches!(drawing, Drawing::DrillMap(_))) {
         "This is a KiCad 10 file, which cannot hold drill maps. Add the item to a KiCad 11 file instead."
+    } else if drawings.iter().any(|drawing| matches!(drawing, Drawing::Grid(_))) {
+        "This is a KiCad 10 file, which cannot hold local grids. Add the item to a KiCad 11 file instead."
     } else if drawings.iter().any(|drawing| matches!(drawing, Drawing::ReferenceImage(image) if image.rotation != 0.0 || image.opacity < 1.0)) {
         NO_TURNED_IMAGES
     } else {

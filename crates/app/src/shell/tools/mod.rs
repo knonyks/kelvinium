@@ -21,6 +21,7 @@ mod clarify;
 mod courtyard;
 pub use courtyard::{scene as courtyard_scene, take_courtyards};
 mod draw;
+mod local_grids;
 mod stitch_areas;
 mod drill_origin;
 mod zoom_area;
@@ -992,6 +993,7 @@ pub fn draw_scene(s: &mut State, kind: &str, state: &str) {
         "aligned" => draw::Kind::DimAligned,
         "via" => draw::Kind::Via,
         "point" => draw::Kind::Point,
+        "grid" => draw::Kind::Grid,
         "table" => draw::Kind::Table,
         "barcode" => draw::Kind::Barcode,
         "image" => draw::Kind::ReferenceImage,
@@ -1215,6 +1217,7 @@ pub fn overlay(s: &State) -> Vec<El> {
     out.extend(super::ghost_diff::overlay(s).into_iter().chain(super::attach::show::overlay(s)));
     out.extend(bounding_boxes::overlay(s));
     out.extend(group_frame::overlay(s));
+    out.extend(local_grids::overlay(s));
     out.extend(stitch_areas::overlay(s));
     out.extend(autoroute_card::overlay(s));
     out.extend(autoroute_review::overlay(s));

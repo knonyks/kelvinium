@@ -103,6 +103,7 @@ fn class_name(kind: Kind) -> &'static str {
         Kind::ViaStack => "PCB_VIA_STACK",
         Kind::Point => "PCB_POINT",
         Kind::DrillMap => "PCB_DRILL_MAP",
+        Kind::Grid => "PCB_GRID_ITEM",
         Kind::DrillChart => "PCB_DRILL_CHART",
         Kind::StackupTable => "PCB_STACKUP_TABLE",
         Kind::SchSymbol => "SCH_SYMBOL",

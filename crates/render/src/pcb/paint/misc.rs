@@ -100,6 +100,7 @@ impl Painter<'_> {
                 self.paint_table(t, fp);
                 self.paint_marks(&chart_symbols(self.st.board, t));
             }
+            Drawing::Grid(_) => {}
             Drawing::DrillMap(m) => self.paint_marks(&m.artwork(self.st.board)),
             Drawing::Barcode(b) => self.paint_barcode(b, fp),
             Drawing::ReferenceImage(i) => self.paint_reference_image(i, fp),

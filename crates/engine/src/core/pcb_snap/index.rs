@@ -71,7 +71,7 @@ fn names_another_item(text: &str) -> bool {
 
 fn drawing_reads_the_board(drawing: &Drawing) -> bool {
     match drawing {
-        Drawing::Shape(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) => false,
+        Drawing::Shape(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) | Drawing::Grid(_) => false,
         Drawing::Text(text) => names_another_item(&text.base.text),
         _ => true,
     }

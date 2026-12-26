@@ -854,6 +854,7 @@ fn hit_test_distance(scope: &Scope, guide: &Guide, candidate: Candidate, positio
             BoardRef::Drawing(Drawing::Text(text)) => text_distance(board, None, text, position, max_distance),
             BoardRef::Drawing(Drawing::Shape(shape)) => collide(&Shape::Compound(shape.effective_shape(board.design.max_error)), position, max_distance),
             BoardRef::Drawing(Drawing::Target(target)) => collide(&Shape::Circle(ShapeCircle::new(target.pos, target.size / 2)), position, max_distance),
+            BoardRef::Drawing(Drawing::Grid(_)) => i32::MAX,
             BoardRef::Drawing(_) => return None,
             BoardRef::Zone(zone) => {
                 if zone_hit_for_edge(zone, position, max_distance / 2) {

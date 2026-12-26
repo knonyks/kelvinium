@@ -22,7 +22,7 @@ const fn rr(label: &'static str, id: i32, tooltip: &'static str, opacity: bool, 
     Some(ObjectSetting { label, id, tooltip, opacity, visibility })
 }
 
-pub const OBJECT_SETTINGS: [Option<ObjectSetting>; 25] = [
+pub const OBJECT_SETTINGS: [Option<ObjectSetting>; 26] = [
     rr("Tracks", LAYER_TRACKS, "Show tracks", true, true),
     rr("Vias", LAYER_VIAS, "Show all vias", true, true),
     rr("Pads", LAYER_PADS, "Show all pads", true, true),
@@ -48,14 +48,18 @@ pub const OBJECT_SETTINGS: [Option<ObjectSetting>; 25] = [
     rr("Board Area Shadow", LAYER_BOARD_OUTLINE_AREA, "Show board area shadow", false, true),
     rr("Drawing Sheet", LAYER_DRAWINGSHEET, "Show drawing sheet borders and title block", false, true),
     rr("Grid", LAYER_GRID, "Show the (x,y) grid dots", false, true),
+    rr("Grids", LAYER_SUBGRIDS, "Show custom routing/placement grids", false, true),
 ];
 
 const FOOTPRINT_EDITOR: [i32; 11] = [LAYER_TRACKS, LAYER_VIAS, LAYER_PADS, LAYER_ZONES, LAYER_FILLED_SHAPES, LAYER_DRAW_BITMAPS, LAYER_FP_VALUES, LAYER_FP_REFERENCES, LAYER_FP_TEXT, LAYER_POINTS, LAYER_GRID];
 
 pub fn shown_settings(s: &State) -> impl Iterator<Item = &'static Option<ObjectSetting>> {
     let footprint = s.ui.view == View::Footprint;
+    let kicad11 = s.board().is_some_and(|board| board.kicad11.is_some());
     OBJECT_SETTINGS.iter().enumerate().filter(move |(index, setting)| {
         !footprint || setting.as_ref().map_or(*index == 6, |o| FOOTPRINT_EDITOR.contains(&o.id))
+    }).filter(move |(_, setting)| {
+        kicad11 || setting.as_ref().is_none_or(|o| o.id != LAYER_SUBGRIDS)
     }).map(|(_, setting)| setting)
 }
 
@@ -65,7 +69,7 @@ const SECTION_W: f32 = 22.0;
 
 fn object_color(s: &State, id: i32) -> Option<Color> {
     let pcb = if s.ui.view == View::Footprint { s.footprint_editor.pcb.as_ref() } else { s.pcb.as_deref() };
-    let c = pcb?.layer_color(id);
+    let c = pcb?.layer_color(if id == LAYER_SUBGRIDS { LAYER_POINTS } else { id });
     (c.r != 0.0 || c.g != 0.0 || c.b != 0.0 || c.a != 0.0).then(|| crate::shell::look::shown_color(&c))
 }
 

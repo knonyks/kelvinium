@@ -188,6 +188,8 @@ fn drawing_equal(a: &Drawing, b: &Drawing) -> bool {
             x.layer == y.layer && x.pos == y.pos && x.transform_origin_offset == y.transform_origin_offset && x.scale == y.scale && x.data == y.data
         }
         (Drawing::Table(x), Drawing::Table(y)) => table_equal(x, y),
+        (Drawing::Grid(x), Drawing::Grid(y)) => x == y,
+        (Drawing::DrillMap(x), Drawing::DrillMap(y)) => x == y,
         (Drawing::Barcode(x), Drawing::Barcode(y)) => {
             x.text == y.text && x.width == y.width && x.height == y.height && x.text_size == y.text_size && x.pos == y.pos && x.kind == y.kind
         }

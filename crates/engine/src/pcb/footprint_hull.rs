@@ -35,7 +35,7 @@ pub fn bounding_hull(board: &Board, footprint: &Footprint) -> Option<ShapePolySe
         match drawing {
             Drawing::Shape(shape) => shape.base.transform_shape_to_polygon(&mut raw, 0, ARC_LOW_DEF, ErrorLoc::Outside, false),
             Drawing::Text(text) => text_to_polygon(board, Some(footprint), text, &mut raw, 0, ARC_LOW_DEF, ErrorLoc::Outside),
-            Drawing::ReferenceImage(_) | Drawing::DrillMap(_) => {}
+            Drawing::ReferenceImage(_) | Drawing::DrillMap(_) | Drawing::Grid(_) => {}
             Drawing::Dimension(dim) => dimension_to_polygon(board, Some(footprint), dim, &mut raw, 0, ARC_LOW_DEF, ErrorLoc::Outside),
             Drawing::TextBox(_) | Drawing::Table(_) | Drawing::Barcode(_) | Drawing::Target(_) => return None,
         }

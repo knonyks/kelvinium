@@ -12,6 +12,7 @@ pub fn status(s: &State, d: &Draw) -> String {
             (Kind::Polygon | Kind::Zone | Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar | Kind::ViaStitching, _) => "click the next corner · double-click closes",
             (Kind::Line, _) => "click the next point · Esc ends",
             (Kind::Rectangle | Kind::TextBox | Kind::Table, _) => "click the opposite corner",
+            (Kind::Grid, _) => "click the middle of one side",
             (Kind::Circle, _) => "click a point on the circle",
             (Kind::Arc, 1) => "click the start",
             (Kind::Arc, _) => "click the end · / flips",
@@ -44,7 +45,7 @@ pub fn status(s: &State, d: &Draw) -> String {
         let size = dimension_label("", 40_000_000.0, units(s), true);
         return format!("{name} · {size} \u{d7} {size} · {next}");
     }
-    if matches!(d.kind, Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar | Kind::ViaStitching | Kind::Text | Kind::Barcode | Kind::ViaStack | Kind::ReferenceImage | Kind::Via | Kind::Point | Kind::Table | Kind::TextBox | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart | Kind::ImportGraphics) {
+    if matches!(d.kind, Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar | Kind::ViaStitching | Kind::Text | Kind::Barcode | Kind::ViaStack | Kind::ReferenceImage | Kind::Via | Kind::Point | Kind::Grid | Kind::Table | Kind::TextBox | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart | Kind::ImportGraphics) {
         return format!("{name} · {next}");
     }
     let snap = match (d.angle_snap && matches!(d.kind, Kind::Line | Kind::Arc), d.ortho && d.kind == Kind::Line) {

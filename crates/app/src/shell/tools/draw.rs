@@ -22,6 +22,7 @@ use kelvin_engine::kiid::Kiid;
 use kelvin_engine::pcb::item::Drawing;
 use kelvin_engine::pcb::layer::PcbLayerId;
 use kelvin_engine::pcb::zone::TeardropType;
+use kelvin_engine::settings::layer_ids::LAYER_SUBGRIDS;
 use rune::{Drag, El, LineCap, Mods, Phase, Shape, Tx, canvas};
 use serde_json::{Value, json};
 
@@ -33,6 +34,7 @@ use super::draw_dimension;
 use super::draw_import;
 use super::draw_marks;
 use super::draw_table;
+use super::local_grids;
 use super::{via_card, via_net_card};
 use super::grid::{self, Anchor, Snapper};
 use super::measure::{ANGLE, dimension_label, readout, units};
@@ -67,6 +69,7 @@ pub enum Kind {
     DimLeader,
     Via,
     Point,
+    Grid,
     Table,
     Characteristics,
     StackupTable,
@@ -78,7 +81,7 @@ impl Kind {
     fn grid(self) -> GridHelperGrids {
         match self {
             Kind::Text | Kind::Barcode | Kind::Table => GridHelperGrids::Text,
-            Kind::Via | Kind::ViaStack | Kind::Point | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart => GridHelperGrids::Current,
+            Kind::Via | Kind::ViaStack | Kind::Point | Kind::Grid | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart => GridHelperGrids::Current,
             _ => GridHelperGrids::Graphics,
         }
     }
@@ -108,6 +111,7 @@ impl Kind {
             Kind::DimLeader => Action::DrawLeader,
             Kind::Via => Action::DrawVia,
             Kind::Point => Action::DrawPoint,
+            Kind::Grid => Action::DrawSubGrid,
             Kind::Table => Action::DrawTable,
             Kind::Characteristics => Action::DrawCharacteristics,
             Kind::StackupTable => Action::DrawStackupTable,
@@ -121,7 +125,7 @@ impl Kind {
     }
 
     fn fixed_width(self) -> bool {
-        self.dimension() || matches!(self, Kind::Via | Kind::Point | Kind::Table | Kind::TextBox | Kind::Barcode | Kind::ViaStack | Kind::ReferenceImage | Kind::ImportGraphics) || self.board_table()
+        self.dimension() || matches!(self, Kind::Via | Kind::Point | Kind::Grid | Kind::Table | Kind::TextBox | Kind::Barcode | Kind::ViaStack | Kind::ReferenceImage | Kind::ImportGraphics) || self.board_table()
     }
 
     fn dimension(self) -> bool {
@@ -153,6 +157,7 @@ impl Kind {
             Kind::DimAligned | Kind::DimOrthogonal | Kind::DimCenter | Kind::DimRadial | Kind::DimLeader => draw_dimension::command(self),
             Kind::Via => "board.add_via",
             Kind::Point => "board.add_point",
+            Kind::Grid => "board.add_grid",
             Kind::Table => "board.add_table",
             Kind::Characteristics => "board.add_board_characteristics",
             Kind::StackupTable => "board.add_stackup_table",
@@ -178,7 +183,7 @@ impl Kind {
             Kind::Barcode => "click where the barcode goes",
             Kind::ViaStack => "click where the first via goes",
             Kind::ReferenceImage => "click where the center of the image goes",
-            Kind::Circle | Kind::Arc => "click the center",
+            Kind::Circle | Kind::Arc | Kind::Grid => "click the center",
             Kind::ImportGraphics => "click where the graphics go",
         }
     }
@@ -342,6 +347,9 @@ pub fn start(s: &mut State, kind: Kind) {
     d.source = source;
     if let Some(engine) = s.engine.as_ref() {
         d.via_size = engine.via_size();
+    }
+    if kind == Kind::Grid {
+        s.appearance.set_visible(LAYER_SUBGRIDS, true);
     }
     if kind == Kind::Zone {
         d.net = super::zone_settings::start_net(s);
@@ -569,12 +577,17 @@ fn click(s: &mut State, double: bool) {
                 commit(s, args);
             }
         }
-        Kind::Rectangle | Kind::Circle => {
+        Kind::Rectangle | Kind::Circle | Kind::Grid => {
             if end == origin {
                 d.reset();
                 return;
             }
-            let args = if kind == Kind::Rectangle { json!({ "start": at_json(origin), "end": at_json(end) }) } else { json!({ "center": at_json(origin), "point": at_json(end) }) };
+            let [from, to] = match kind {
+                Kind::Rectangle => ["start", "end"],
+                Kind::Circle => ["center", "point"],
+                _ => ["at", "to"],
+            };
+            let args = json!({ from: at_json(origin), to: at_json(end) });
             d.reset();
             commit(s, args);
         }
@@ -709,7 +722,7 @@ fn commit_then(s: &mut State, mut args: Value, then: impl FnOnce(&mut State) + '
     let Some((name, width)) = layer(s, d) else { return };
     let kind = d.kind;
     let overridden = d.width.is_some_and(|(id, _)| id == s.active_layer()) && !matches!(kind, Kind::Zone | Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar | Kind::ViaStitching) && !kind.dimension();
-    if !matches!(kind, Kind::ZoneCutout | Kind::ZoneSimilar) {
+    if !matches!(kind, Kind::ZoneCutout | Kind::ZoneSimilar | Kind::Grid) {
         args["layer"] = json!(name);
     }
     if s.ui.view == View::Footprint {
@@ -719,7 +732,7 @@ fn commit_then(s: &mut State, mut args: Value, then: impl FnOnce(&mut State) + '
         args["width"] = json!(width);
     }
     s.engine_send(Call { command: kind.command().into(), args }, Preview::None, move |s| {
-        if matches!(kind, Kind::Table | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart | Kind::Barcode | Kind::ViaStack | Kind::ReferenceImage) {
+        if matches!(kind, Kind::Table | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart | Kind::Barcode | Kind::ViaStack | Kind::ReferenceImage | Kind::Grid) {
             let added = std::mem::take(&mut s.last_added).into_iter().collect();
             s.set_selection(added);
             if kind == Kind::Table {
@@ -785,6 +798,7 @@ pub fn action(s: &mut State, a: Action) -> bool {
         Action::DrawLeader => Kind::DimLeader,
         Action::DrawVia => Kind::Via,
         Action::DrawPoint => Kind::Point,
+        Action::DrawSubGrid => Kind::Grid,
         Action::DrawTable => Kind::Table,
         Action::DrawCharacteristics => Kind::Characteristics,
         Action::DrawStackupTable => Kind::StackupTable,
@@ -917,6 +931,10 @@ fn shapes(s: &State, d: &Draw) -> Vec<El> {
         return out;
     }
     let Some(&origin) = d.points.first() else { return out };
+    if d.kind == Kind::Grid {
+        out.extend(local_grids::preview(s, origin, d.end));
+        return out;
+    }
     let scale = super::canvas(s).points_per_nm as f32;
     let to_screen = |p: V2| screen(s, editor(s).mirror(s, p));
     let view = |p: V2| editor(s).mirror(s, p);
@@ -982,7 +1000,7 @@ fn shapes(s: &State, d: &Draw) -> Vec<El> {
             shape = draw_marks::markers(shape, &[to_screen(origin), to_screen(end)], ink, halo);
             strings = vec![dimension_label("r", dx.hypot(dy), units(s), true)];
         }
-        Kind::Polygon | Kind::Zone | Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar | Kind::ViaStitching | Kind::Text | Kind::Barcode | Kind::ViaStack | Kind::ReferenceImage | Kind::Via | Kind::Point | Kind::Table | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart | Kind::ImportGraphics | Kind::DimAligned | Kind::DimOrthogonal | Kind::DimCenter | Kind::DimRadial | Kind::DimLeader => return out,
+        Kind::Polygon | Kind::Zone | Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar | Kind::ViaStitching | Kind::Text | Kind::Barcode | Kind::ViaStack | Kind::ReferenceImage | Kind::Via | Kind::Point | Kind::Grid | Kind::Table | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart | Kind::ImportGraphics | Kind::DimAligned | Kind::DimOrthogonal | Kind::DimCenter | Kind::DimRadial | Kind::DimLeader => return out,
         Kind::Bezier => {
             let Some((start, c1, c2, finish)) = bezier_geometry(&d.points, end) else { return out };
             let handle = rune::Color { a: 0.95, ..c.accent };

@@ -17,6 +17,7 @@ use crate::pcb::point_editor::{
     ArcEditMode, EditPoints, Edited, barcode_constraint, build_for_poly_outline, make_barcode_points, make_pad_points, make_reference_image_points, make_shape_points, make_textbox_points, shape_45_degree_constrainer, update_barcode, update_pad, update_reference_image, update_outline_from_points, update_shape, update_textbox,
 };
 use crate::pcb::board::Board;
+use crate::pcb::grid_item::{make_grid_points, update_grid};
 use crate::pcb::item_bbox::textbox_min_size;
 use crate::pcb::layer::F_CU;
 use crate::pcb::pad::Pad;
@@ -457,6 +458,7 @@ fn make_points(item: &BoardItem, max_error: i32) -> Option<EditPoints> {
         BoardItem::Drawing(Drawing::Dimension(dimension)) => Some(make_dimension_points(dimension)),
         BoardItem::Drawing(Drawing::Barcode(barcode)) => make_barcode_points(barcode, max_error),
         BoardItem::Drawing(Drawing::ReferenceImage(image)) => Some(make_reference_image_points(image)),
+        BoardItem::Drawing(Drawing::Grid(grid)) => Some(make_grid_points(grid)),
         _ => None,
     }
 }
@@ -600,6 +602,7 @@ fn move_point(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
         BoardItem::Drawing(Drawing::Dimension(dimension)) => update_dimension(dimension, edited, to),
         BoardItem::Drawing(Drawing::Barcode(barcode)) => update_barcode(barcode, edited, &mut points, max_error, mils_to_iu(1.0)),
         BoardItem::Drawing(Drawing::ReferenceImage(image)) => update_reference_image(image, edited, &points),
+        BoardItem::Drawing(Drawing::Grid(grid)) => update_grid(grid, edited, to),
         BoardItem::Drawing(Drawing::TextBox(textbox)) => {
             let min_size = textbox_min_size_of(commit.design(), library, textbox);
             update_textbox(textbox, edited, &mut points, max_error, min_size, mils_to_iu(1.0));

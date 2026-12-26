@@ -306,7 +306,7 @@ impl Odb<'_> {
                     features.add_contour(&poly_set, ii, FillType::FilledShape);
                 }
             }
-            Drawing::Target(_) | Drawing::ReferenceImage(_) | Drawing::DrillMap(_) => {}
+            Drawing::Target(_) | Drawing::ReferenceImage(_) | Drawing::DrillMap(_) | Drawing::Grid(_) => {}
         }
     }
 }

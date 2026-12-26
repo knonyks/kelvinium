@@ -13,6 +13,7 @@ const COMMANDS: &[&str] = &[
     "board.add_drill_map",
     "board.add_footprint_embedded_file",
     "board.add_footprint_field",
+    "board.add_grid",
     "board.add_microwave_gap",
     "board.add_microwave_inductor",
     "board.add_microwave_stub",

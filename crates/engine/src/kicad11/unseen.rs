@@ -15,7 +15,6 @@ pub enum Gap {
     Generator,
     CustomProperty,
     Locked,
-    GridItem,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,7 +42,6 @@ impl Gap {
             Gap::Generator => "via generators",
             Gap::CustomProperty => "custom properties",
             Gap::Locked => "locks (Kelvin refuses to move, turn or delete a locked item, but does not show the lock)",
-            Gap::GridItem => "grid items",
         }
     }
 
@@ -136,7 +134,6 @@ fn gap_of(list: &List, parent: &str, kind: Kind) -> Option<Gap> {
             "custom_property" => Gap::CustomProperty,
             "constraint" => Gap::Constraint,
             "link" => Gap::LinkedPlacement,
-            "grid_item" => Gap::GridItem,
             "sim_electrical_type" => Gap::PadSimulation,
             "net_chain" | "passthrough" | "instances" | "start_shape" | "end_shape" | "gr_ellipse" | "gr_ellipse_arc" => return None,
             "generated" => Gap::Generator,

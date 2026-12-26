@@ -256,6 +256,7 @@ board.add_polygon	solid filled freeform shape on a layer
 board.add_zone	create a ground plane or power pour|copper fill region
 board.add_rule_area	restricted region where nothing may be placed|no copper under antenna|keepout area on the board
 board.add_zone_cutout	punch a void in an existing pour
+board.add_grid	turn the snapping of one area of the layout|lay parts out in a circle
 board.add_point	mark a coordinate on a layer
 board.add_table	grid of cells on the fabrication drawing
 board.edit_table	fill in cells of a layout table

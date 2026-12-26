@@ -497,6 +497,7 @@ pub static COMMANDS: &[CommandDef] = &[
     pcb_zone_create::ADD_RULE_AREA,
     pcb_zone_derived::ADD_ZONE_CUTOUT,
     pcb_point::ADD_POINT,
+    pcb_point::ADD_GRID,
     pcb_table_create::ADD_TABLE,
     pcb_table_edit::EDIT_TABLE,
     project_ipc2581::PROJECT_SET_IPC2581_BOM,

@@ -277,7 +277,7 @@ fn angle_constraint(s: &State, source: &Source, constrainer: V2, mods: Mods) -> 
 fn constrained(s: &State, constraint: EditConstraint, to: V2, kind: GridHelperGrids, mods: Mods) -> V2 {
     let step = grid::grid_size(s, kind) as f64;
     let origin = super::editor(s).grid_origin(s);
-    let align = |at: V2| grid::align(at, step, origin);
+    let align = |at: V2| grid::on_local_grid(s, at, grid::align(at, step, origin), &|_| true);
     let snap_to_grid = true;
     let constrained = constraint.apply(to, snap_to_grid, &align);
     let mut probe = Snapper::default();
