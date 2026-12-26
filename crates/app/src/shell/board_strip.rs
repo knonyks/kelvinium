@@ -216,12 +216,12 @@ fn glyph(action: Action) -> Option<&'static Icon> {
 fn creating(action: Action) -> bool {
     matches!(
         action,
-        Action::RouteSingleTrack | Action::RouteDiffPair | Action::DrawLine | Action::DrawRectangle | Action::DrawCircle | Action::DrawArc | Action::DrawBezier | Action::DrawPolygon | Action::DrawZone | Action::DrawRuleArea | Action::DrawText | Action::PlacePad | Action::PlaceAnchor | Action::DrawOrthogonalDimension
+        Action::RouteSingleTrack | Action::RouteDiffPair | Action::DrawLine | Action::DrawRectangle | Action::DrawCircle | Action::DrawArc | Action::DrawBezier | Action::DrawPolygon | Action::DrawZone | Action::DrawRuleArea | Action::DrawViaStitching | Action::DrawViaStack | Action::DrawText | Action::PlacePad | Action::PlaceAnchor | Action::DrawOrthogonalDimension
     )
 }
 
 fn place() -> Tool {
-    Tool { key: "board-tool-place", anchor: "board-tool-place-group", name: "Place", glyph: &icons::PART, label: Some("Place"), main: Some(Action::PlaceFootprint), menu: &[Action::PlaceFootprint, Action::DrawVia] }
+    Tool { key: "board-tool-place", anchor: "board-tool-place-group", name: "Place", glyph: &icons::PART, label: Some("Place"), main: Some(Action::PlaceFootprint), menu: &[Action::PlaceFootprint, Action::DrawVia, Action::DrawViaStack] }
 }
 
 fn route() -> Tool {
@@ -237,7 +237,7 @@ fn route() -> Tool {
 }
 
 fn zone() -> Tool {
-    Tool { key: "board-tool-zone", anchor: "board-tool-zone-group", name: "Zone", glyph: &icons::ZONE, label: None, main: Some(Action::DrawZone), menu: &[Action::DrawZone, Action::DrawRuleArea] }
+    Tool { key: "board-tool-zone", anchor: "board-tool-zone-group", name: "Zone", glyph: &icons::ZONE, label: None, main: Some(Action::DrawZone), menu: &[Action::DrawZone, Action::DrawRuleArea, Action::DrawViaStitching] }
 }
 
 fn draw() -> Tool {

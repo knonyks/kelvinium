@@ -83,6 +83,8 @@ pub enum ItemAction {
     ZoneProperties,
     FootprintProperties,
     RuleAreaProperties,
+    ViaStitchingProperties,
+    ViaStackProperties,
     PadProperties,
     TableProperties,
     ImageProperties,
@@ -97,6 +99,8 @@ impl ItemAction {
             ItemAction::ZoneProperties
                 | ItemAction::FootprintProperties
                 | ItemAction::RuleAreaProperties
+                | ItemAction::ViaStitchingProperties
+                | ItemAction::ViaStackProperties
                 | ItemAction::PadProperties
                 | ItemAction::TableProperties
                 | ItemAction::ImageProperties
@@ -117,6 +121,8 @@ impl ItemAction {
             ItemAction::PinAlternates => "Pin alternates\u{2026}",
             ItemAction::ZoneProperties => "Zone properties\u{2026}",
             ItemAction::RuleAreaProperties => "Rule area properties\u{2026}",
+            ItemAction::ViaStitchingProperties => "Via stitching properties\u{2026}",
+            ItemAction::ViaStackProperties => "Microvia stack properties\u{2026}",
             ItemAction::FootprintProperties => "Footprint properties\u{2026}",
             ItemAction::PadProperties => "Pad properties\u{2026}",
             ItemAction::TableProperties => "Table properties\u{2026}",
@@ -138,6 +144,8 @@ impl ItemAction {
             ItemAction::SyntaxHelp => format!("Show the markup of {reference}: super and subscripts, overbars, text variables and cross-references."),
             ItemAction::PinAlternates => format!("Choose the alternate function of a pin of {reference}, as the Alternate column of the pin table does."),
             ItemAction::ZoneProperties => format!("Edit the layers, outline, corners, fill and connection of {reference} in one form."),
+            ItemAction::ViaStackProperties => "Edit the layers, type, pitch and via size of the stack.".to_owned(),
+            ItemAction::ViaStitchingProperties => "Edit the net, pattern, pitch and via size of the area, and put its vias anew.".to_owned(),
             ItemAction::RuleAreaProperties => format!("Edit the layers, keepouts, placement and outline of {reference} in one form."),
             ItemAction::FootprintProperties => format!("Edit the position, side, attributes, clearances and zone connection of {reference} in one form."),
             ItemAction::TableProperties => format!("Edit the cell texts, layer, border and separators of {reference} in one form."),

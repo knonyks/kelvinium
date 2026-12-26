@@ -33,6 +33,8 @@ mod reannotate;
 mod renumber_pads;
 mod router_settings;
 mod rule_area_properties;
+mod via_stack;
+mod via_stitching;
 mod imported_layers;
 mod multichannel;
 mod multichannel_generate;
@@ -80,6 +82,8 @@ pub use pair_dimensions::{PAIR_DIMENSIONS, base as pair_dimensions_base, fill as
 pub use renumber_pads::RENUMBER_PADS;
 pub use router_settings::{ROUTER_SETTINGS, fill as fill_router_settings};
 pub use rule_area_properties::RULE_AREA_PROPERTIES;
+pub use via_stack::{EDIT_VIA_STACK, PLACE_VIA_STACK};
+pub use via_stitching::{EDIT_VIA_STITCHING, PLACE_VIA_STITCHING};
 pub use imported_layers::IMPORTED_LAYERS;
 pub use multichannel::{REPEAT_LAYOUT, is_reference_area, needs_reference as repeat_layout_needs_reference, why_not as repeat_layout_why_not};
 pub use multichannel_generate::{GENERATE_RULE_AREAS, why_not as generate_rule_areas_why_not};
@@ -125,6 +129,10 @@ pub static DIALOGS: &[&Dialog] = &[
     &BOARD_PAD_PROPERTIES,
     &FOOTPRINT_PAD_PROPERTIES,
     &RULE_AREA_PROPERTIES,
+    &PLACE_VIA_STACK,
+    &EDIT_VIA_STACK,
+    &PLACE_VIA_STITCHING,
+    &EDIT_VIA_STITCHING,
     &UPDATE_FOOTPRINTS,
     &CHANGE_FOOTPRINTS,
     &ZONE_MANAGER,

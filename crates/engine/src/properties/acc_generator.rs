@@ -4,7 +4,10 @@ use crate::pcb::generator::{
     DEFAULT_DELAY_TOLERANCE, DEFAULT_LENGTH_TOLERANCE, DELAY_UNCONSTRAINED, Generator, LENGTH_UNCONSTRAINED, MeanderSide, MinOptMax,
     TuningMode, TuningPattern, skew_target, target,
 };
-use crate::pcb::layer::PcbLayerId;
+use crate::geom::V2;
+use crate::pcb::layer::{F_CU, PcbLayerId};
+use crate::pcb::via_stack::ViaStack;
+use crate::pcb::via_stitch::{StitchLayout, ViaStitch};
 
 use super::access::*;
 use super::core::Accessor;
@@ -42,6 +45,72 @@ pub fn generator(name: &str) -> Option<Accessor> {
                 _ => wrong_item(),
             }
             Ok(())
+        }),
+        _ => None,
+    }
+}
+
+fn stitch_of<'a>(item: &'a ItemRef) -> &'a ViaStitch {
+    super::tables::pcb_via_stitch::stitch_of(item).unwrap_or_else(|| wrong_item())
+}
+
+fn stitch_mut<'a>(item: &'a mut ItemMut) -> &'a mut ViaStitch {
+    match item {
+        ItemMut::TuningPattern(area) => area.stitch.as_deref_mut().unwrap_or_else(|| wrong_item()),
+        _ => wrong_item(),
+    }
+}
+
+fn set_stitch(item: &mut ItemMut, change: impl FnOnce(&mut ViaStitch)) -> Result<(), super::value::PropError> {
+    change(stitch_mut(item));
+    Ok(())
+}
+
+fn net_code(nets: &[String], name: &str) -> Value {
+    Value::Enum(nets.iter().position(|net| net == name).unwrap_or(0) as i32)
+}
+
+fn net_name(nets: &[String], code: i32) -> String {
+    usize::try_from(code).ok().and_then(|code| nets.get(code)).cloned().unwrap_or_default()
+}
+
+pub fn via_stack(name: &str) -> Option<Accessor> {
+    fn stack_of<'a>(item: &'a ItemRef) -> &'a ViaStack {
+        generator_of(item).stack.as_deref().unwrap_or_else(|| wrong_item())
+    }
+    match name {
+        "Start Layer" => read_only(|_, i| Ok(Value::Enum(generator_of(i).layer.0))),
+        "End Layer" => read_only(|_, i| Ok(Value::Enum(stack_of(i).end.0))),
+        "Style" => read_only(|_, i| Ok(Value::Enum(i32::from(stack_of(i).staggered)))),
+        "Use Netclass Values" => read_only(|_, i| Ok(Value::Bool(stack_of(i).use_netclass))),
+        "Via Diameter" => read_only(|_, i| Ok(Value::Int(stack_of(i).size))),
+        "Via Hole" => read_only(|_, i| Ok(Value::Int(stack_of(i).drill))),
+        "Pitch" => read_only(|_, i| Ok(Value::Int(stack_of(i).pitch))),
+        "Copper-filled" => read_only(|_, i| Ok(Value::Bool(stack_of(i).filled))),
+        "Capped" => read_only(|_, i| Ok(Value::Bool(stack_of(i).capped))),
+        _ => None,
+    }
+}
+
+pub fn via_stitch(name: &str) -> Option<Accessor> {
+    match name {
+        "Size" => read_write(|_, i| Ok(Value::Int(stitch_of(i).via.width(F_CU))), |_, i, v| {
+            let size = int(v);
+            set_stitch(i, |stitch| stitch.via.padstack.copper_layer_mut(F_CU).shape.size = V2::new(size, size))
+        }),
+        "Drill" => read_write(|_, i| Ok(Value::Int(stitch_of(i).via.padstack.drill.size.x)), |_, i, v| {
+            let size = int(v);
+            set_stitch(i, |stitch| stitch.via.padstack.drill.size = V2::new(size, size))
+        }),
+        "Pitch" => read_write(|_, i| Ok(Value::Int(stitch_of(i).pitch)), |_, i, v| set_stitch(i, |stitch| stitch.pitch = int(v))),
+        "Layout" => read_write(|_, i| Ok(Value::Enum(stitch_of(i).layout as i32)), |_, i, v| {
+            set_stitch(i, |stitch| stitch.set_layout(StitchLayout::ALL.get(int(v) as usize).copied().unwrap_or_default()))
+        }),
+        "Mode" => read_write(|_, i| Ok(Value::Enum(i32::from(stitch_of(i).guards))), |_, i, v| set_stitch(i, |stitch| stitch.set_guards(int(v) == 1))),
+        "Seed" => read_write(|_, i| Ok(Value::Int(stitch_of(i).seed as i32)), |_, i, v| set_stitch(i, |stitch| stitch.seed = int(v) as u32)),
+        "Net" => read_write(|cx, i| Ok(net_code(cx.nets, &stitch_of(i).net_name)), |cx, i, v| set_stitch(i, |stitch| stitch.net_name = net_name(cx.nets, int(v)))),
+        "Guarded Net" => read_write(|cx, i| Ok(net_code(cx.nets, &stitch_of(i).guarded_net_name)), |cx, i, v| {
+            set_stitch(i, |stitch| stitch.guarded_net_name = net_name(cx.nets, int(v)))
         }),
         _ => None,
     }

@@ -23,6 +23,8 @@ pub mod board_connected_item;
 pub mod board_item;
 pub mod footprint;
 pub mod pcb_tuning_pattern;
+pub mod pcb_via_stack;
+pub mod pcb_via_stitch;
 pub mod pad;
 pub mod pcb_barcode;
 pub mod pcb_dimension;
@@ -76,6 +78,8 @@ pub static ALL: &[&crate::properties::Class] = &[
     &board_item::BOARD_ITEM,
     &footprint::FOOTPRINT,
     &pcb_tuning_pattern::PCB_TUNING_PATTERN,
+    &pcb_via_stack::PCB_VIA_STACK,
+    &pcb_via_stitch::PCB_VIA_STITCH,
     &pad::PAD,
     &pcb_barcode::PCB_BARCODE,
     &pcb_dimension::PCB_DIMENSION_BASE,

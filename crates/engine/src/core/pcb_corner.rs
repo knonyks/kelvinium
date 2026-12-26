@@ -571,10 +571,10 @@ fn move_point(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
         return move_pad_point(commit, doc, pad, edited, to);
     }
     let mut item = edited_item(commit, id)?;
-    if let BoardItem::Generator(_) = item {
+    if let BoardItem::Generator(generator) = &item {
         return match edited {
-            Edited::Point(index) if index < 4 => super::pcb_generators::move_point(commit, id, index, to),
-            _ => Err(CommandError::argument("point", format!("{id} is a tuning pattern, whose edit points are 0 to 3"))),
+            Edited::Point(index) if index < generator_points(generator).len() => super::pcb_generators::move_point(commit, id, index, to),
+            _ => Err(CommandError::argument("point", format!("{id} has edit points 0 to {}", generator_points(generator).len().saturating_sub(1)))),
         };
     }
     let library = super::footprint_edit::child_document(commit.design(), id).ok();
@@ -651,8 +651,8 @@ fn edit_points(engine: &Engine, args: &Args) -> Result<Value, CommandError> {
     }
     let item = read_item(design, id)?;
     if let BoardItem::Generator(generator) = &item {
-        let points = pcb_tuning_pattern::edit_points(generator);
-        return Ok(json!({ "points": points.map(|p| [p.x, p.y]), "lines": [] }));
+        let points: Vec<[i32; 2]> = generator_points(generator).iter().map(|p| [p.x, p.y]).collect();
+        return Ok(json!({ "points": points, "lines": [] }));
     }
     let Some(points) = make_points(&item, board_holding(design, super::footprint_edit::child_document(design, id).ok()).design.max_error) else {
         return Err(CommandError::Refused(format!("{id} is an item whose point editing is not ported")));
@@ -678,4 +678,11 @@ fn edit_points(engine: &Engine, args: &Args) -> Result<Value, CommandError> {
         })
         .collect();
     Ok(json!({ "points": points.points.iter().map(|p| [p.x, p.y]).collect::<Vec<_>>(), "lines": lines, "outline": outline, "constrainers": constrainers }))
+}
+
+fn generator_points(generator: &crate::pcb::generator::Generator) -> Vec<V2> {
+    if generator.stack.is_some() {
+        return Vec::new();
+    }
+    generator.stitch.as_ref().map_or_else(|| pcb_tuning_pattern::edit_points(generator).to_vec(), |stitch| stitch.outline.points.clone())
 }

@@ -10,10 +10,11 @@ use crate::properties::ItemRef;
 
 use super::super::board_stackup::board_stackup;
 use super::super::expr::item::ItemId;
-use super::super::layer::{B_CU, F_CU, UNDEFINED_LAYER};
+use super::super::layer::{B_CU, F_CU, PcbLayerId, UNDEFINED_LAYER};
 use super::super::pad::PadAttrib;
 use super::super::setup::{StackupItem, StackupItemType};
-use super::super::track::{Via, ViaType};
+use super::super::track::{BoardTrack, Via, ViaType};
+use super::super::via_stack::span;
 use super::code::DrcCode;
 use super::provider::DrcRun;
 
@@ -21,6 +22,7 @@ pub fn run(run: &mut DrcRun) -> bool {
     if run.board.board.kicad11.is_none() {
         return true;
     }
+    check_spans(run);
     if !(run.is_error_limit_exceeded(DrcCode::MicroviaStackNotFilled) && run.is_error_limit_exceeded(DrcCode::MicroviaStackDepth)) {
         for column in microvia_columns(run) {
             check_column(run, &column);
@@ -31,6 +33,28 @@ pub fn run(run: &mut DrcRun) -> bool {
         check_construction(run, ratio);
     }
     true
+}
+
+fn check_spans(run: &mut DrcRun) {
+    let board = run.board.board;
+    for (index, generator) in (0..).zip(&board.generators) {
+        let Some(stack) = &generator.stack else { continue };
+        let hops: Vec<(PcbLayerId, PcbLayerId)> = board
+            .tracks
+            .iter()
+            .filter_map(|track| match track {
+                BoardTrack::Via(via) if via.via_type == ViaType::Micro && generator.members.contains(&via.uuid) => Some(via.layer_pair()),
+                _ => None,
+            })
+            .collect();
+        let whole = span(board.copper_layer_count, generator.layer, stack.end).is_some_and(|layers| {
+            let steps: HashSet<_> = layers.windows(2).map(|pair| (pair[0], pair[1])).flat_map(|(a, b)| [(a, b), (b, a)]).collect();
+            hops.len() == layers.len() - 1 && hops.iter().all(|hop| steps.contains(hop)) && hops.iter().collect::<HashSet<_>>().len() == hops.len()
+        });
+        if !hops.is_empty() && !whole {
+            run.report_violation(run.item(DrcCode::MalformedMicroviaStackSpan, &[ItemId::Generator(index)], generator.pattern.origin, generator.layer));
+        }
+    }
 }
 
 fn vias<'a>(run: &DrcRun<'a>) -> Vec<(ItemId, &'a Via)> {

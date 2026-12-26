@@ -120,6 +120,12 @@ fn is_generator(commit: &Commit, id: Kiid) -> bool {
 }
 
 fn run_edit(commit: &mut Commit, uuid: Kiid, edit: PatternEdit) -> Result<Json, CommandError> {
+    if super::pcb_via_stitch::is_stitching(commit, uuid) {
+        return super::pcb_via_stitch::run_edit(commit, uuid, edit);
+    }
+    if super::pcb_via_stack::is_stack(commit, uuid) {
+        return super::pcb_via_stack::run_edit(commit, uuid, edit);
+    }
     let (rules, use_connected_track_width) = router_settings(commit);
     let board = commit.design().pcb();
     let generator = board.generators.iter().find(|generator| generator.uuid == uuid).expect("the generator is on the board");
@@ -207,6 +213,14 @@ pub(super) fn remove_generators(commit: &mut Commit, ids: &[Kiid]) -> Result<(),
     let (rules, use_connected_track_width) = router_settings(commit);
 
     for &uuid in ids {
+        if super::pcb_via_stitch::is_stitching(commit, uuid) {
+            super::pcb_via_stitch::remove(commit, uuid)?;
+            continue;
+        }
+        if super::pcb_via_stack::is_stack(commit, uuid) {
+            super::pcb_via_stack::remove(commit, uuid)?;
+            continue;
+        }
         let board = commit.design().pcb();
         let generator = board.generators.iter().find(|generator| generator.uuid == uuid).expect("the generator is on the board");
         let project_file = commit.project().map(|p| &p.file);

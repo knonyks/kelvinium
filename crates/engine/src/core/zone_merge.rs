@@ -43,6 +43,7 @@ pub(super) fn fill_zones(commit: &mut Commit, progress: crate::progress_reporter
         return Err(CommandError::Refused("the zone fill was stopped: no zone changed".to_string()));
     }
     merge_filled(commit, &filled)?;
+    super::pcb_via_stitch::follow_fill(commit)?;
     let mut output = serde_json::json!({ "zones": zones, "refused": refused, "refill_converged": report.refill_converged });
     if !report.refused.is_empty() {
         output["warnings"] = serde_json::json!(report.refused.iter().map(|&zone| crate::pcb::zone_fill::refused_zone_warning(zone)).collect::<Vec<_>>());
@@ -62,7 +63,8 @@ pub(super) fn zone_merge_filled(commit: &mut Commit, _args: &Args) -> Result<(),
     let Some(filled) = commit.take_pending_fill() else {
         return Err(CommandError::Refused("no filled board was handed over".to_string()));
     };
-    merge_filled(commit, &filled)
+    merge_filled(commit, &filled)?;
+    super::pcb_via_stitch::follow_fill(commit)
 }
 
 fn filled_alike(old: &crate::pcb::footprint::Footprint, new: &crate::pcb::footprint::Footprint) -> bool {

@@ -20,6 +20,7 @@ use crate::geom::shape_circle::ShapeCircle;
 use crate::geom::shape_poly_set::ShapePolySet;
 use crate::geom::shape_rect::ShapeRect;
 use crate::kiid::Kiid;
+use crate::pcb::generator::Generator;
 use crate::pcb::board::Board;
 use crate::pcb::board_connected_item::ItemRef as ConnRef;
 use crate::pcb::drc::geometry::zone_outline_poly_set;
@@ -635,7 +636,10 @@ fn inspect(scope: &Scope, guide: &Guide, candidate: Candidate, position: V2) -> 
             }
             BoardRef::Point(point) => layer_visible(scope, point.layer) && point_hit_point(point, position, accuracy),
             BoardRef::Generator(generator) => {
-                if !layer_visible(scope, generator.layer) {
+                if let Some(stitch) = &generator.stitch {
+                    return Some(stitch.poly_set().collide_point(position, accuracy, None, None));
+                }
+                if generator.stack.is_none() && !layer_visible(scope, generator.layer) {
                     return Some(false);
                 }
                 let mut hit = false;
@@ -871,6 +875,7 @@ fn hit_test_distance(scope: &Scope, guide: &Guide, candidate: Candidate, positio
                 }
             }
             BoardRef::Group(group) => members_distance(scope, guide, &group.members, position, max_distance)?,
+            BoardRef::Generator(Generator { stitch: Some(stitch), .. }) => collide(&Shape::PolySet(Box::new(stitch.poly_set())), position, max_distance),
             BoardRef::Generator(generator) => members_distance(scope, guide, &generator.members, position, max_distance)?,
             BoardRef::Track(BoardTrack::Track(track)) => collide(&track.effective_shape(UNDEFINED_LAYER, board), position, max_distance),
             BoardRef::Track(track @ BoardTrack::Via(via)) => {
@@ -907,6 +912,7 @@ fn coverage_area(scope: &Scope, geometry: &PickGeometry, candidate: Candidate, t
         }
         Candidate::Item(item) => match item {
             BoardRef::Group(group) => return members_area(scope, geometry, &group.members, text_margin),
+            BoardRef::Generator(Generator { stitch: Some(stitch), .. }) => poly = stitch.poly_set(),
             BoardRef::Generator(generator) => return members_area(scope, geometry, &generator.members, text_margin),
             BoardRef::Footprint(footprint) => poly = geometry.hull_of(board, footprint)?,
             BoardRef::Drawing(Drawing::Text(text)) => return Some(geometry.text_area(board, None, text, item_id(board, candidate), text_margin)),

@@ -373,6 +373,8 @@ pub fn item_actions(items: &[Picked]) -> Vec<ItemAction> {
         [one] if matches!(one.item, ItemRef::SchText(_) | ItemRef::SchSheetPin(_)) => vec![ItemAction::SyntaxHelp],
         [one] if matches!(one.item, ItemRef::Zone(zone) if !zone.is_rule_area) => vec![ItemAction::ZoneProperties],
         [one] if matches!(one.item, ItemRef::Zone(zone) if zone.is_rule_area) => vec![ItemAction::RuleAreaProperties],
+        [one] if matches!(one.item, ItemRef::TuningPattern(stack) if stack.stack.is_some()) => vec![ItemAction::ViaStackProperties],
+        [one] if matches!(one.item, ItemRef::TuningPattern(area) if area.stitch.is_some()) => vec![ItemAction::ViaStitchingProperties],
         [one] if matches!(one.item, ItemRef::Footprint(_)) => vec![ItemAction::FootprintProperties],
         [one] if matches!(one.item, ItemRef::Pad(_)) => vec![ItemAction::PadProperties],
         [one] if matches!(one.item, ItemRef::PcbTable(_)) => vec![ItemAction::TableProperties],

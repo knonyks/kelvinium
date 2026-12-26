@@ -395,17 +395,19 @@ fn fill_selected(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
     if indices.is_empty() {
         return Err(CommandError::bad_argument("zones", "no zone is given"));
     }
-    fill_indices(commit, &indices)
+    fill_indices(commit, &indices)?;
+    super::pcb_via_stitch::follow_fill(commit)
 }
 
 fn fill_dirty(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
     let board = commit.design().loaded_board()?;
     let dirty = args.opt_ids("zones").unwrap_or_default();
     let indices: Vec<u32> = indices(&board.zones).filter(|&at| !board.zone(at).is_filled || dirty.contains(&board.zone(at).uuid)).collect();
-    fill_indices(commit, &indices)
+    fill_indices(commit, &indices)?;
+    super::pcb_via_stitch::follow_fill(commit)
 }
 
-fn fill_indices(commit: &mut Commit, indices: &[u32]) -> Result<(), CommandError> {
+pub(super) fn fill_indices(commit: &mut Commit, indices: &[u32]) -> Result<(), CommandError> {
     let Some((path, board)) = &commit.design().board else {
         return Err(CommandError::Refused("the project has no board".to_string()));
     };

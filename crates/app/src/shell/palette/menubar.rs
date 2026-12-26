@@ -176,6 +176,9 @@ pub const BOARD: &[Menu] = &[
             A("pcbnew.InteractiveDrawing.via"),
             A("pcbnew.InteractiveDrawing.zone"),
             A("pcbnew.InteractiveDrawing.ruleArea"),
+            A("pcbnew.InteractiveDrawing.viaStack"),
+            A("pcbnew.Generator.makeViaStack"),
+            A("pcbnew.InteractiveDrawing.drawViaStitchArea"),
             S(
                 "Draw Microwave Shapes",
                 &[

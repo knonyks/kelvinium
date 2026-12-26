@@ -270,6 +270,8 @@ pub fn place(
         members: Vec::new(),
         update_order: 0,
         pattern: TuningPattern { tuning_mode: mode, ..TuningPattern::default() },
+        stitch: None,
+        stack: None,
     };
     pattern.store(&mut generator.pattern);
     Ok(Regenerated { generator, changes })

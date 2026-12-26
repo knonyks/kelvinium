@@ -14,6 +14,7 @@ use crate::geom::box2::Box2I;
 use crate::geom::geometry_utils::box_hit_test_poly;
 use crate::geom::shape_line_chain::ShapeLineChain;
 use crate::kiid::Kiid;
+use crate::pcb::generator::Generator;
 use crate::pcb::board::Board;
 use crate::pcb::board_connected_item::ItemRef;
 use crate::pcb::connectivity::ConnectivityData;
@@ -24,7 +25,7 @@ use crate::pcb::item::{Drawing, PCB_ARC_T, PCB_PAD_T, PCB_SHAPE_T, PCB_TRACE_T, 
 use crate::pcb::item_bbox::{drawing_bbox, footprint_bbox, point_bbox, track_bbox};
 use crate::pcb::item_hit::{
     Area, drawing_hit_area, drawing_hit_poly, footprint_hit_area, footprint_hit_poly, pad_hit_area, pad_hit_poly, point_hit_area,
-    text_hit_area, text_hit_poly, track_hit_area, track_hit_poly, zone_hit_area, zone_hit_poly,
+    outline_hit_area, outline_hit_poly, text_hit_area, text_hit_poly, track_hit_area, track_hit_poly, zone_hit_area, zone_hit_poly,
 };
 use crate::pcb::layer::{Lset, PcbLayerId};
 use crate::pcb::pad::{Pad, PadAttrib};
@@ -244,7 +245,9 @@ impl<'a> Scope<'a> {
             }
         }
         for generator in &board.generators {
-            parents.extend(generator.members.iter().map(|member| (*member, generator.uuid)));
+            if generator.stitch.is_none() {
+                parents.extend(generator.members.iter().map(|member| (*member, generator.uuid)));
+            }
             if generator.locked {
                 locked_groups.insert(generator.uuid);
             }
@@ -454,6 +457,7 @@ impl<'a> Scope<'a> {
                 BoardRef::Zone(_) => filter.zones,
                 BoardRef::Point(_) => filter.points,
                 BoardRef::Group(_) => filter.other_items,
+                BoardRef::Generator(Generator { stitch: Some(_), .. }) => filter.vias,
                 BoardRef::Generator(generator) => match self.members(&generator.members).next() {
                     Some(first) => self.kind_passes(Candidate::Item(first)),
                     None => filter.other_items,
@@ -522,6 +526,10 @@ impl<'a> Scope<'a> {
                     Hitter::Lasso(..) => false,
                 }),
                 BoardRef::Group(_) => Some(false),
+                BoardRef::Generator(Generator { stitch: Some(stitch), .. }) => Some(match hitter {
+                    Hitter::Rect(area) => outline_hit_area(std::slice::from_ref(&stitch.outline), stitch.poly_set().bbox(0), area, 0),
+                    Hitter::Lasso(poly, contained) => outline_hit_poly(std::slice::from_ref(&stitch.outline), poly, contained),
+                }),
                 BoardRef::Generator(generator) => {
                     let contained = hitter.contained();
                     let mut any_items = false;
@@ -583,6 +591,7 @@ pub(super) fn item_bbox<'a>(board: &'a Board, lookup: &dyn Fn(Kiid) -> Option<Bo
         BoardRef::Zone(zone) => Some(zone_bbox(zone)),
         BoardRef::Point(point) => Some(point_bbox(point)),
         BoardRef::Group(group) => group_bbox(board, lookup, &group.members),
+        BoardRef::Generator(Generator { stitch: Some(stitch), .. }) => Some(stitch.poly_set().bbox(0)),
         BoardRef::Generator(generator) => group_bbox(board, lookup, &generator.members),
     }
 }

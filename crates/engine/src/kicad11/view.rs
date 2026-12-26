@@ -46,7 +46,7 @@ pub(super) fn is_hidden(kind: Kind, parent: &str, child: &List) -> bool {
             "gr_ellipse" | "gr_ellipse_arc" => parent == "primitives",
             "sim_electrical_type" => parent == "pad",
             "spec_frequency" | "dielectric_model" => parent == "layer",
-            "generated" => child.child("type").and_then(|list| list.atom(0)).is_some_and(|atom| atom.raw != "tuning_pattern"),
+            "generated" => child.child("type").and_then(|list| list.atom(0)).is_some_and(|atom| !matches!(atom.raw, "tuning_pattern" | "via_stitch" | "via_stack")),
             _ => false,
         },
         Kind::Schematic | Kind::SymbolLib => match name {

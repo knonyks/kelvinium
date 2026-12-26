@@ -32,7 +32,7 @@ pub fn kicad_t(item: &ItemRef) -> i32 {
         PcbShape => 5,
         ReferenceImage => 6,
         PcbField => 7,
-        TuningPattern => 8,
+        TuningPattern | ViaStitch | ViaStack => 8,
         PcbText => 9,
         PcbTextBox => 10,
         PcbTable => 11,

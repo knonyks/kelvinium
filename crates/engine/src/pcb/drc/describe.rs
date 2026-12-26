@@ -269,7 +269,7 @@ pub fn item_description_full(board: &Board, item: ItemId, units: EdaUnits, full:
         ItemRef::ReferenceImage(_) => "Reference Image".to_string(),
         ItemRef::Barcode(barcode) => barcode_description(board, barcode, true),
         ItemRef::Target(_) => "Target".to_string(),
-        ItemRef::TuningPattern(_) => "Tuning Pattern".to_string(),
+        ItemRef::TuningPattern(generator) => generator.kind().to_string(),
         ItemRef::Point(_) => "Point".to_string(),
         _ => unreachable!("a board item"),
     }
@@ -304,7 +304,7 @@ pub fn item_position(board: &ExprBoard, item: ItemId) -> V2 {
         ItemRef::ReferenceImage(image) => image.pos,
         ItemRef::Barcode(barcode) => barcode.pos,
         ItemRef::Target(target) => target.pos,
-        ItemRef::TuningPattern(generator) => generator.pattern.origin,
+        ItemRef::TuningPattern(generator) => generator.position(),
         ItemRef::Point(point) => point.pos,
         _ => unreachable!("a board item"),
     }

@@ -710,3 +710,11 @@ net_chain.delete	stop treating several nets as one signal path|drop a chained si
 net_chain.remove_net	leave one net out of a chained signal|cut a branch off an end to end signal
 symbol.set_passthrough	stop a signal path from continuing through a resistor|force a two pin part to carry a chained signal
 schematic.net_chains	which nets form one signal through series parts|list end to end signal paths on the sheets
+board.add_drill_chart	put a hole size summary table on the fabrication drawing|list of drilled holes with symbols
+board.add_drill_map	draw where the holes are drilled on a documentation layer|hole symbols picture for the fab
+board.place_via_stitching	tie ground pours together with many holes|shield a trace with a fence of grounded holes
+board.edit_via_stitching	change the spacing of ground tie holes|bring back removed tie holes
+board.place_via_stack	reach an inner layer with laser drilled holes on top of each other|fan out a BGA with HDI holes
+board.edit_via_stack	make a laser hole column deeper|switch HDI holes from aligned to staggered
+board.make_via_stack	group laser drilled holes into one column|treat existing HDI holes as one object
+via_stack_presets.set	define reusable HDI hole columns for the project

@@ -59,6 +59,7 @@ pub mod track_segment_length;
 pub mod track_width;
 pub mod via_diameter;
 mod via_stack;
+mod via_stitch;
 pub mod zone_connections;
 pub mod zone_query;
 

@@ -63,6 +63,7 @@ pub fn completed(kind: Kind, name: &str) -> bool {
                 | Kind::DimLeader
                 | Kind::DimCenter
                 | Kind::TuningPattern
+                | Kind::ViaStitch
         ),
         _ => ACCEPTED.contains(&name),
     }
@@ -378,7 +379,7 @@ pub(super) fn set_property(commit: &mut Commit, flip_context: &FlipContext, id: 
     if let Some((members, layer)) = members {
         set_members_layer(commit, &members, layer)?;
     }
-    Ok(())
+    super::pcb_via_stitch::settings_changed(commit, owner_id)
 }
 
 fn set_members_layer(commit: &mut Commit, members: &[Kiid], layer: PcbLayerId) -> Result<(), CommandError> {

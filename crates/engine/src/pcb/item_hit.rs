@@ -372,7 +372,10 @@ pub fn zone_hit_point(zone: &Zone, position: V2, accuracy: i32) -> bool {
 }
 
 pub fn zone_hit_area(zone: &Zone, area: Area, accuracy: i32) -> bool {
-    let mut bbox = super::connectivity::items::zone_bbox(zone);
+    outline_hit_area(&zone.outline, super::connectivity::items::zone_bbox(zone), area, accuracy)
+}
+
+pub fn outline_hit_area(outline: &[LineChain], mut bbox: Box2I, area: Area, accuracy: i32) -> bool {
     bbox.normalize();
     let mut arect = area.rect;
     arect.normalize();
@@ -383,7 +386,7 @@ pub fn zone_hit_area(zone: &Zone, area: Area, accuracy: i32) -> bool {
     if !arect.intersects(&bbox) {
         return false;
     }
-    let vertices: Vec<V2> = zone.outline.iter().flat_map(|chain| chain.points.iter().copied()).collect();
+    let vertices: Vec<V2> = outline.iter().flat_map(|chain| chain.points.iter().copied()).collect();
     let count = vertices.len();
     (0..count).any(|ii| arect.contains(vertices[ii]) || arect.intersects_segment(vertices[ii], vertices[(ii + 1) % count]))
 }
@@ -488,11 +491,15 @@ fn closed_segments(chains: &[LineChain]) -> impl Iterator<Item = Seg> + '_ {
 }
 
 pub fn zone_hit_poly(zone: &Zone, poly: &ShapeLineChain, contained: bool) -> bool {
+    outline_hit_poly(&zone.outline, poly, contained)
+}
+
+pub fn outline_hit_poly(outline: &[LineChain], poly: &ShapeLineChain, contained: bool) -> bool {
     if contained {
-        let Some(&first) = zone.outline.first().and_then(|chain| chain.points.first()) else { return false };
-        return poly.point_inside(first, 0, false) && !closed_segments(&zone.outline[..1]).any(|seg| poly.intersects_seg(&seg));
+        let Some(&first) = outline.first().and_then(|chain| chain.points.first()) else { return false };
+        return poly.point_inside(first, 0, false) && !closed_segments(&outline[..1]).any(|seg| poly.intersects_seg(&seg));
     }
-    closed_segments(&zone.outline).any(|seg| poly.point_inside(seg.a, 0, false) || poly.intersects_seg(&seg))
+    closed_segments(outline).any(|seg| poly.point_inside(seg.a, 0, false) || poly.intersects_seg(&seg))
 }
 
 pub fn footprint_hit_poly(

@@ -178,7 +178,7 @@ pub(super) fn footprint_shown(host: &Host, f: usize) -> bool {
 fn generator_of(board: &Board, item: ItemId) -> Option<usize> {
     let ItemId::Track(track) = item else { return None };
     let uuid = board.tracks.get(track as usize)?.uuid();
-    board.generators.iter().position(|generator| generator.members.contains(&uuid))
+    board.generators.iter().position(|generator| generator.stitch.is_none() && generator.members.contains(&uuid))
 }
 
 fn selects_alone(host: &Host, item: ItemId) -> bool {
@@ -413,6 +413,17 @@ pub fn gather_under(s: &State, at: V2, accuracy: f64, mods: Modifiers, under: &[
                 && accurate(f)
             {
                 add(&mut hits, ItemId::Footprint(f as u32), distance, &[], None);
+            }
+        }
+    }
+    if !host.footprint_editor {
+        for (area, generator) in board.generators.iter().enumerate() {
+            let Some(outline) = generator.stitch.as_ref().map(|stitch| &stitch.outline.points) else { continue };
+            let edges = (0..outline.len()).map(|corner| kelvin_engine::geom::seg::Seg::new(outline[corner], outline[(corner + 1) % outline.len()]));
+            let distance = edges.map(|edge| edge.distance(real)).min().unwrap_or(i32::MAX);
+            if distance <= reach {
+                let (lo, hi) = outline.iter().fold((outline[0], outline[0]), |(lo, hi), at| (V2::new(lo.x.min(at.x), lo.y.min(at.y)), V2::new(hi.x.max(at.x), hi.y.max(at.y))));
+                add(&mut hits, ItemId::Generator(area as u32), f64::from(distance), &[], Some((lo, hi)));
             }
         }
     }

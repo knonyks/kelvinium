@@ -25,6 +25,8 @@ pub fn accessor(class: &str, name: &str) -> Option<Accessor> {
         "PCB_FIELD" => pcb_field(name),
         "PCB_GENERATOR" => super::acc_generator::generator(name),
         "PCB_TUNING_PATTERN" => super::acc_generator::tuning_pattern(name),
+        "PCB_VIA_STITCH" => super::acc_generator::via_stitch(name),
+        "PCB_VIA_STACK" => super::acc_generator::via_stack(name),
         "PCB_REFERENCE_IMAGE" if name == "Associated Layer" => board_item("Layer"),
         "PCB_REFERENCE_IMAGE" => super::acc_image::image(name),
         "PCB_TABLE" => super::acc_table::pcb_table_class(name),

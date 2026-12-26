@@ -21,6 +21,7 @@ mod clarify;
 mod courtyard;
 pub use courtyard::{scene as courtyard_scene, take_courtyards};
 mod draw;
+mod stitch_areas;
 mod drill_origin;
 mod zoom_area;
 mod point_edit;
@@ -1214,6 +1215,7 @@ pub fn overlay(s: &State) -> Vec<El> {
     out.extend(super::ghost_diff::overlay(s).into_iter().chain(super::attach::show::overlay(s)));
     out.extend(bounding_boxes::overlay(s));
     out.extend(group_frame::overlay(s));
+    out.extend(stitch_areas::overlay(s));
     out.extend(autoroute_card::overlay(s));
     out.extend(autoroute_review::overlay(s));
     out.extend(probe::card(s).or_else(|| hint::view(s)));

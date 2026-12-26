@@ -17,7 +17,11 @@ mod body_tests;
 #[cfg(test)]
 mod chain_tests;
 #[cfg(test)]
+mod stitch_tests;
+#[cfg(test)]
 mod suffix_tests;
+#[cfg(test)]
+mod microvia_stack_tests;
 #[cfg(test)]
 mod via_stack_tests;
 #[cfg(test)]

@@ -368,7 +368,7 @@ impl Parser<'_> {
         resolve_groups(&mut board.groups, &mut board.generators, &scope);
         groups_sanity_check(&mut board.groups, &mut board.generators);
         let track_layers: HashMap<Kiid, PcbLayerId> = board.tracks.iter().map(|t| (t.uuid(), t.layer())).collect();
-        for generator in &mut board.generators {
+        for generator in board.generators.iter_mut().filter(|generator| generator.stack.is_none()) {
             if let Some(layer) = generator.members.iter().find_map(|member| track_layers.get(member)) {
                 generator.layer = *layer;
             }

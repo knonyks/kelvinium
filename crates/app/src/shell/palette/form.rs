@@ -1042,7 +1042,7 @@ fn carries_with_cursor(command: &str) -> bool {
 
 fn placed_kind(command: &str) -> Option<bool> {
     match command {
-        "board.add_text" | "board.add_text_box" | "board.add_barcode" => Some(true),
+        "board.add_text" | "board.add_text_box" | "board.add_barcode" | "board.place_via_stack" => Some(true),
         "board.add_reference_image" | "board.add_microwave_gap" | "board.add_microwave_stub" | "board.add_microwave_stub_arc" | "board.add_microwave_polygon" | "board.add_microwave_inductor" => Some(false),
         _ => None,
     }
@@ -1074,6 +1074,9 @@ pub(crate) fn creating_summary(form: &Form) -> String {
     if creating.command == "board_item.convert_to_zone" {
         let count = creating.base["ids"].as_array().map_or(0, Vec::len);
         return format!("Converts the {count} selected {} into a zone.", if count == 1 { "item" } else { "items" });
+    }
+    if creating.command == "board.place_via_stitching" {
+        return "Puts vias between the filled zones of the net. The outline of the area follows.".into();
     }
     let what = if creating.command == "board.add_rule_area" { "rule area" } else { "zone" };
     format!("Draws a {what} on {}. Its outline follows.", creating.base["layer"].as_str().unwrap_or_default())

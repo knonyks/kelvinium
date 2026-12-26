@@ -21,6 +21,8 @@ impl State {
             ItemAction::SyntaxHelp => self.open_syntax_help(crate::syntax_help::Document::SchText),
             ItemAction::PinAlternates => crate::dialogs::sch::pin_alternates::open(self),
             ItemAction::RuleAreaProperties => crate::dialogs::open(self, &crate::dialogs::pcb::RULE_AREA_PROPERTIES),
+            ItemAction::ViaStackProperties => crate::dialogs::open(self, &crate::dialogs::pcb::EDIT_VIA_STACK),
+            ItemAction::ViaStitchingProperties => crate::dialogs::open(self, &crate::dialogs::pcb::EDIT_VIA_STITCHING),
             ItemAction::ZoneProperties => crate::dialogs::pcb::open_zone_properties(self),
             ItemAction::FootprintProperties => crate::dialogs::open(self, &crate::dialogs::pcb::BOARD_FOOTPRINT_PROPERTIES),
             ItemAction::PadProperties if self.ui.view == super::super::View::Footprint => {

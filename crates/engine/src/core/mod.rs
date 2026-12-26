@@ -168,6 +168,8 @@ mod pcb_create;
 mod pcb_dimension;
 pub(crate) mod pcb_table_board;
 mod pcb_via;
+pub mod pcb_via_stack;
+mod pcb_via_stitch;
 mod pcb_escape;
 mod pcb_lengths;
 mod pcb_pair;

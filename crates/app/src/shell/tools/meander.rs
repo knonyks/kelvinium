@@ -385,7 +385,7 @@ fn preview(engine: &mut Engine, call: Call) -> Result<Pattern, String> {
 
 pub(super) fn moved_pattern(engine: &mut Engine, generator: Kiid, dx: i64, dy: i64) -> Option<MovedPattern> {
     let board = engine.design().pcb();
-    let members = &board.generators.iter().find(|candidate| candidate.uuid == generator)?.members;
+    let members = &board.generators.iter().find(|candidate| candidate.uuid == generator && candidate.is_pattern())?.members;
     let old = board.tracks.iter().filter_map(|track| match track {
         BoardTrack::Track(track) if members.contains(&track.uuid) => Some(stroke(track)),
         _ => None,

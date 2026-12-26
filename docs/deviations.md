@@ -2054,3 +2054,12 @@ KiCad 10.0.8 rebuilds net classes, stackup and board finish from the dialog cont
 - Test: `save_as_to_a_new_folder_writes_what_was_loaded_and_save_as_beside_the_file_leaves_it_and_its_project_opens_the_new_sheet` (`crates/engine/src/core/incomplete_sheet_tests.rs`).
 - Outputs: only that list entry of the new `.kicad_pro` differs. The sheets, the `.kicad_prl` and the files of the board's Save As are the same.
 - Decided: orchestrator, 2026-12-25.
+
+### A via stitching area turns and flips together with its outline
+
+- Reason class: loses or corrupts work
+- KiCad source: 11.0.0-rc1 `pcbnew/pcb_generator.cpp`, `PCB_GENERATOR::Rotate` and `Flip`, which `PCB_VIA_STITCH` does not extend
+- KiCad does: rotating or flipping the area turns its vias and leaves the outline where it was, so the next fill puts the vias back at their old places or removes them.
+- Kelvin does: the outline turns with the vias.
+- Code: `crates/engine/src/core/pcb_generators.rs`.
+- Outputs: the saved outline is the turned one.

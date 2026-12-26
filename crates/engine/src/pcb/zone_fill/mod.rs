@@ -11,6 +11,7 @@ mod memo;
 mod report;
 mod teardrops;
 mod thieving;
+pub mod stitching;
 pub(crate) mod items;
 pub(crate) mod spokes;
 #[cfg(test)]

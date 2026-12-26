@@ -185,7 +185,7 @@ fn align(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
 }
 
 fn top_level_group(design: &Design, id: Kiid) -> Option<Kiid> {
-    let mut group = design.parent_group(DocId::Board, id)?;
+    let mut group = design.parent_group(DocId::Board, id).filter(|parent| !design.top_item(*parent).is_some_and(|parent| matches!(parent, BoardRef::Generator(area) if area.stitch.is_some())))?;
     while let Some(parent) = design.parent_group(DocId::Board, group) {
         group = parent;
     }

@@ -99,6 +99,8 @@ fn class_name(kind: Kind) -> &'static str {
         Kind::Barcode => "PCB_BARCODE",
         Kind::Target => "PCB_TARGET",
         Kind::TuningPattern => "PCB_TUNING_PATTERN",
+        Kind::ViaStitch => "PCB_VIA_STITCH",
+        Kind::ViaStack => "PCB_VIA_STACK",
         Kind::Point => "PCB_POINT",
         Kind::DrillMap => "PCB_DRILL_MAP",
         Kind::DrillChart => "PCB_DRILL_CHART",

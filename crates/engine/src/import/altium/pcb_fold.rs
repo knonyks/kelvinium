@@ -387,6 +387,8 @@ impl AltiumPcb<'_> {
                 members: tracks.iter().map(|track| track.uuid).collect(),
                 update_order: 0,
                 pattern,
+                stitch: None,
+                stack: None,
             });
             created += 1;
         }

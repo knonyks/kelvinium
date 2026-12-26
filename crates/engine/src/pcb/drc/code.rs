@@ -75,17 +75,19 @@ pub enum DrcCode {
     NetChainTuningProfiles,
     LineWidth,
     CopperOutsideBoard,
+    MalformedMicroviaStackSpan,
     MicroviaStackNotFilled,
     MicroviaStackDepth,
     HoleAspectRatio,
     MicroviaCrossesCore,
     MicroviaSpansDielectrics,
+    ViaStitchOverlap,
 }
 
 use DrcCode::*;
 
 impl DrcCode {
-    pub const ALL: [DrcCode; 78] = [
+    pub const ALL: [DrcCode; 80] = [
         UnconnectedItems,
         ShortingItems,
         AllowedItems,
@@ -159,16 +161,18 @@ impl DrcCode {
         NetChainTuningProfiles,
         LineWidth,
         CopperOutsideBoard,
+        MalformedMicroviaStackSpan,
         MicroviaStackNotFilled,
         MicroviaStackDepth,
         HoleAspectRatio,
         MicroviaCrossesCore,
         MicroviaSpansDielectrics,
+        ViaStitchOverlap,
     ];
 
     pub const NET_CHAINS: [DrcCode; 3] = [NetChainStubTooLong, NetChainReturnPathBreak, NetChainTuningProfiles];
 
-    pub const VIA_STACKS: [DrcCode; 5] = [MicroviaStackNotFilled, MicroviaStackDepth, HoleAspectRatio, MicroviaCrossesCore, MicroviaSpansDielectrics];
+    pub const VIA_STACKS: [DrcCode; 6] = [MalformedMicroviaStackSpan, MicroviaStackNotFilled, MicroviaStackDepth, HoleAspectRatio, MicroviaCrossesCore, MicroviaSpansDielectrics];
 
     pub const WITH_SEVERITIES: [DrcCode; 62] = [
         ShortingItems,
@@ -306,11 +310,13 @@ impl DrcCode {
             TextHeight => ("Text height out of range", "text_height"),
             TextThickness => ("Text thickness out of range", "text_thickness"),
             LineWidth => ("Line width out of range", "line_width"),
+            MalformedMicroviaStackSpan => ("Microvia stack has malformed span", "malformed_microvia_stack_span"),
             MicroviaStackNotFilled => ("Microvia under microvia not filled", "microvia_stack_not_filled"),
             MicroviaStackDepth => ("Microvia stack too deep", "microvia_stack_depth"),
             HoleAspectRatio => ("Hole too deep for its diameter", "hole_aspect_ratio"),
             MicroviaCrossesCore => ("Microvia crosses core material", "microvia_crosses_core"),
             MicroviaSpansDielectrics => ("Microvia spans more than one dielectric", "microvia_spans_dielectrics"),
+            ViaStitchOverlap => ("Via-stitching zones overlap for same net", "via_stitch_overlap"),
             CopperOutsideBoard => ("Copper outside board outline", "copper_outside_board"),
             LengthOutOfRange => ("Track length out of range", "length_out_of_range"),
             NetChainStubTooLong => ("Net chain stub length out of range", "net_chain_stub_length"),

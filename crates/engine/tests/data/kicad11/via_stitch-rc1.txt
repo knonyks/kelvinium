@@ -1,0 +1,4 @@
+[via_stitch_overlap]: Via-stitching zones overlap for same net
+    Local override; error
+    @(106.3000 mm, 92.8000 mm): Via Stitching
+    @(100.0000 mm, 100.0000 mm): Via Stitching

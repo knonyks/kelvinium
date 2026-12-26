@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::geom::V2;
+use crate::geom::point_shapes::PointShapes;
 use crate::kiid::Kiid;
 
 use super::layer::{Lset, PcbLayerId, F_CU};
@@ -11,6 +12,9 @@ use super::out::{quote, xy, Out};
 use super::parser::Parser;
 use super::polyline::LineChain;
 use super::sort::stable_sort_by_less;
+use super::track::{BoardTrack, Via};
+use super::via_stack::ViaStack;
+use super::via_stitch::{StitchLayout, ViaStitch};
 use super::units::{format_g, ki_round, mm_to_iu, IU_PER_MM};
 
 pub const LENGTH_UNCONSTRAINED: i64 = 1_000_000 * 1_000_000;
@@ -28,6 +32,8 @@ pub struct Generator {
     pub members: Vec<Kiid>,
     pub update_order: i32,
     pub pattern: TuningPattern,
+    pub stitch: Option<Box<ViaStitch>>,
+    pub stack: Option<Box<ViaStack>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,6 +145,7 @@ enum Property {
     Text(String),
     Point(V2),
     Chain(LineChain),
+    Cells(Vec<V2>),
 }
 
 struct Properties(BTreeMap<String, Property>);
@@ -168,6 +175,10 @@ impl Properties {
             Some(Property::Chain(value)) => Some(value.clone()),
             _ => None,
         }
+    }
+
+    fn copper_layer(&self, key: &str) -> Option<PcbLayerId> {
+        self.text(key).and_then(PcbLayerId::name_to_layer).filter(|layer| layer.is_copper())
     }
 
     fn iu(&self, key: &str) -> Option<f64> {
@@ -321,7 +332,118 @@ impl TuningPattern {
     }
 }
 
+impl ViaStitch {
+    fn from_properties(props: &Properties, via: Via) -> ViaStitch {
+        let number = |key: &str| if let Some(Property::Number(value)) = props.0.get(key) { *value } else { 0.0 };
+        let name = |key: &str| props.text(key).unwrap_or_default().to_owned();
+        let (mut pitch, mut origin_offset) = (0, V2::default());
+        props.iu_to_i32("pitch", &mut pitch);
+        props.iu_to_i32("origin_offset_x", &mut origin_offset.x);
+        props.iu_to_i32("origin_offset_y", &mut origin_offset.y);
+        let cells = if let Some(Property::Cells(cells)) = props.0.get("excluded_grid_cells") { cells.iter().copied().collect() } else { Default::default() };
+        ViaStitch {
+            outline: LineChain { closed: true, ..props.chain("outline").unwrap_or_default() },
+            pitch,
+            layout: StitchLayout::ALL.get(number("layout") as usize).copied().unwrap_or_default(),
+            guards: number("mode") == 1.0,
+            seed: number("seed") as i32 as u32,
+            origin_offset,
+            net_name: name("net_name"),
+            guarded_net_name: name("guarded_net_name"),
+            excluded_cells: cells,
+            excluded_positions: props.chain("excluded_positions").unwrap_or_default().points.into_iter().collect(),
+            via: Via { is_free: true, ..via },
+        }
+    }
+
+    fn properties(&self, origin: V2) -> Vec<(&'static str, Property)> {
+        let mm = |value: i32| Property::Number(f64::from(value) / IU_PER_MM);
+        let chain = |points: Vec<V2>| Property::Chain(LineChain { shapes: PointShapes::plain(points.len()), points, ..LineChain::default() });
+        let mut props = Vec::new();
+        if !self.excluded_cells.is_empty() {
+            props.push(("excluded_grid_cells", Property::Cells(self.excluded_cells.iter().copied().collect())));
+        }
+        if !self.excluded_positions.is_empty() {
+            props.push(("excluded_positions", chain(self.excluded_positions.iter().copied().collect())));
+        }
+        if !self.guarded_net_name.is_empty() {
+            props.push(("guarded_net_name", Property::Text(self.guarded_net_name.clone())));
+        }
+        props.push(("layout", Property::Number(f64::from(self.layout as i32))));
+        props.push(("mode", Property::Number(f64::from(self.guards as i32))));
+        if !self.net_name.is_empty() {
+            props.push(("net_name", Property::Text(self.net_name.clone())));
+        }
+        props.push(("origin", Property::Point(origin)));
+        props.push(("origin_offset_x", mm(self.origin_offset.x)));
+        props.push(("origin_offset_y", mm(self.origin_offset.y)));
+        if !self.outline.points.is_empty() {
+            props.push(("outline", Property::Chain(self.outline.clone())));
+        }
+        props.push(("pitch", mm(self.pitch)));
+        props.push(("seed", Property::Number(f64::from(self.seed as i32))));
+        props
+    }
+}
+
+impl ViaStack {
+    fn from_properties(props: &Properties) -> ViaStack {
+        let mut stack = ViaStack { staggered: props.text("style") == Some("staggered"), ..ViaStack::default() };
+        stack.end = props.copper_layer("end_layer").unwrap_or(stack.end);
+        props.iu_to_i32("pitch", &mut stack.pitch);
+        props.iu_to_i32("via_size", &mut stack.size);
+        props.iu_to_i32("via_drill", &mut stack.drill);
+        props.bool_to("filled", &mut stack.filled);
+        props.bool_to("capped", &mut stack.capped);
+        props.bool_to("use_netclass", &mut stack.use_netclass);
+        stack.preset = props.text("preset").unwrap_or_default().to_owned();
+        stack.hops = props.chain("hops");
+        stack
+    }
+
+    fn properties(&self, start: PcbLayerId, origin: V2) -> Vec<(&'static str, Property)> {
+        let mm = |value: i32| Property::Number(f64::from(value) / IU_PER_MM);
+        let mut props = vec![("capped", Property::Bool(self.capped)), ("end_layer", Property::Text(self.end.name().to_string())), ("filled", Property::Bool(self.filled))];
+        props.extend(self.hops.clone().map(|hops| ("hops", Property::Chain(hops))));
+        props.extend([
+            ("origin", Property::Point(origin)),
+            ("pitch", mm(self.pitch)),
+            ("preset", Property::Text(self.preset.clone())),
+            ("start_layer", Property::Text(start.name().to_string())),
+            ("style", Property::Text(if self.staggered { "staggered" } else { "stacked" }.to_string())),
+            ("use_netclass", Property::Bool(self.use_netclass)),
+            ("via_drill", mm(self.drill)),
+            ("via_size", mm(self.size)),
+        ]);
+        props
+    }
+}
+
 impl Generator {
+    fn kinds(&self) -> (&'static str, &'static str) {
+        match (&self.stitch, &self.stack) {
+            (Some(_), _) => ("via_stitch", "Via Stitching"),
+            (_, Some(_)) => ("via_stack", "Microvia Stack"),
+            _ => ("tuning_pattern", "Tuning Pattern"),
+        }
+    }
+
+    pub fn is_pattern(&self) -> bool {
+        self.stitch.is_none() && self.stack.is_none()
+    }
+
+    pub fn chains(&mut self) -> impl Iterator<Item = &mut LineChain> {
+        self.stitch.iter_mut().map(|stitch| &mut stitch.outline).chain(self.stack.iter_mut().filter_map(|stack| stack.hops.as_mut()))
+    }
+
+    pub fn kind(&self) -> &'static str {
+        self.kinds().1
+    }
+
+    pub fn position(&self) -> V2 {
+        self.stitch.as_ref().and_then(|stitch| stitch.outline.points.first().copied()).unwrap_or(self.pattern.origin)
+    }
+
     pub fn layer_set(&self, items: &HashMap<Kiid, Lset>) -> Lset {
         self.members.iter().filter_map(|member| items.get(member)).fold(Lset::of(&[self.layer]), |set, layers| set.or(*layers))
     }
@@ -337,6 +459,7 @@ impl Parser<'_> {
         let uuid = self.parse_uuid()?;
         let (mut generator_type, mut locked, mut layer, mut members) = (String::new(), false, F_CU, Vec::new());
         let mut props = BTreeMap::new();
+        let mut via = Via::new();
         while self.next_list()? {
             let key = self.text();
             match key.as_str() {
@@ -360,6 +483,13 @@ impl Parser<'_> {
                         members.push(self.cur_str_to_kiid());
                     }
                 }
+                "templates" => {
+                    while self.next_list()? {
+                        while self.next_list()? {
+                            if self.is("via") { via = self.parse_via()? } else { self.skip_current()? }
+                        }
+                    }
+                }
                 _ => {
                     let value = self.parse_generator_property()?;
                     props.entry(key).or_insert(value);
@@ -369,11 +499,19 @@ impl Parser<'_> {
         if generator_type == "tuning_pattern" && members.is_empty() {
             return Ok(None);
         }
-        if generator_type != "tuning_pattern" {
+        let props = Properties(props);
+        let stitch = (generator_type == "via_stitch").then(|| Box::new(ViaStitch::from_properties(&props, via)));
+        let stack = (generator_type == "via_stack").then(|| Box::new(ViaStack::from_properties(&props)));
+        if stack.is_some() {
+            layer = props.copper_layer("start_layer").unwrap_or(F_CU);
+        }
+        if generator_type != "tuning_pattern" && stitch.is_none() && stack.is_none() {
             return Err(self.lx.error(format!("Cannot create generated object of type '{generator_type}'")));
         }
-        let pattern = TuningPattern::from_properties(&Properties(props));
-        Ok(Some(Generator { uuid, locked, layer, name: "Tuning Pattern".to_string(), members, update_order: 0, pattern }))
+        let pattern = TuningPattern::from_properties(&props);
+        let mut generator = Generator { uuid, locked, layer, name: String::new(), members, update_order: 0, pattern, stitch, stack };
+        generator.name = generator.kind().to_string();
+        Ok(Some(generator))
     }
 
     fn need_symbol(&mut self) -> Result<()> {
@@ -399,8 +537,19 @@ impl Parser<'_> {
                         self.parse_outline_points(&mut chain)?;
                     }
                     Property::Chain(chain)
+                } else if self.is("cells") {
+                    let mut cells = Vec::new();
+                    while self.next_list()? {
+                        let mut index = || -> Result<i32> {
+                            self.next()?;
+                            Ok(self.lx.parse_double_cur()? as i32)
+                        };
+                        cells.push(V2 { x: index()?, y: index()? });
+                        self.need_right()?;
+                    }
+                    Property::Cells(cells)
                 } else {
-                    return Err(self.lx.expecting("xy or pts"));
+                    return Err(self.lx.expecting("xy, pts or cells"));
                 }
             }
             _ if self.is("yes") => Property::Bool(true),
@@ -429,16 +578,22 @@ impl Out<'_> {
     }
 
     fn format_generator(&mut self, generator: &Generator) {
-        if generator.members.is_empty() {
+        if generator.members.is_empty() && generator.is_pattern() {
             return;
         }
         self.print("(generated");
         self.format_uuid(&generator.uuid);
-        self.print(&format!("(type tuning_pattern) (name {}) (layer {})", quote(&generator.name), quote(&generator.layer.name())));
+        self.print(&format!("(type {}) (name {}) (layer {})", generator.kinds().0, quote(&generator.name), quote(&generator.layer.name())));
         if generator.locked || self.group_locked.contains(&generator.uuid) {
             self.format_bool("locked", true);
         }
-        for (key, value) in generator.pattern.properties() {
+        let origin = generator.pattern.origin;
+        let properties = match (&generator.stitch, &generator.stack) {
+            (Some(stitch), _) => stitch.properties(origin),
+            (_, Some(stack)) => stack.properties(generator.layer, origin),
+            _ => generator.pattern.properties(),
+        };
+        for (key, value) in properties {
             match value {
                 Property::Number(number) => self.print(&format!("({key} {})", format_g(number, 10))),
                 Property::Bool(flag) => self.format_bool(key, flag),
@@ -448,8 +603,18 @@ impl Out<'_> {
                     self.format_poly_pts(&chain, None);
                     self.print(")");
                 }
+                Property::Cells(cells) => {
+                    self.print(&format!("({key} (cells"));
+                    cells.iter().for_each(|cell| self.print(&format!("(ij {} {})", cell.x, cell.y)));
+                    self.print("))");
+                }
                 Property::Text(text) => self.print(&format!("({key} {})", quote(&text))),
             }
+        }
+        if let Some(stitch) = &generator.stitch {
+            self.print("(templates (template (name \"via\")");
+            self.format_track(&BoardTrack::Via(stitch.via.clone()), &[]);
+            self.print("))");
         }
         let mut ids: Vec<String> = generator.members.iter().map(Kiid::to_string).collect();
         ids.sort();

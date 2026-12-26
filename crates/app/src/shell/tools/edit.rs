@@ -674,6 +674,13 @@ pub fn warns(s: &State) -> bool {
     matches!(&s.tools.active, Some(Active::Move(m)) if m.net_collision.warns())
 }
 
+pub(super) fn carried(s: &State, id: Kiid) -> V2 {
+    match &s.tools.active {
+        Some(Active::Move(m)) if m.ids.contains(&id) => m.shown,
+        _ => V2::ZERO,
+    }
+}
+
 fn preview_pattern(s: &mut State, generator: Kiid) {
     let Some(Active::Move(m)) = &s.tools.active else { return };
     let (dx, dy) = offset(s, m);
@@ -701,7 +708,7 @@ fn lone_pattern(s: &State, ids: &[Kiid]) -> Option<Kiid> {
         return None;
     }
     let generators = &s.engine.as_ref()?.design().pcb().generators;
-    generators.iter().find(|generator| ids.iter().all(|id| *id == generator.uuid || generator.members.contains(id))).map(|generator| generator.uuid)
+    generators.iter().filter(|generator| generator.stitch.is_none() || ids.contains(&generator.uuid)).find(|generator| ids.iter().all(|id| *id == generator.uuid || generator.members.contains(id))).map(|generator| generator.uuid)
 }
 
 pub(in crate::shell) fn commit(s: &mut State) {

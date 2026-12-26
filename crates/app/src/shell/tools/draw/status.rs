@@ -9,7 +9,7 @@ pub fn status(s: &State, d: &Draw) -> String {
     } else {
         match (d.kind, d.points.len()) {
             (_, 0) => d.kind.first(),
-            (Kind::Polygon | Kind::Zone | Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar, _) => "click the next corner · double-click closes",
+            (Kind::Polygon | Kind::Zone | Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar | Kind::ViaStitching, _) => "click the next corner · double-click closes",
             (Kind::Line, _) => "click the next point · Esc ends",
             (Kind::Rectangle | Kind::TextBox | Kind::Table, _) => "click the opposite corner",
             (Kind::Circle, _) => "click a point on the circle",
@@ -23,7 +23,7 @@ pub fn status(s: &State, d: &Draw) -> String {
             (Kind::Bezier, 1) => "click the first control point",
             (Kind::Bezier, 2) => "click the end",
             (Kind::Bezier, _) => "click the second control point · double-click ends",
-            (Kind::Text | Kind::Barcode | Kind::ReferenceImage | Kind::Via | Kind::Point | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart | Kind::ImportGraphics, _) => d.kind.first(),
+            (Kind::Text | Kind::Barcode | Kind::ViaStack | Kind::ReferenceImage | Kind::Via | Kind::Point | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart | Kind::ImportGraphics, _) => d.kind.first(),
         }
     };
     if d.kind == Kind::Zone {
@@ -44,7 +44,7 @@ pub fn status(s: &State, d: &Draw) -> String {
         let size = dimension_label("", 40_000_000.0, units(s), true);
         return format!("{name} · {size} \u{d7} {size} · {next}");
     }
-    if matches!(d.kind, Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar | Kind::Text | Kind::Barcode | Kind::ReferenceImage | Kind::Via | Kind::Point | Kind::Table | Kind::TextBox | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart | Kind::ImportGraphics) {
+    if matches!(d.kind, Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar | Kind::ViaStitching | Kind::Text | Kind::Barcode | Kind::ViaStack | Kind::ReferenceImage | Kind::Via | Kind::Point | Kind::Table | Kind::TextBox | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart | Kind::ImportGraphics) {
         return format!("{name} · {next}");
     }
     let snap = match (d.angle_snap && matches!(d.kind, Kind::Line | Kind::Arc), d.ortho && d.kind == Kind::Line) {

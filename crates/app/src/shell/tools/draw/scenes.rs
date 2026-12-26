@@ -50,11 +50,11 @@ pub fn scene(s: &mut State, kind: Kind, state: &str) {
             d.points = vec![at(0.0, 0.0)];
             d.end = at(10.0, 6.0);
         }
-        (_, Kind::Polygon | Kind::Zone | Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar) => {
+        (_, Kind::Polygon | Kind::Zone | Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar | Kind::ViaStitching) => {
             d.points = vec![at(-14.0, -6.0), at(-2.0, -10.0), at(12.0, -4.0), at(14.0, 8.0)];
             d.end = at(-6.0, 10.0);
         }
-        (_, Kind::Text | Kind::Barcode | Kind::ReferenceImage | Kind::ImportGraphics) => {}
+        (_, Kind::Text | Kind::Barcode | Kind::ViaStack | Kind::ReferenceImage | Kind::ImportGraphics) => {}
         (_, Kind::Characteristics | Kind::StackupTable | Kind::DrillChart) => {
             d.end = at(-20.0, -12.0);
             d.cursor = Some((d.end, None));

@@ -34,6 +34,12 @@ pub fn ask(s: &mut State) {
     }
     let Some(Active::Draw(d)) = &s.tools.active else { return };
     let (kind, Some(first)) = (d.kind(), d.first_corner()) else { return };
+    if kind == Kind::ViaStitching {
+        let corner = |dx: i32, dy: i32| json!([first.x + dx, first.y + dy]);
+        let base = json!({ "points": [corner(0, 0), corner(1_000_000, 0), corner(0, 1_000_000)] });
+        let net = net_under(s, first).or_else(|| start_net(s)).unwrap_or(0);
+        return crate::dialogs::open_new(s, &crate::dialogs::pcb::PLACE_VIA_STITCHING, Creating { command: "board.place_via_stitching", base, layer: PcbLayerId(0), net, flat: true });
+    }
     let rule_area = kind == Kind::RuleArea;
     let Some(row) = s.shown_layer(s.active_layer()) else { return };
     let (layer, name) = (PcbLayerId(i32::from(row.id.0)), row.name.clone());

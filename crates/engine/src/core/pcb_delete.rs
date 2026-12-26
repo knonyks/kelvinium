@@ -162,6 +162,7 @@ fn delete(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
             (id, deletion)
         })
         .collect();
+    super::pcb_via_stitch::exclude_deleted(commit, &selection)?;
     for (id, deletion) in plan {
         match deletion {
             Deletion::HideField(footprint) => modify_footprint(commit, footprint, |footprint| {

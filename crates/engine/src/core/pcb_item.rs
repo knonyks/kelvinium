@@ -168,6 +168,7 @@ pub fn move_item(item: &mut BoardItem, delta: V2) {
             for chain in [&mut pattern.base_line, &mut pattern.base_line_coupled].into_iter().flatten() {
                 chain.translate(delta);
             }
+            generator.chains().for_each(|chain| chain.translate(delta));
         }
     }
 }
@@ -278,7 +279,7 @@ pub fn position(item: BoardRef) -> Option<V2> {
         BoardRef::Zone(zone) => zone.outline.first().and_then(|chain| chain.points.first().copied()),
         BoardRef::Point(point) => Some(point.pos),
         BoardRef::Group(_) => None,
-        BoardRef::Generator(generator) => Some(generator.pattern.origin),
+        BoardRef::Generator(generator) => Some(generator.position()),
     }
 }
 

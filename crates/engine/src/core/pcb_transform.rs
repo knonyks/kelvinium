@@ -675,6 +675,7 @@ pub fn rotate_item(item: &mut BoardItem, centre: V2, angle: EdaAngle, max_error:
             for chain in [&mut pattern.base_line, &mut pattern.base_line_coupled].into_iter().flatten() {
                 chain.rotate(angle, centre);
             }
+            generator.chains().for_each(|chain| chain.rotate(angle, centre));
         }
     }
 }
@@ -740,7 +741,9 @@ pub fn flip_footprint_child(footprint: &mut Footprint, child: Kiid, direction: F
 
 pub fn flip_generator(generator: &mut Generator, centre: V2, direction: FlipDirection, context: &FlipContext) {
     mirror(&mut generator.pattern.origin, centre, direction);
+    generator.chains().flat_map(|chain| &mut chain.points).for_each(|point| mirror(point, centre, direction));
     generator.layer = context.opposites.flip(generator.layer);
+    generator.stack.iter_mut().for_each(|stack| stack.end = context.opposites.flip(stack.end));
 }
 
 pub fn mirror_item(item: &mut BoardItem, centre: V2, direction: FlipDirection, context: &FlipContext) {

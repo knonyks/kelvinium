@@ -572,7 +572,7 @@ fn member_of_group(ctx: &mut PcbContext, vref: Option<&dyn VarRef<PcbExpr>>) {
     while let Some(current) = group {
         let name = match current.view(board) {
             ItemRef::PcbGroup(g) => g.name.as_str(),
-            ItemRef::TuningPattern(_) => "Tuning Pattern",
+            ItemRef::TuningPattern(generator) => generator.kind(),
             _ => "",
         };
         if wild_compare_string(&pattern, name, true) {

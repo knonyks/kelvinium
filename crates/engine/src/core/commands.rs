@@ -615,6 +615,12 @@ pub static COMMANDS: &[CommandDef] = &[
     super::pcb_generators::REGENERATE,
     super::pcb_generators::MOVE,
     super::pcb_generators::PLACE,
+    super::pcb_via_stack::PLACE,
+    super::pcb_via_stack::EDIT,
+    super::pcb_via_stack::MAKE,
+    super::pcb_via_stack::PRESETS,
+    super::pcb_via_stitch::PLACE,
+    super::pcb_via_stitch::EDIT,
     sync::UPDATE_FROM_SCHEMATIC,
     sync::IMPORT_NETLIST,
     sync::EXCHANGE_FOOTPRINTS,
@@ -840,6 +846,7 @@ fn item_delete(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
     for child in inside {
         super::pcb_footprint_children::delete(commit, child)?;
     }
+    super::pcb_via_stitch::exclude_deleted(commit, &board_ids)?;
     for run in commit.expand_groups(&board_ids)?.chunk_by(|a, b| a.0 == b.0) {
         let ids: Vec<Kiid> = run.iter().map(|(_, id)| *id).collect();
         commit.remove_present(run[0].0, &ids)?;
@@ -881,7 +888,7 @@ fn item_move(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
             }
         })?;
     }
-    Ok(())
+    super::pcb_via_stitch::follow_moved(commit, args.ids("ids"))
 }
 
 fn item_replace(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
@@ -929,5 +936,6 @@ pub(super) fn set_item_property(commit: &mut Commit, id: Kiid, field: Option<&st
     let target = item_properties::Target { id, field };
     let effects = item_properties::set_property(commit.design(), doc, &mut item, target, property, value)?;
     commit.replace(doc, holder, item)?;
-    item_effects::apply(commit, doc, holder, effects)
+    item_effects::apply(commit, doc, holder, effects)?;
+    if doc == DocId::Board { super::pcb_via_stitch::settings_changed(commit, holder) } else { Ok(()) }
 }

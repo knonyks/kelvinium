@@ -104,6 +104,8 @@ pub mod trigo;
 pub mod units;
 pub mod variants;
 pub mod zone;
+pub mod via_stack;
+pub mod via_stitch;
 pub mod zone_fill;
 pub mod zone_utils;
 pub mod zone_layer_overrides;

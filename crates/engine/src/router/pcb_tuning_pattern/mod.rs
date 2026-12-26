@@ -811,6 +811,12 @@ pub enum PatternEdit {
 }
 
 pub fn outline_hit_test(generator: &Generator, position: V2, accuracy: i32) -> bool {
+    if let Some(stitch) = &generator.stitch {
+        return stitch.poly_set().collide_point(position, accuracy, None, None);
+    }
+    if generator.stack.is_some() {
+        return false;
+    }
     PcbTuningPattern::new(generator).get_outline().collide_point(position, accuracy, None, None)
 }
 
