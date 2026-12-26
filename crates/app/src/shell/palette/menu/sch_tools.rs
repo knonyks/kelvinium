@@ -212,6 +212,10 @@ fn in_group(s: &State) -> bool {
     s.entered_group().is_some()
 }
 
+fn chains_idle(s: &State) -> bool {
+    crate::shell::sch_highlight::has_net_chains(s) && idle(s)
+}
+
 fn have_highlight_idle(s: &State) -> bool {
     s.sheets.as_ref().is_some_and(|sheets| !sheets.highlighted.is_empty()) && idle(s)
 }
@@ -475,6 +479,7 @@ pub(super) fn selection_tool_entries() -> Vec<Entry> {
     push(&mut e, Action("common.Interactive.groupLeave"), in_group, 1);
     push(&mut e, Action("eeschema.InteractiveDrawing.placeLinkedDesignBlock"), group_enter, 1);
     push(&mut e, Action("eeschema.InteractiveDrawing.saveToLinkedDesignBlock"), group_enter, 1);
+    push(&mut e, Action("eeschema.EditorControl.highlightNetChain"), chains_idle, 1);
     push(&mut e, Action("eeschema.EditorControl.clearHighlight"), have_highlight_idle, 1);
     push(&mut e, Separator, have_highlight_idle, 1);
     push(&mut e, Action("eeschema.InteractiveSelection.SelectConnection"), expandable_idle, 2);

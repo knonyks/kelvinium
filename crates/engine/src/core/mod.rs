@@ -153,6 +153,7 @@ mod pcb_array_options;
 mod pcb_pack;
 mod pcb_swap;
 mod pcb_specctra;
+mod pcb_net_chain;
 mod pcb_swap_nets;
 mod pcb_expand;
 mod pcb_sync_selection;

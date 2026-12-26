@@ -219,7 +219,7 @@ shell/scene_table.rs	file	1
 shell/scene_table.rs	whole design	1
 shell/scene_table/stage.rs	file	1
 shell/scene_table/stage.rs	whole design	1
-shell/sch_highlight.rs	whole design	3
+shell/sch_highlight.rs	whole design	4
 shell/search_pane.rs	whole design	1
 shell/settings_load.rs	settings	1
 shell/sheet_pin.rs	whole design	1

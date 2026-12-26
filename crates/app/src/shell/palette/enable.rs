@@ -198,6 +198,7 @@ pub fn disabled(s: &State, target: &Target) -> Option<&'static str> {
         Action::DrawCloseOutline if super::super::tools::draw_tool(s).is_some_and(|d| !d.can_close_outline()) => Some("Only the polygon, zone and rule area tools have an outline to close."),
         Action::DrawDimensionArrows if super::super::tools::draw_tool(s).is_some_and(|d| !d.has_arrows()) => Some("This dimension has no arrows to turn."),
         Action::DrawDeleteLastPoint if super::super::tools::draw_tool(s).is_some_and(|d| !d.can_undo_point()) => Some("This tool has no point to delete."),
+        Action::HighlightNetChain | Action::SelectNetChain | Action::SchHighlightNetChain if !crate::shell::sch_highlight::has_net_chains(s) => Some("This design has no net chains."),
         Action::HighlightNetSelection if s.shown_selection().is_empty() => Some("Select a pad, track, via or zone first."),
         Action::DiffFootprint if s.selected_footprint().is_none() => Some("Select a footprint first."),
         Action::BoardEdit(super::super::tools::edit_keys::Edit::AutoplaceFields) if s.ui.view == View::Schematic && s.shown_selection().is_empty() && s.ui.pointer.is_none() => Some("Select a symbol, sheet or label first."),

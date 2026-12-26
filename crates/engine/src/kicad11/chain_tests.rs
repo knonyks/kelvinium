@@ -56,7 +56,7 @@ fn net_chain_rules_report_what_kicad_11_reports() {
 
 #[test]
 fn net_chains_with_end_pads_are_measured_along_the_trunk_and_saved_whole() {
-    let (engine, found) = findings("chains-pads", |text| text);
+    let (mut engine, found) = findings("chains-pads", |text| text);
     let written = crate::pcb::write_board(engine.design().pcb());
     assert_eq!(written.matches("(terminal_pad").count(), 4, "{written}");
     let of = |code: &str| found.lines().filter(|line| line.starts_with(&format!("[{code}")) && line.contains("CLK_A")).map(str::to_owned).collect::<Vec<_>>();
@@ -66,6 +66,20 @@ fn net_chains_with_end_pads_are_measured_along_the_trunk_and_saved_whole() {
         "{found}"
     );
     assert!(found.contains("(rule 'len' max length 50.0000 mm; actual 63.1600 mm)"), "{found}");
+
+    let pad = |engine: &Engine, net: &str| {
+        let board = engine.design().pcb();
+        board.footprints.iter().flat_map(|footprint| &footprint.pads).find(|pad| board.nets[pad.net as usize] == net).expect("a pad").uuid
+    };
+    let ends = |engine: &Engine| engine.design().pcb().legacy.net_chains.iter().find(|chain| chain.name == "/bus/C").expect("the chain").pads;
+    let end = pad(&engine, "C_1");
+    let set = |end: &str| Call { command: "board.set_terminal_pad".to_owned(), args: json!({ "pad": pad(&engine, "C_1").to_string(), "end": end }) };
+    let (first, second) = (set("a"), set("b"));
+    engine.apply_batch(&[first]).expect("the end is set");
+    assert_eq!(ends(&engine), [Some(end), None]);
+    assert!(engine.apply_batch(&[second]).is_err());
+    engine.undo();
+    assert_eq!(ends(&engine), [None, None]);
 }
 
 #[test]

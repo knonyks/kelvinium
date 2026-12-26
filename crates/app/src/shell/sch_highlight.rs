@@ -3,13 +3,32 @@
 use kelvin_engine::sch::common::unescape_string;
 use serde_json::json;
 
-use super::{SHEET, State, net_navigator};
+use super::{SHEET, State, View, net_navigator};
 
 const HIT_SLOP_POINTS: f64 = 4.0;
 
 pub fn highlight_net_under_pointer(s: &mut State) {
     let Some(point) = s.ui.pointer else { return };
     highlight_net_at(s, point);
+}
+
+pub fn has_net_chains(s: &State) -> bool {
+    if s.ui.view != View::Schematic {
+        return s.board().is_some_and(|board| !board.legacy.net_chains.is_empty());
+    }
+    s.engine.as_ref().and_then(|engine| engine.design().schematic.as_ref()).is_some_and(|schematic| schematic.screens.iter().any(|file| !file.screen.net_chains.chains.is_empty()))
+}
+
+pub fn highlight_net_chain_under_pointer(s: &mut State) {
+    let Some(name) = s.ui.pointer.and_then(|point| connection_name_at(s, point)) else { return };
+    let chains = s.engine.as_ref().and_then(|engine| engine.query("schematic.net_chains", &json!({})).ok()).unwrap_or_default();
+    let nets = |chain: &serde_json::Value| -> Vec<String> { chain["nets"].as_array().into_iter().flatten().filter_map(|net| net.as_str().map(str::to_owned)).collect() };
+    let chain = chains["chains"].as_array().into_iter().flatten().map(nets).find(|nets| nets.contains(&name));
+    set_connection(s, name.clone());
+    let (Some(chain), Some(sheets), Some(schematic)) = (chain, s.sheets.as_mut(), s.engine.as_ref().and_then(|engine| engine.design().schematic.as_ref())) else { return };
+    sheets.chain = chain;
+    sheets.highlight(schematic, name);
+    s.rebuild_sheet();
 }
 
 pub fn highlight_net_at(s: &mut State, point: [f32; 2]) {
@@ -46,6 +65,7 @@ pub fn set_connection(s: &mut State, name: String) {
     } else {
         sheets.bus_members = !sheets.bus_members;
     }
+    sheets.chain.clear();
     sheets.highlight(schematic, name);
     s.rebuild_sheet();
     let unescaped = unescape_string(name_of(s));

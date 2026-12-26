@@ -199,18 +199,13 @@ impl State {
     pub fn highlight_net_selection(&mut self) {
         let Some(pcb) = &self.pcb else { return };
         let nets = pcb.selection_nets(pcb.board(), &self.selected);
-        match nets.first() {
-            Some(&net) => {
-                self.set_net(Some(net));
-                self.also_nets = nets.iter().copied().skip(1).collect();
-                self.emphasize();
+        if nets.is_empty() {
+            if let Some(point) = self.ui.pointer {
+                self.pick_net_at(point, false);
             }
-            None => {
-                if let Some(point) = self.ui.pointer {
-                    self.pick_net_at(point, false);
-                }
-            }
+            return;
         }
+        self.show_nets(&nets.into_iter().collect::<Vec<_>>());
     }
 
     pub fn highlight_net_under_pointer(&mut self) {
@@ -223,12 +218,56 @@ impl State {
         self.pick_net_at(point, true);
     }
 
-    fn pick_net_at(&mut self, point: [f32; 2], toggle: bool) {
-        let Some(pcb) = &self.pcb else { return };
+    pub fn highlight_net_chain(&mut self) {
+        let picked = self.pcb.as_ref().and_then(|pcb| pcb.selection_nets(pcb.board(), &self.selected).first().copied());
+        let under = picked.or_else(|| self.net_at(self.ui.pointer?));
+        let nets = self.chain_of(under);
+        if self.shows_all(&nets) {
+            self.set_net(None);
+        } else {
+            self.show_nets(&nets);
+        }
+    }
+
+    fn chain_of(&self, net: Option<i32>) -> Vec<i32> {
+        let found = self.pcb.as_ref().zip(net).and_then(|(pcb, net)| Some(pcb.board().chain_nets(&pcb.board().net_chain(net)?.name)));
+        found.unwrap_or_default()
+    }
+
+    fn shows_all(&self, nets: &[i32]) -> bool {
+        self.net.into_iter().chain(self.also_nets.iter().copied()).eq(nets.iter().copied())
+    }
+
+    fn show_nets(&mut self, nets: &[i32]) {
+        let Some((&first, rest)) = nets.split_first() else { return };
+        self.set_net(Some(first));
+        self.also_nets = rest.to_vec();
+        self.emphasize();
+    }
+
+    fn net_at(&self, point: [f32; 2]) -> Option<i32> {
+        let pcb = self.pcb.as_ref()?;
         let canvas = &self.canvases[BOARD];
         let slop = (HIT_SLOP_POINTS / canvas.points_per_nm).round() as i32;
-        let net = pcb.net_at(&canvas.scene, pcb.board(), world(canvas, point), slop);
-        self.set_net(if toggle && net == self.net { None } else { net });
+        pcb.net_at(&canvas.scene, pcb.board(), world(canvas, point), slop)
+    }
+
+    fn pick_net_at(&mut self, point: [f32; 2], toggle: bool) {
+        if self.pcb.is_none() {
+            return;
+        }
+        let net = self.net_at(point);
+        if !toggle || self.net.is_none() {
+            return self.set_net(net);
+        }
+        let chain = self.chain_of(net);
+        if self.shows_all(&chain) {
+            self.set_net(None);
+        } else if net == self.net && chain.len() > 1 {
+            self.show_nets(&chain);
+        } else {
+            self.set_net(if net == self.net { None } else { net });
+        }
     }
 
     pub fn travel_to_net(&mut self, code: i32) {

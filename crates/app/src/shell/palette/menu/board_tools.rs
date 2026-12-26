@@ -349,6 +349,7 @@ fn net_entries() -> Vec<Entry> {
     push(&mut e, Action("pcbnew.EditorControl.hideNet"), always, -1);
     push(&mut e, Separator, always, -1);
     push(&mut e, Action("pcbnew.EditorControl.highlightNetSelection"), always, -1);
+    push(&mut e, Action("pcbnew.EditorControl.highlightNetChain"), crate::shell::sch_highlight::has_net_chains, -1);
     push(&mut e, Action("pcbnew.EditorControl.clearHighlight"), always, -1);
     e
 }

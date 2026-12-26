@@ -140,3 +140,21 @@ fn a_part_carried_onto_a_turned_local_grid_turns_with_it_and_lands_on_its_points
     assert_eq!(moved.pos, centre + V2::new(1_732_051, -1_000_000));
     assert_eq!(depth(&s), start + 1);
 }
+
+#[test]
+fn a_net_chain_is_selected_and_highlighted_as_a_whole() {
+    let mut s = crate::shell::test_support::opened(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/tests/data/kicad11/net_chains/net_chains.kicad_pcb"));
+    s.ui.view = View::Board;
+    let board = s.board().unwrap();
+    let chain = board.legacy.net_chains[0].clone();
+    let nets = board.chain_nets(&chain.name);
+    let on_chain: HashSet<Kiid> = board.tracks.iter().filter(|track| nets.contains(&track.net())).map(|track| track.uuid()).collect();
+    assert!(nets.len() > 1 && on_chain.len() > 1);
+    s.set_selection(on_chain.iter().take(1).copied().collect());
+    s.run(Action::HighlightNetChain);
+    assert_eq!(s.net.into_iter().chain(s.also_nets.iter().copied()).collect::<Vec<_>>(), nets);
+    s.run(Action::SelectNetChain);
+    assert!(on_chain.is_subset(&s.selected));
+    s.run(Action::HighlightNetChain);
+    assert_eq!(s.net, None);
+}

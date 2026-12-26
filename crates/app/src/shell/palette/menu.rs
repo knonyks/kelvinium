@@ -129,14 +129,20 @@ fn router_menu() -> Vec<Entry> {
 }
 
 fn select_entries() -> Vec<Entry> {
-    SELECT_MENU.iter().map(|name| Entry { kind: if name.is_empty() { Kind::Separator } else { Kind::Action(name) }, condition: always, order: -1 }).collect()
+    let entry = |name: &'static str| Entry {
+        kind: if name.is_empty() { Kind::Separator } else { Kind::Action(name) },
+        condition: if name.ends_with("NetChain") { crate::shell::sch_highlight::has_net_chains } else { always },
+        order: -1,
+    };
+    SELECT_MENU.into_iter().map(entry).collect()
 }
 
-const SELECT_MENU: [&str; 8] = [
+const SELECT_MENU: [&str; 9] = [
     "pcbnew.InteractiveSelection.FilterSelection",
     "",
     "pcbnew.InteractiveSelection.SelectConnection",
     "pcbnew.InteractiveSelection.SelectNet",
+    "pcbnew.InteractiveSelection.SelectNetChain",
     "pcbnew.InteractiveSelection.SelectSameSheet",
     "pcbnew.InteractiveSelection.SelectOnSchematic",
     "pcbnew.InteractiveSelection.SelectUnconnected",

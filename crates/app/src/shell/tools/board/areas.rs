@@ -120,7 +120,7 @@ fn zone_taken(area: &Area, outline: &[LineChain], seen: impl Fn(V2) -> V2, bound
     }
 }
 
-pub fn net_items(s: &State) -> Vec<Kiid> {
+pub fn net_items(s: &State, chain: bool) -> Vec<Kiid> {
     let Some(board) = s.board() else { return Vec::new() };
     let mut nets: HashSet<i32> = HashSet::new();
     let mut each = |item: ItemId| {
@@ -135,6 +135,10 @@ pub fn net_items(s: &State) -> Vec<Kiid> {
     (0..board.drawings.len() as u32).for_each(|i| each(ItemId::Drawing(i)));
     for (f, fp) in board.footprints.iter().enumerate() {
         (0..fp.pads.len() as u32).for_each(|p| each(ItemId::Pad { footprint: f as u32, pad: p }));
+    }
+    if chain {
+        let chains: Vec<i32> = nets.iter().filter_map(|&net| board.net_chain(net)).flat_map(|chain| board.chain_nets(&chain.name)).collect();
+        nets.extend(chains);
     }
     items_on_nets(s, &nets)
 }

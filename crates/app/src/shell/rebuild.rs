@@ -380,6 +380,7 @@ pub(super) fn fresh_sheets(old: &mut Sheets, schematic: &kelvin_engine::sch::hie
     fresh.markers = std::mem::take(&mut old.markers);
     fresh.status_text = old.status_text.take();
     fresh.bus_members = old.bus_members;
+    fresh.chain = std::mem::take(&mut old.chain);
     fresh.views = std::mem::take(&mut old.views);
     fresh.pixels_per_point = old.pixels_per_point;
     fresh.highlight(schematic, std::mem::take(&mut old.highlighted));

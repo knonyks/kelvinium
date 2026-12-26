@@ -90,6 +90,7 @@ pub struct Sheets {
     pub highlighted: String,
     pub status_text: Option<String>,
     pub bus_members: bool,
+    pub chain: Vec<String>,
     highlights: Vec<NetHighlight>,
     pub op_values: HashMap<String, f64>,
     operating: Vec<OperatingOverlay>,
@@ -147,6 +148,7 @@ impl Sheets {
             highlighted: String::new(),
             status_text: None,
             bus_members: false,
+            chain: Vec::new(),
             highlights: Vec::new(),
             op_values: HashMap::new(),
             operating: Vec::new(),
@@ -226,6 +228,7 @@ impl Sheets {
             highlighted: String::new(),
             status_text: None,
             bus_members: false,
+            chain: Vec::new(),
             highlights: only(&self.highlights, self.current),
             op_values: HashMap::new(),
             operating: only(&self.operating, self.current),
@@ -352,7 +355,16 @@ impl Sheets {
     }
 
     pub fn highlight(&mut self, schematic: &Schematic, connection: String) {
-        self.highlights = if connection.is_empty() { Vec::new() } else { net_highlights(schematic, &self.settings, &connection, self.bus_members) };
+        if !self.chain.contains(&connection) {
+            self.chain.clear();
+        }
+        self.highlights = if connection.is_empty() {
+            Vec::new()
+        } else if !self.chain.is_empty() {
+            nets_highlights(schematic, &self.settings, &self.chain)
+        } else {
+            net_highlights(schematic, &self.settings, &connection, self.bus_members)
+        };
         self.highlighted = connection;
     }
 

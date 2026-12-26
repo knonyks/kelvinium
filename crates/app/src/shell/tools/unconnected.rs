@@ -43,7 +43,7 @@ pub fn deselect_net(s: &mut State) {
     {
         select::select_point(s, point, select::Modifiers::default());
     }
-    let ids = board::net_items(s);
+    let ids = board::net_items(s, false);
     let mut selection = std::collections::HashSet::clone(&s.selected);
     selection.retain(|id| !ids.contains(id));
     s.set_selection(selection);

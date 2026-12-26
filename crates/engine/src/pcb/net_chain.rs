@@ -33,8 +33,12 @@ impl Board {
         self.net_chain(net).is_some_and(|found| found.name == chain)
     }
 
+    pub fn chain_nets(&self, chain: &str) -> Vec<i32> {
+        (0..self.nets.len() as i32).filter(|&net| self.in_net_chain(net, chain)).collect()
+    }
+
     pub(crate) fn chain_bridges(&self, chain: &str) -> Vec<Vec<Bridge>> {
-        let nets: Vec<i32> = (0..self.nets.len() as i32).filter(|&net| self.in_net_chain(net, chain)).collect();
+        let nets = self.chain_nets(chain);
         let of_footprint = |(footprint, data): (u32, &super::shared::Shared<super::footprint::Footprint>)| {
             let pads: Vec<(u32, i32, V2)> = (0..).zip(&data.pads).filter(|(_, pad)| nets.contains(&pad.net)).map(|(index, pad)| (index, pad.net, pad.pos)).collect();
             let ends = pads.iter().enumerate().flat_map(|(first, a)| pads[first + 1..].iter().map(move |b| (a, b)));

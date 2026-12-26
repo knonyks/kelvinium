@@ -719,3 +719,4 @@ board.place_via_stack	reach an inner layer with laser drilled holes on top of ea
 board.edit_via_stack	make a laser hole column deeper|switch HDI holes from aligned to staggered
 board.make_via_stack	group laser drilled holes into one column|treat existing HDI holes as one object
 via_stack_presets.set	define reusable HDI hole columns for the project
+board.set_terminal_pad	choose where the length check of a clock through series resistors starts|set the end pad of a signal path

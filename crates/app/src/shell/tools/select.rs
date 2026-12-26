@@ -709,7 +709,7 @@ pub fn is_clockwise(points: &[V2]) -> bool {
     -0.5 * edges(points).map(|(i, j)| (f64::from(j.x) + f64::from(i.x)) * (f64::from(j.y) - f64::from(i.y))).sum::<f64>() > 0.0
 }
 
-pub fn select_net(s: &mut State) {
+pub fn select_net(s: &mut State, chain: bool) {
     if s.ui.view != View::Board {
         return;
     }
@@ -718,7 +718,7 @@ pub fn select_net(s: &mut State) {
     {
         select_point(s, point, Modifiers::default());
     }
-    let ids = board::net_items(s);
+    let ids = board::net_items(s, chain);
     let mut selection = HashSet::clone(&s.selected);
     selection.extend(ids);
     s.set_selection(selection);
