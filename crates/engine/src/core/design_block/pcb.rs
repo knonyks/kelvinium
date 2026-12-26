@@ -2,7 +2,6 @@
 // pcbnew/tools/pcb_control.cpp (AppendDesignBlock, AppendBoard, placeBoardItems), with the uuid reset of an appending
 // read (PCB_IO_KICAD_SEXPR_PARSER::CurStrToKIID with m_appendToExisting).
 
-use crate::kicad11::unplaceable;
 use crate::core::Effect;
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
@@ -354,9 +353,6 @@ pub(super) fn place(commit: &mut Commit, block: &DesignBlock, placement: &Placem
     let file = layout_file(block)?;
     commit.design().loaded_board()?;
     let loaded = read_layout(file)?;
-    if let Some(message) = unplaceable(&loaded.unread(), "this design block") {
-        return Err(CommandError::Refused(message));
-    }
     let items = appended_items(commit, &loaded)?;
     let grouped: BTreeSet<Kiid> = items.iter().filter_map(BoardItem::members).flatten().copied().collect();
     let selection: Vec<Kiid> = items.iter().map(|item| item.as_ref().uuid()).filter(|id| !grouped.contains(id)).collect();

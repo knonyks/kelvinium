@@ -1,4 +1,3 @@
-use crate::pcb::layer::{EDGE_CUTS, Lset, PcbLayerId};
 use crate::sexpr::{List, Node};
 
 use super::view::{self, Kind};
@@ -23,21 +22,14 @@ pub enum Gap {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Output<'a> {
-    Plot(&'a [PcbLayerId]),
+pub enum Output {
     Fabrication,
-    Model3d,
-    DrillFiles,
-    DrillMap,
-    BoardOutline,
     SchematicPlot,
-    Statistics,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Unseen {
     pub gap: Gap,
-    pub layer: Option<String>,
     pub place: String,
     pub count: usize,
 }
@@ -61,55 +53,24 @@ impl Gap {
         }
     }
 
-    fn is_drawn(self) -> bool {
-        false
-    }
-
     fn matters_to_checks(self) -> bool {
-        self.is_drawn() || matches!(self, Gap::NetChain | Gap::PinMap)
+        matches!(self, Gap::NetChain | Gap::PinMap)
     }
 }
 
 impl Unseen {
-    fn on_any(&self, layers: Lset) -> bool {
-        match self.layer.as_deref().and_then(PcbLayerId::name_to_layer) {
-            Some(layer) => layers.contains(layer),
-            None => true,
-        }
-    }
-
-    fn is_on_copper_or_edge(&self) -> bool {
-        self.layer.as_deref().and_then(PcbLayerId::name_to_layer).is_none_or(|layer| layer.is_copper() || layer == EDGE_CUTS)
-    }
-
-    fn is_on_board_body(&self) -> bool {
-        self.layer
-            .as_deref()
-            .and_then(PcbLayerId::name_to_layer)
-            .is_none_or(|layer| layer.is_copper() || layer == EDGE_CUTS || layer.name().ends_with(".Mask") || layer.name().ends_with(".Silkscreen"))
-    }
-
     pub fn changes(&self, output: Output) -> bool {
-        let gap = self.gap;
-        match output {
-            Output::Plot(layers) => gap.is_drawn() && self.on_any(Lset::of(layers)),
-            Output::Fabrication => gap.is_drawn() || gap == Gap::DrillTolerance,
-            Output::Model3d => gap.is_drawn() && self.is_on_board_body(),
-            Output::DrillFiles => false,
-            Output::DrillMap => gap.is_drawn() && self.on_any(Lset::of(&[EDGE_CUTS])),
-            Output::BoardOutline => gap.is_drawn() && self.on_any(Lset::of(&[EDGE_CUTS])),
-            Output::SchematicPlot => gap == Gap::Image,
-            Output::Statistics => gap.is_drawn() && self.on_any(Lset::of(&[EDGE_CUTS])),
-        }
+        self.gap
+            == match output {
+                Output::Fabrication => Gap::DrillTolerance,
+                Output::SchematicPlot => Gap::Image,
+            }
     }
 }
 
 fn describe<'a>(items: impl Iterator<Item = &'a Unseen>) -> String {
     let parts: Vec<String> = items
-        .map(|item| {
-            let layer = item.layer.as_ref().map(|layer| format!(" on {layer}")).unwrap_or_default();
-            format!("{}{layer} ({} {})", item.gap.label(), item.count, item.place)
-        })
+        .map(|item| format!("{} ({} {})", item.gap.label(), item.count, item.place))
         .collect();
     parts.join("; ")
 }
@@ -125,30 +86,6 @@ pub fn refusal(unseen: &[Unseen], output: Output) -> Option<String> {
     })
 }
 
-pub fn unplaceable(unseen: &[Unseen], what: &str) -> Option<String> {
-    let drawn: Vec<&Unseen> = unseen.iter().filter(|item| item.gap.is_drawn()).collect();
-    (!drawn.is_empty()).then(|| format!("Kelvin cannot add {what}: it does not read these items of the KiCad 11 file, so they would be missing: {}. Add it in KiCad 11.", describe(drawn.into_iter())))
-}
-
-fn describe_any<'a>(items: impl Iterator<Item = &'a Unseen>) -> Option<String> {
-    let mut items = items.peekable();
-    items.peek().is_some().then(|| describe(items))
-}
-
-pub fn blocks_fill(unseen: &[Unseen], layers: Lset) -> Option<String> {
-    describe_any(unseen.iter().filter(|item| item.gap.is_drawn() && item.on_any(layers.or(Lset::of(&[EDGE_CUTS])))))
-}
-
-pub fn blocks_route(unseen: &[Unseen]) -> Option<String> {
-    let in_the_way = describe_any(unseen.iter().filter(|item| item.gap.is_drawn() && item.is_on_copper_or_edge()))?;
-    Some(format!("Kelvin cannot route this board: it does not read these items of the KiCad 11 file, so a track could cross them: {}. Route it in KiCad 11.", in_the_way))
-}
-
-pub fn incomplete_copper(unseen: &[Unseen]) -> Option<String> {
-    let missing = describe_any(unseen.iter().filter(|item| item.gap.is_drawn() && item.is_on_copper_or_edge()))?;
-    Some(format!("This result is incomplete: Kelvin does not read these items of the KiCad 11 file, so they are missing from it: {}.", missing))
-}
-
 pub fn incomplete_check(unseen: &[Unseen]) -> Option<String> {
     let relevant: Vec<&Unseen> = unseen.iter().filter(|item| item.gap.matters_to_checks()).collect();
     (!relevant.is_empty()).then(|| format!("This check is incomplete: Kelvin does not read these items of the KiCad 11 file, so it did not check them: {}. Run the check in KiCad 11 too.", describe(relevant.into_iter())))
@@ -162,32 +99,29 @@ pub(super) fn collect(root: &List, kind: Kind, version: i32) -> Vec<Unseen> {
         Kind::Schematic => "on the sheet",
         Kind::SymbolLib => "in the library",
     };
-    walk(root, "", kind, version, None, whole, &mut found);
+    walk(root, "", kind, version, whole, &mut found);
     found
 }
 
-fn walk(list: &List, parent: &str, kind: Kind, version: i32, layer: Option<&str>, place: &str, found: &mut Vec<Unseen>) {
+fn walk(list: &List, parent: &str, kind: Kind, version: i32, place: &str, found: &mut Vec<Unseen>) {
     let name = list.name();
-    let own = list.child("layer").or_else(|| list.child("layers")).map(|layers| layers.args().iter().filter_map(Node::as_atom).map(|atom| atom.raw).collect::<Vec<_>>().join(", "));
-    let layer = own.as_deref().or(layer);
     let named = named_place(list);
     let place = named.as_deref().unwrap_or(place);
     if let Some(gap) = gap_of(list, parent, kind, version) {
-        add(found, gap, layer, place);
+        add(found, gap, place);
     }
     for node in &list.items {
         match node {
-            Node::List(child) => walk(child, name, kind, version, layer, place, found),
+            Node::List(child) => walk(child, name, kind, version, place, found),
             Node::Atom(_) => {}
         }
     }
 }
 
-fn add(found: &mut Vec<Unseen>, gap: Gap, layer: Option<&str>, place: &str) {
-    let layer = layer.filter(|_| gap.is_drawn()).map(str::to_owned);
-    match found.iter_mut().find(|item| item.gap == gap && item.layer == layer && item.place == place) {
+fn add(found: &mut Vec<Unseen>, gap: Gap, place: &str) {
+    match found.iter_mut().find(|item| item.gap == gap && item.place == place) {
         Some(item) => item.count += 1,
-        None => found.push(Unseen { gap, layer, place: place.to_owned(), count: 1 }),
+        None => found.push(Unseen { gap, place: place.to_owned(), count: 1 }),
     }
 }
 

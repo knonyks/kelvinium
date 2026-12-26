@@ -32,7 +32,7 @@ use crate::pcb::drc::inspection::Inspector;
 use crate::pcb::drc::interactive_courtyard_clearance::interactive_courtyard_conflicts;
 use crate::pcb::layer::{F_CU, PcbLayerId};
 use crate::pcb::zone::Zone;
-use crate::pcb::zone_fill::{FillReport, kept_zone_warning};
+use crate::pcb::zone_fill::{FillReport, refused_zone_warning};
 use crate::pcb::drc::job::{BoardSettings, DrcBoard, board_drawing_sheet, schematic_netlist};
 use crate::pcb::drc::marker_list::{DrcLists, DrcMarkers, drc_lists};
 use crate::pcb::drc::phase::phase;
@@ -745,7 +745,7 @@ fn zone_fill_json(filled: &Board, report: &FillReport) -> Value {
         "footprint_zones_as_filled": footprint_zones,
     });
     if !complete {
-        let mut warnings: Vec<String> = report.refused.iter().map(|&zone| kept_zone_warning(filled, zone)).collect();
+        let mut warnings: Vec<String> = report.refused.iter().map(|&zone| refused_zone_warning(zone)).collect();
         if !report.refill_converged {
             warnings.push("The zone refill did not converge: some fills may still be stale.".to_string());
         }

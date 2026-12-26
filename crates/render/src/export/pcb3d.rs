@@ -288,7 +288,6 @@ fn frame(board: &Board) -> Box2I {
 }
 
 pub fn pcb3d(input: &Input, options: &Options, reporter: &mut Reporter) -> Result<(Vec<u8>, Pcb3dSummary), ExportError> {
-    super::refuse_unread(input)?;
     let mut summary = Pcb3dSummary::default();
     let mut cache = model_cache(input);
     let shown = with_bodies_as_models(input.board);

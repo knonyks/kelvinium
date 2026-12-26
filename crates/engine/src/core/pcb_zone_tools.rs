@@ -426,7 +426,7 @@ fn fill_indices(commit: &mut Commit, indices: &[u32]) -> Result<(), CommandError
             listed.clear();
             commit.output(json!({ "warnings": ["Zone refill did not converge. Check the zone settings before saving."] }));
         }
-        report_refused(commit, &filled, &report);
+        report_refused(commit, &report);
     }
     commit.output(json!({ "filled": listed }));
     Ok(())

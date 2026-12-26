@@ -16,7 +16,7 @@ use crate::pcb::board::Board;
 use crate::pcb::connectivity::{build_connectivity, ConnectivityData};
 use crate::pcb::drc::job::refill_warning;
 use crate::pcb::design_settings::BoardDesignSettings;
-use crate::pcb::zone_fill::{fill_board_zones, kept_zone_warning, MAX_REFILL_ITERATIONS};
+use crate::pcb::zone_fill::{fill_board_zones, refused_zone_warning, MAX_REFILL_ITERATIONS};
 use crate::project::project_file::ProjectFile;
 use crate::plot::PlotFormat;
 
@@ -68,7 +68,7 @@ pub(crate) fn fill_all_zones(board: &mut Board, path: &Path, reporter: &mut Repo
         reporter.report(refill_warning(MAX_REFILL_ITERATIONS), Severity::Warning);
     }
     for zone in report.refused {
-        reporter.report(kept_zone_warning(board, zone), Severity::Warning);
+        reporter.report(refused_zone_warning(zone), Severity::Warning);
     }
     Ok(build_connectivity(board))
 }
@@ -131,9 +131,6 @@ pub fn ensure_path_exists(path: &Path, path_to_file: bool) -> bool {
 
 fn job_export_drill(job: &ExportPcbDrill, reporter: &mut Reporter) -> i32 {
     let Some((board, board_file)) = get_board_in(job.base.board_cache.as_ref(), &job.filename, reporter) else { return ERR_INVALID_INPUT_FILE };
-    if job.generate_map && refused(&board.unread(), Output::DrillMap, reporter) {
-        return ERR_INVALID_OUTPUT_CONFLICT;
-    }
     let board = DropLater::new(board);
     let out_path = full_output_path(&job.base);
     if !ensure_path_exists(&out_path, false) {
@@ -234,9 +231,6 @@ fn job_export_ipcd356(job: &ExportPcbIpcd356, do_not_export_unconnected_pads: bo
 
 fn job_export_gencad(job: &ExportPcbGencad, reporter: &mut Reporter) -> i32 {
     let Some((board, board_file)) = get_board_in(job.base.board_cache.as_ref(), &job.filename, reporter) else { return ERR_INVALID_INPUT_FILE };
-    if refused(&board.unread(), Output::BoardOutline, reporter) {
-        return ERR_INVALID_OUTPUT_CONFLICT;
-    }
     let mut board = DropLater::new(board);
     let connectivity = build_connectivity(&mut board);
     let options = GencadOptions {
@@ -408,9 +402,6 @@ fn default_netclass_clearance(board_file: &BoardFile) -> i32 {
 fn job_export_stats(job: &ExportPcbStats, reporter: &mut Reporter) -> i32 {
     let Some((board, board_file)) = get_board_in(job.base.board_cache.as_ref(), &job.filename, reporter) else { return ERR_INVALID_INPUT_FILE };
     let board = DropLater::new(board);
-    if refused(&board.unread(), Output::Statistics, reporter) {
-        return ERR_INVALID_OUTPUT_CONFLICT;
-    }
     let options = BoardStatisticsOptions {
         exclude_footprints_without_pads: job.exclude_footprints_without_pads,
         subtract_holes_from_board_area: job.subtract_holes_from_board_area,

@@ -4,14 +4,14 @@ use crate::core::{Call, Engine};
 use crate::core::checks::{DrcInput, erc_input, erc_report_file};
 use crate::jobs::{ExportPcbGerbers, ExportPcbIpc2581, ExportPcbIpcd356, ExportPcbOdb, ExportPcbStats, Job, JobBase, OdbCompression};
 use crate::pcb::drc::provider::RunOptions;
-use crate::pcb::layer::{B_CU, F_CU};
+use crate::pcb::layer::F_CU;
 use crate::sch::erc::describe::Units;
 
 use super::{Output, refusal};
 
 const HIDDEN: &str = "22222222-2222-2222-2222-222222222222";
 
-fn board_with_a_drill_map() -> String {
+fn board_with_hidden_items() -> String {
     format!(
         r#"(kicad_pcb (version 20261031) (generator "pcbnew") (generator_version "11.0")
 (general (thickness 1.6)) (paper "A4")
@@ -19,7 +19,8 @@ fn board_with_a_drill_map() -> String {
 (setup (pad_to_mask_clearance 0))
 (gr_line (start 0 0) (end 10 0) (stroke (width 0.1) (type solid)) (layer "F.Cu") (uuid "11111111-1111-1111-1111-111111111111"))
 (gr_line (start 0 5) (end 10 5) (stroke (width 0.1) (type solid)) (layer "F.Cu") (uuid "33333333-3333-3333-3333-333333333333"))
-(drill_map (uuid "{HIDDEN}") (layer "F.Cu") (offset 0 0) (size 1))
+(generated (uuid "{HIDDEN}") (type via_stitching))
+(net_chains (net_chain "N"))
 (group "G" (uuid "44444444-4444-4444-4444-444444444444") (members "11111111-1111-1111-1111-111111111111" "{HIDDEN}"))
 )
 "#
@@ -33,36 +34,10 @@ pub(super) fn folder(name: &str) -> PathBuf {
 }
 
 #[test]
-fn a_hidden_copper_item_blocks_that_layers_outputs_only() {
-    let board = crate::pcb::parse_board(&board_with_a_drill_map()).expect("the view parses");
-    let found = &board.unread();
-    let front = refusal(found, Output::Plot(&[F_CU])).expect("the front copper plot lacks the drill map");
-    assert!(front.contains("drill charts and drill maps on F.Cu (1 on the board)"), "{front}");
-    assert!(refusal(found, Output::Fabrication).is_some());
-    assert_eq!(refusal(found, Output::Plot(&[B_CU])), None);
-    assert_eq!(refusal(found, Output::DrillFiles), None);
-}
-
-#[test]
-fn the_gerber_job_writes_no_file_for_a_board_it_cannot_draw() {
-    let dir = folder("gerber");
-    let file = dir.join("b.kicad_pcb");
-    std::fs::write(&file, board_with_a_drill_map()).expect("the board is written");
-    let mut job = ExportPcbGerbers::default();
-    job.plot.filename = file.to_string_lossy().into_owned();
-    job.base.output_path = format!("{}/", dir.join("out").display());
-    let outcome = crate::pcb::plot::jobs::run(&Job::ExportPcbGerbers(job)).expect("a plot job");
-    let written = std::fs::read_dir(dir.join("out")).map_or(0, Iterator::count);
-    std::fs::remove_dir_all(&dir).ok();
-    assert_ne!(outcome.code, 0);
-    assert_eq!(written, 0, "{:?}", outcome.reporter.messages);
-}
-
-#[test]
 fn a_drc_report_of_a_board_with_hidden_items_is_never_clean() {
     let dir = folder("drc");
     let file = dir.join("b.kicad_pcb");
-    std::fs::write(&file, board_with_a_drill_map()).expect("the board is written");
+    std::fs::write(&file, board_with_hidden_items()).expect("the board is written");
     let engine = Engine::open(&file).expect("the board opens");
     let options = RunOptions { units: crate::libeval::units::EdaUnits::Mm, report_all_track_errors: false, test_footprints: false };
     let report = DrcInput::new(&engine).expect("a board").report(options, crate::jobs::RPT_SEVERITY_ERROR, false, None).expect("a report");
@@ -93,7 +68,7 @@ fn an_erc_report_names_what_the_schematic_hides() {
 
 #[test]
 fn a_group_keeps_its_hidden_member_when_its_members_change() {
-    let mut board = crate::pcb::parse_board(&board_with_a_drill_map()).expect("the view parses");
+    let mut board = crate::pcb::parse_board(&board_with_hidden_items()).expect("the view parses");
     let second = board.drawings.iter().map(|drawing| drawing.uuid()).nth(1).expect("two lines");
     board.groups[0].members.push(second);
     let written = crate::pcb::write_board(&board);
@@ -161,48 +136,6 @@ fn a_footprint_with_copper_thieving_is_not_added_to_a_kicad_10_board() {
     let refused = format!("{refused:?}");
     assert!(refused.contains("KiCad 10 has no copper thieving fill"), "{refused}");
     assert_eq!(footprints, 0);
-}
-
-#[test]
-fn a_refill_keeps_the_saved_fill_of_a_zone_with_unread_copper_on_its_layer() {
-    let zone = |layer: &str, uuid: &str| {
-        format!(
-            "(zone (net \"GND\") (layer \"{layer}\") (uuid \"{uuid}\") (hatch edge 0.5) (connect_pads (clearance 0.5)) (min_thickness 0.25) (fill yes (thermal_gap 0.5) (thermal_bridge_width 0.5))\n(polygon (pts (xy 0 0) (xy 20 0) (xy 20 20) (xy 0 20)))\n(filled_polygon (layer \"{layer}\") (pts (xy 1 1) (xy 2 1) (xy 2 2))))\n"
-        )
-    };
-    let front = "88888888-8888-8888-8888-888888888888";
-    let back = "99999999-9999-9999-9999-999999999999";
-    let edge = "(gr_rect (start -1 -1) (end 21 21) (stroke (width 0.1) (type solid)) (fill no) (layer \"Edge.Cuts\") (uuid \"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\"))\n";
-    let source = board_with_a_drill_map().replace("(group \"G\"", &format!("{edge}{}{}(group \"G\"", zone("F.Cu", front), zone("B.Cu", back)));
-    let dir = folder("fill");
-    let file = dir.join("b.kicad_pcb");
-    std::fs::write(&file, &source).expect("the board is written");
-    let mut board = crate::pcb::parse_board(&source).expect("the view parses");
-    let saved = board.zones[0].clone();
-    let other = board.zones[1].clone();
-    let report = crate::pcb::zone_fill::fill_board_zones(&mut board, &file);
-    std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(report.refused.iter().map(ToString::to_string).collect::<Vec<_>>(), [front]);
-    assert_eq!(board.zones[0], saved);
-    assert_ne!(board.zones[1], other);
-    let said = crate::pcb::zone_fill::kept_zone_warning(&board, board.zones[0].uuid);
-    assert!(said.contains("drill charts and drill maps on F.Cu"), "{said}");
-}
-
-#[test]
-fn routing_and_stitching_are_refused_around_unread_copper() {
-    let dir = folder("route");
-    let file = dir.join("b.kicad_pcb");
-    std::fs::write(&file, board_with_a_drill_map()).expect("the board is written");
-    let mut engine = Engine::open(&file).expect("the board opens");
-    let refused = ["board.autoroute", "board.stitch_vias"].map(|command| {
-        let call = Call { command: command.to_owned(), args: serde_json::json!({}) };
-        format!("{:?}", engine.apply_batch(&[call]).map(|_| ()))
-    });
-    std::fs::remove_dir_all(&dir).ok();
-    for reply in refused {
-        assert!(reply.contains("drill charts and drill maps on F.Cu"), "{reply}");
-    }
 }
 
 #[test]
@@ -335,22 +268,6 @@ fn knockout_table_cells_are_exported_saved_and_set_as_in_kicad_11_and_a_kicad_10
 }
 
 #[test]
-fn an_unread_drill_map_on_the_edge_refuses_hyperlynx_and_statistics() {
-    let dir = folder("outline");
-    let file = dir.join("b.kicad_pcb");
-    let ask = |source: &str| {
-        std::fs::write(&file, source).expect("the board is written");
-        let engine = Engine::open(&file).expect("the board opens");
-        ["board.export_hyperlynx", "board.statistics"].map(|query| engine.query(query, &serde_json::json!({})).is_ok())
-    };
-    let on_copper = ask(&board_with_a_drill_map());
-    let on_edge = ask(&board_with_a_drill_map().replace("(layer \"F.Cu\") (offset", "(layer \"Edge.Cuts\") (offset"));
-    std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(on_copper, [true, true]);
-    assert_eq!(on_edge, [false, false]);
-}
-
-#[test]
 fn bold_text_of_a_kicad_11_file_is_drawn_1_6_times_as_thick_and_saved_at_its_base_width() {
     let source = "(footprint \"X\" (version 20261031) (generator \"pcbnew\") (layer \"F.Cu\") (fp_text user \"A\" (at 0 0) (layer \"F.SilkS\") (uuid \"cccccccc-cccc-cccc-cccc-cccccccccccc\") (effects (font (size 1 1) (thickness 0.15) (bold yes)))))\n";
     let mut footprint = crate::pcb::parse_footprint(source).expect("the view parses");
@@ -374,7 +291,6 @@ fn a_board_with_drill_tolerances_saves_unchanged_and_refuses_the_outputs_that_wo
     assert_eq!(crate::pcb::write_board(&board), source);
     let refused = refusal(&board.unread(), Output::Fabrication).expect("IPC-2581 and ODB++ quote the tolerance");
     assert!(refused.contains("drill hole tolerances"), "{refused}");
-    assert_eq!(refusal(&board.unread(), Output::Plot(&[F_CU])), None);
 }
 
 #[test]
@@ -416,12 +332,12 @@ fn a_footprint_zone_and_point_stored_relative_to_the_footprint_are_read_where_ki
 
 #[test]
 fn a_file_with_crlf_lines_is_written_with_plain_newlines_for_the_text_writer_to_convert() {
-    let source = board_with_a_drill_map().replace('\n', "\r\n");
+    let source = board_with_hidden_items().replace('\n', "\r\n");
     let mut board = crate::pcb::parse_board(&source).expect("the view parses");
-    assert_eq!(crate::pcb::write_board(&board), board_with_a_drill_map());
+    assert_eq!(crate::pcb::write_board(&board), board_with_hidden_items());
     board.drawings.remove(1);
     let edited = crate::pcb::write_board(&board);
-    assert!(!edited.contains('\r') && edited.contains("drill_map"), "{edited:?}");
+    assert!(!edited.contains('\r') && edited.contains("via_stitching"), "{edited:?}");
 }
 
 fn front_copper_gerber_matches_kicad_11(name: &str) {
@@ -501,7 +417,6 @@ fn line_end_shapes_shorten_the_body_and_fill_the_arrow_in_the_3d_view() {
     use crate::pcb::model3d::viewer::object_2d::Object2d;
     let source = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/line_endings.kicad_pcb")).expect("the board");
     let board = std::sync::Arc::new(crate::pcb::parse_board(&source).expect("the board parses"));
-    assert_eq!(refusal(&board.unread(), Output::Model3d), None);
     let crate::pcb::item::Drawing::Shape(line) = &board.drawings[0] else { panic!("a line") };
     let adapter = crate::pcb::model3d::viewer::board_adapter::BoardAdapter::new(board.clone(), Default::default(), |_, _| Vec::new(), Default::default());
     let mut drawn = Vec::new();

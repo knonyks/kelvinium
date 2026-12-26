@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 
 use crate::jobs::Job;
-use crate::pcb::zone_fill::{fill_board_zones, is_refused_zone_warning, kept_zone_warning, FillReport};
+use crate::pcb::zone_fill::{fill_board_zones, is_refused_zone_warning, refused_zone_warning, FillReport};
 use crate::pcb::board_cache::{parse_cached, BoardCache};
 use crate::pcb::export::jobs::JobOutcome;
 use crate::pcb::export::{archive, DateTime, Reporter, Severity};
@@ -117,7 +117,7 @@ fn export(options: &Options, board: &Board, stem: &str, refilled: Option<&Refill
     if let Some((refilled, cache)) = refilled.and_then(|refilled| Some((refilled, board_for_plot(&options.board, refilled)?))) {
         gerbers.plot.check_zones_before_plot = false;
         gerbers.base.board_cache = Some(cache);
-        refused.extend(refilled.report.refused.iter().map(|&zone| kept_zone_warning(&refilled.board, zone)));
+        refused.extend(refilled.report.refused.iter().map(|&zone| refused_zone_warning(zone)));
     }
     let plotted = crate::pcb::plot::jobs::run(&Job::ExportPcbGerbers(gerbers));
     refused.extend(plotted.iter().flat_map(|outcome| &outcome.reporter.messages).map(|(_, message)| message.clone()));

@@ -6,7 +6,7 @@ use kelvin_engine::background_jobs::BackgroundJob;
 use kelvin_engine::core::{Call, Stamp};
 use kelvin_engine::kiid::Kiid;
 use kelvin_engine::pcb::board::Board;
-use kelvin_engine::pcb::zone_fill::{REFILL_PHASES, kept_zone_warning};
+use kelvin_engine::pcb::zone_fill::{REFILL_PHASES, refused_zone_warning};
 use kelvin_engine::progress_reporter::ProgressReporter;
 use serde_json::json;
 
@@ -110,7 +110,7 @@ impl State {
     }
 
     pub(in crate::shell) fn keep_filled_zones(&mut self, (filled, refused): (Board, Vec<Kiid>), of: &Stamp, seconds: f64, explicit: bool) {
-        let kept: Vec<String> = refused.iter().map(|&zone| kept_zone_warning(&filled, zone)).collect();
+        let kept: Vec<String> = refused.iter().map(|&zone| refused_zone_warning(zone)).collect();
         let handed = self.engine.as_mut().is_some_and(|engine| engine.hand_over_filled_board(filled, of));
         if handed {
             let call = Call { command: "zone.merge_filled".into(), args: json!({}) };

@@ -15,7 +15,6 @@ use crate::pcb::pad::PadAttrib;
 use crate::pcb::text::{FieldId, Text};
 use crate::pcb::embedded::EmbeddedFileType;
 
-use crate::kicad11::unplaceable;
 use super::super::design::Design;
 use super::super::pcb_create::load_footprint;
 use super::super::pcb_edit::{drawing_uuid, reset_uuids};
@@ -27,9 +26,6 @@ use super::similarity::{drawing_similarity, field_similarity, group_similarity, 
 
 pub(in crate::core) fn load_library_footprint(design: &Design, id: &LibId) -> Result<Footprint, CommandError> {
     let footprint = load_footprint(design, id)?;
-    if let Some(message) = unplaceable(&footprint.unread(), &id.format()) {
-        return Err(CommandError::Refused(message));
-    }
     let mut item = BoardItem::Footprint(footprint);
     reset_uuids(&mut item);
     let BoardItem::Footprint(mut footprint) = item else { unreachable!("the item is a footprint") };

@@ -76,14 +76,3 @@ fn widening_reports_a_second_fault_on_a_track_that_already_has_one() {
     assert!(widen(&mut engine));
     assert_eq!(width(&engine), 375_000, "0.5 mm would add a clearance fault to the second neighbour");
 }
-
-#[test]
-fn a_kicad_11_board_with_copper_kelvin_cannot_read_is_reported_incomplete_and_not_widened() {
-    let drill_map = "(drill_map (uuid \"77777777-7777-7777-7777-777777777777\") (layer \"F.Cu\") (offset 0 0) (size 1))";
-    let mut engine = project_of("xray-widen-unread", 105.0, 20261031, drill_map);
-    let board = engine.design().pcb();
-    let report = crate::xray::analyze(board, &crate::xray::guess_setup(board), None).unwrap();
-    assert!(report.text().starts_with("This result is incomplete"), "{}", report.text());
-    assert!(!widen(&mut engine));
-    assert_eq!(width(&engine), 250_000);
-}

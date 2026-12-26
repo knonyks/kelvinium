@@ -21,7 +21,7 @@ use kelvin_engine::pcb::footprint_layers::{hit_test_on_layer, hit_test_on_layer_
 use kelvin_engine::pcb::footprint::Footprint;
 use kelvin_engine::pcb::item::Drawing;
 use kelvin_engine::pcb::expr::item::ItemId;
-use kelvin_engine::pcb::item::{PCB_ZONE_T, PCB_ARC_T, PCB_BARCODE_T, PCB_FIELD_T, PCB_PAD_T, PCB_SHAPE_T, PCB_TABLE_T, PCB_TABLECELL_T, PCB_TEXT_T, PCB_TEXTBOX_T, PCB_TRACE_T, PCB_VIA_T};
+use kelvin_engine::pcb::item::{PCB_ZONE_T, PCB_ARC_T, PCB_BARCODE_T, PCB_DRILL_MAP_T, PCB_FIELD_T, PCB_PAD_T, PCB_SHAPE_T, PCB_TABLE_T, PCB_TABLECELL_T, PCB_TEXT_T, PCB_TEXTBOX_T, PCB_TRACE_T, PCB_VIA_T};
 use kelvin_engine::pcb::layer::{B_CU, B_SILKS, F_CU, F_SILKS, Lset, PcbLayerId};
 use kelvin_engine::pcb::polyline::LineChain;
 use kelvin_engine::pcb::shape::ShapeType;
@@ -678,6 +678,15 @@ fn coverage_ratio(board: &Board, geometry: &PickGeometry, hits: &[Hit], footprin
 #[allow(clippy::too_many_arguments)]
 fn guess(board: &Board, geometry: &PickGeometry, flashes: Option<&Flashes>, hits: &mut Vec<Hit>, at: V2, pixel: f64, screen: [f64; 2], active: PcbLayerId) -> Vec<Hit> {
     let mut set_aside = Vec::new();
+    let is_map = |h: &Hit| h.item.kicad_type(board) == PCB_DRILL_MAP_T;
+    if let Some(at) = hits.iter().position(|h| is_map(h) && h.item.layer(board) == active) {
+        let map = hits.swap_remove(at);
+        *hits = vec![map];
+        return set_aside;
+    }
+    if !hits.iter().all(is_map) {
+        hits.retain(|h| !is_map(h));
+    }
     if active == F_SILKS || active == B_SILKS {
         let silk_types = [PCB_FIELD_T, PCB_TEXT_T, PCB_TEXTBOX_T, PCB_TABLE_T, PCB_TABLECELL_T, PCB_SHAPE_T, PCB_BARCODE_T];
         let preferred: Vec<bool> = hits.iter().map(|h| silk_types.contains(&h.item.kicad_type(board)) && matches!(h.item.layer(board), F_SILKS | B_SILKS)).collect();

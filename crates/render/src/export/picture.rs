@@ -400,7 +400,6 @@ pub fn studio_photo(input: &Input, shot: Shot, photo: Photo<'_>, reporter: &mut 
 }
 
 fn render(input: &Input, shot: Shot, photo: Option<Photo<'_>>, reporter: &mut Reporter) -> Result<((u32, u32), Vec<u8>, bool), ExportError> {
-    super::refuse_unread(input)?;
     let mut adapter = board3d::viewer_adapter(&sanitize::without_placeholder_drills(input.board), input.project, false, reporter)?;
     let mut cache = model_cache(input);
     if photo.is_none() && let Ok((display, _)) = synth::with_stand_ins(&adapter.board, &mut cache) {

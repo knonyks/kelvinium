@@ -3,7 +3,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
-use crate::kicad11::incomplete_copper;
 use crate::pcb::board::Board;
 use crate::progress_reporter::ProgressReporter;
 
@@ -63,10 +62,6 @@ impl Xray {
         let factored = network.factor(&|_, _| celsius, stop, earlier.map(|xray| &xray.factored), shapes)?;
         let probed = earlier.filter(|xray| xray.network.setup == *setup).map(|xray| xray.probed().clone()).unwrap_or_default();
         Ok(Xray { board: board.clone(), network, factored, factor_seconds: started.elapsed().as_secs_f64(), stop: stop.clone(), probed: Mutex::new(probed) })
-    }
-
-    pub fn incomplete(&self) -> Option<String> {
-        incomplete_copper(&self.board.unread())
     }
 
     pub(super) fn board(&self) -> &Board {
@@ -160,7 +155,6 @@ pub fn analyze(board: &Board, setup: &Setup, heat: Option<&ThermalOptions>) -> R
         report.nothing = Some(why_nothing(board, setup));
     }
     report.questions = setup.questions.clone();
-    report.incomplete = incomplete_copper(&board.unread());
     Ok(report)
 }
 

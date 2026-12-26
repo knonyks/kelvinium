@@ -664,6 +664,17 @@ fn guess_selection_candidates<'a>(scope: &Scope<'a>, guide: &Guide, collector: &
     let board = scope.board;
     let active = guide.layer;
     let mut work = collector.clone();
+    let map_layer = |candidate: &Candidate| match candidate {
+        Candidate::Item(BoardRef::Drawing(Drawing::DrillMap(map))) => Some(map.layer),
+        _ => None,
+    };
+    if let Some(&map) = work.iter().find(|candidate| map_layer(candidate) == Some(active)) {
+        *collector = vec![map];
+        return Ok(());
+    }
+    if work.iter().any(|candidate| map_layer(candidate).is_none()) {
+        work.retain(|candidate| map_layer(candidate).is_none());
+    }
     if active == F_SILKS || active == B_SILKS {
         let preferred: Vec<Candidate> = work
             .iter()

@@ -235,7 +235,7 @@ fn details(s: &State, k: &Kit, c: &Colors, base: &Base, index: usize, route: &Ro
         }
         body = body.child(list);
     }
-    if widen::offered(&base.report.paths, index) && base.report.incomplete.is_none() && !s.xray.stale && s.xray.widening.is_none() && s.xray.widened.is_none() {
+    if widen::offered(&base.report.paths, index) && !s.xray.stale && s.xray.widening.is_none() && s.xray.widened.is_none() {
         body = body.child(row().child(plain_button(k, "xray-widen", "Make these tracks wider", move |s| s.widen_tracks(index))));
     }
     if let Some(narrow) = &route.narrowest {
@@ -415,7 +415,7 @@ pub(super) fn results(s: &State, k: &Kit, c: &Colors) -> El {
     let report = &base.report;
     if report.paths.is_empty() {
         let found = "X-ray found a supply but nothing that takes current from it, so there is no path to show.".to_string();
-        return message(k, c, "No part draws current", report.incomplete.as_ref().map_or_else(|| found.clone(), |incomplete| format!("{found} {incomplete}")), None);
+        return message(k, c, "No part draws current", found, None);
     }
     let mut head = col().gap(step::S3).px(step::S4).py(step::S3).children(notices(s, k, c));
     let heat_shown = report.measured && s.xray.heat;

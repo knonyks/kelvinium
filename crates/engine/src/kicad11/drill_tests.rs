@@ -92,7 +92,7 @@ fn text_of(engine: &Engine, column: &str) -> Vec<String> {
 }
 
 fn run(engine: &mut Engine, command: &str, args: serde_json::Value) -> Result<(), String> {
-    engine.apply(&[Call { command: command.into(), args }]).map(|_| ()).map_err(|error| error.to_string())
+    engine.apply_batch(&[Call { command: command.into(), args }]).map(|_| ()).map_err(|error| error.to_string())
 }
 
 #[test]
@@ -115,6 +115,13 @@ fn a_drill_chart_follows_the_holes_and_a_kicad_10_board_takes_no_chart_or_map() 
     assert_eq!(text_of(&engine, "OPS").len(), before.len() + 1);
     assert!(text_of(&engine, "DRILL DIA").contains(&"0.550 mm".to_owned()));
     assert!(maps(engine.design().pcb())[0].artwork(engine.design().pcb()).len() > marks);
+    let picked = |layer: &str| {
+        let found = engine.query("board.select_point", &json!({ "point": [30_000_000, 5_000_000], "pixel": 10_000, "layer": layer })).expect("a click");
+        let id = found["ids"][0].as_str().expect("one item").to_owned();
+        (found["ids"].as_array().map(Vec::len), engine.design().pcb().tracks.iter().any(|track| track.uuid().to_string() == id))
+    };
+    assert_eq!(picked("F.Cu"), (Some(1), true));
+    assert_eq!(picked("Dwgs.User"), (Some(1), false));
     engine.undo();
     assert_eq!(text_of(&engine, "OPS"), before);
 

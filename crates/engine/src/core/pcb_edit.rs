@@ -89,8 +89,8 @@ pub(super) const ITEM_DUPLICATE: CommandDef = CommandDef {
     description: "Duplicates board items with new uuids and moves the copies by an offset, as KiCad's duplicate does \
                   before its move: a footprint keeps its reference and its children get new uuids, a group or a \
                   generator is copied with all its members, and a copy joins the group of its original. An item whose \
-                  group is also named is copied with that group only. Tables are not copied, as in KiCad, and one \
-                  generator alone is refused.",
+                  group is also named is copied with that group only. A table is copied on a KiCad 11 board only, and a \
+                  drill chart, stackup table or drill map never, as in KiCad. One generator alone is refused.",
     args: &[
         ArgDef::new("ids", ArgKind::Ids, "The board items to duplicate.").required(),
         ArgDef::new("dx", ArgKind::Length, "The offset of the copies to the right, in nanometres.").default("0"),
@@ -419,7 +419,12 @@ fn item_duplicate(commit: &mut Commit, args: &Args) -> Result<(), CommandError> 
             inside_named |= named.contains(&group);
             ancestor = commit.design().parent_group(DocId::Board, group);
         }
-        if inside_named || matches!(item, BoardItem::Drawing(Drawing::Table(_))) {
+        let single = match &item {
+            BoardItem::Drawing(Drawing::Table(table)) => table.generated.is_some() || commit.design().pcb().kicad11.is_none(),
+            BoardItem::Drawing(Drawing::DrillMap(_)) => true,
+            _ => false,
+        };
+        if inside_named || single {
             continue;
         }
         check_extremes(&commit.item_extremes(DocId::Board, id)?, delta, "dx", "dy")?;

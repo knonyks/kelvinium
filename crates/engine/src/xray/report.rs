@@ -67,7 +67,6 @@ pub struct Seconds {
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Report {
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub incomplete: Option<String>,
     pub nothing: Option<String>,
     pub limit_percent: f64,
     pub questions: Vec<Question>,
@@ -336,7 +335,6 @@ pub(super) fn report_on(xray: &Xray, heat: Option<&ThermalOptions>, shapes: &mut
     let (heat_basis, heat_overstated, heat_left_out) = basis.map_or_else(Default::default, |basis| (Some(basis.said), basis.overstated, basis.left_out));
     let measured = setup.loads.iter().all(|load| load.guessed.is_none()) && setup.links.iter().all(|link| link.guessed.is_none());
     Ok(Report {
-        incomplete: xray.incomplete(),
         nothing: None,
         limit_percent: setup.limit_percent.0,
         questions: Vec::new(),
@@ -385,9 +383,6 @@ fn lost(ohms: f64) -> String {
 impl Report {
     pub fn text(&self) -> String {
         let mut out = String::new();
-        if let Some(incomplete) = &self.incomplete {
-            let _ = writeln!(out, "{incomplete}\n");
-        }
         if let Some(why) = &self.nothing {
             let _ = writeln!(out, "{why}");
             for question in self.missing.iter().take(SHOWN) {
