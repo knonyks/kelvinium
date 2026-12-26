@@ -83,7 +83,7 @@ fn extruded_bodies_are_kept_and_exported_as_kicad_11_does_and_the_3d_view_shows_
         assert!(span.iter().zip(&wanted).all(|(a, b)| (a - b).abs() < 0.06), "{}: {span:.3?} is not {wanted:.3?}", model.reference);
     }
 
-    let mut turned = board.footprints[1].clone();
+    let mut turned = board.footprints.iter().find(|footprint| footprint.reference() == "U2").expect("a footprint on the back").clone();
     flip_footprint(&board, &mut turned);
     board.footprints = [turned].into_iter().map(Into::into).collect();
     assert!(crate::pcb::write_board(&board).contains("(layer \"F.Fab\")\n\t\t\t(material metal)"));
