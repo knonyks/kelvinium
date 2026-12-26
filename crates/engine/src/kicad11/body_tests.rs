@@ -33,8 +33,8 @@ fn exported(board: &Board) -> Vec<[f64; 9]> {
     found
 }
 
-fn union(rows: &[[f64; 9]], xs: std::ops::Range<f64>, front: bool) -> [f64; 6] {
-    let rows = rows.iter().filter(|row| xs.contains(&row[0]) && (row[5] > 1.6) == front);
+fn union(rows: &[[f64; 9]], xs: std::ops::Range<f64>) -> [f64; 6] {
+    let rows = rows.iter().filter(|row| xs.contains(&row[0]));
     rows.fold([f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN], |all, row| std::array::from_fn(|at| if at < 3 { all[at].min(row[at]) } else { all[at].max(row[at]) }))
 }
 
@@ -76,7 +76,7 @@ fn extruded_bodies_are_kept_and_exported_as_kicad_11_does_and_the_3d_view_shows_
                 span[at + 3] = span[at + 3].max(value);
             }
         }
-        let mut wanted = union(&found, xs, front);
+        let mut wanted = union(&found, xs);
         for at in [2, 5] {
             wanted[at] += if front { 0.8 - 1.545 } else { 0.035 - 0.8 };
         }
