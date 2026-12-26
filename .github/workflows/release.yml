@@ -94,9 +94,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install a 7-Zip that reads the KiCad installer
+      - name: Install a 7-Zip that reads the KiCad installer and a software Vulkan driver for the package check
         if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -yq 7zip libxkbcommon-dev
+        run: sudo apt-get update -q && sudo apt-get install -yq 7zip libxkbcommon-dev mesa-vulkan-drivers libvulkan1
       - run: bash tools/release/ci-kicad.sh stock demos
       - name: Build ngspice
         if: runner.os == 'Linux'
