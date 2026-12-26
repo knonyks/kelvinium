@@ -1,8 +1,7 @@
-// Port of KiCad 11.0.0-rc1 reference image turn, opacity and exact density (pcbnew/pcb_io/kicad_sexpr), and KiCad 10.0.8 pcbnew/pcb_reference_image.cpp and common/reference_image.cpp, with parsePCB_REFERENCE_IMAGE from pcbnew/pcb_io/kicad_sexpr/pcb_io_kicad_sexpr_parser.cpp and format( const PCB_REFERENCE_IMAGE* ) of pcb_io_kicad_sexpr.cpp.
+// Port of KiCad 10.0.8 pcbnew/pcb_reference_image.cpp and common/reference_image.cpp, with parsePCB_REFERENCE_IMAGE from pcbnew/pcb_io/kicad_sexpr/pcb_io_kicad_sexpr_parser.cpp and format( const PCB_REFERENCE_IMAGE* ) of pcb_io_kicad_sexpr.cpp.
 
 use crate::geom::V2;
 use crate::kiid::Kiid;
-use crate::sch::items::{base64_decode, png_ppi};
 
 use super::layer::{PcbLayerId, F_CU};
 use super::lexer::{Lexer, Result, Tok};
@@ -21,21 +20,16 @@ pub struct ReferenceImage {
     pub data: String,
     pub uuid: Kiid,
     pub transform_origin_offset: V2,
-    pub rotation: f64,
-    pub opacity: f64,
-    pub ppi: i32,
 }
 
 impl Parser<'_> {
     pub fn parse_reference_image(&mut self) -> Result<ReferenceImage> {
         let mut image =
-            ReferenceImage { pos: V2::default(), layer: F_CU, scale: 1.0, locked: false, data: String::new(), uuid: Kiid::random(), transform_origin_offset: V2::default(), rotation: 0.0, opacity: 1.0, ppi: 300 };
+            ReferenceImage { pos: V2::default(), layer: F_CU, scale: 1.0, locked: false, data: String::new(), uuid: Kiid::random(), transform_origin_offset: V2::default() };
         while self.next_list()? {
             match self.lx.text() {
                 "at" => image.pos = self.closing(Self::parse_xy_values)?,
                 "layer" => image.layer = self.closing(Self::parse_board_item_layer)?,
-                "rotate" => image.rotation = self.closing(|parser| parser.parse_double("image rotation"))?,
-                "opacity" => image.opacity = self.closing(|parser| parser.parse_double("image opacity"))?,
                 "scale" => {
                     let scale = self.parse_double("image scale factor")?;
                     if scale > 0.0 && scale.is_finite() {
@@ -59,23 +53,14 @@ impl Parser<'_> {
                     if data.is_empty() || !data.bytes().all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b)) {
                         return Err(self.lx.error("Failed to read image data.".to_string()));
                     }
-                    image.ppi = base64_decode(&data).map_or(300, |bytes| png_ppi(&bytes));
                     image.data = data;
                 }
                 "locked" => image.locked = self.closing(Self::parse_bool)?,
                 "uuid" => image.uuid = self.parse_uuid()?,
-                _ => return Err(self.lx.expecting("at, layer, rotate, opacity, scale, data, locked or uuid")),
+                _ => return Err(self.lx.expecting("at, layer, scale, data, locked or uuid")),
             }
         }
         Ok(image)
-    }
-}
-
-pub(crate) fn use_exact_ppi(drawings: &mut [super::item::Drawing]) {
-    for drawing in drawings {
-        if let super::item::Drawing::ReferenceImage(image) = drawing {
-            image.ppi = base64_decode(&image.data).map_or(image.ppi, |bytes| crate::sch::items::exact_png_ppi(&bytes));
-        }
     }
 }
 
@@ -86,14 +71,8 @@ impl Out<'_> {
         }
         self.print(&format!("(image (at {} {})", iu(image.pos.x), iu(image.pos.y)));
         self.format_layer(image.layer, false);
-        if image.rotation != 0.0 {
-            self.print(&format!("(rotate {})", format_g(image.rotation, 10)));
-        }
         if image.scale != 1.0 {
             self.print(&format!("(scale {})", format_g(image.scale, 6)));
-        }
-        if image.opacity < 1.0 {
-            self.print(&format!("(opacity {})", format_g(image.opacity, 6)));
         }
         if image.locked || self.group_locked.contains(&image.uuid) {
             self.format_bool("locked", true);

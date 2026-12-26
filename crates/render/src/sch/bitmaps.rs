@@ -74,7 +74,7 @@ pub(super) fn draw_centred(gal: &mut Gal, center: V2D, scaling: f64, image: Imag
     gal.draw_bitmap(center - half, center + half, image);
 }
 
-pub(crate) fn turned(image: Image, degrees: f64, opacity: f64) -> Image {
+fn turned(image: Image, degrees: f64, opacity: f64) -> Image {
     let (sin, cos) = degrees.to_radians().sin_cos();
     let (width, height) = (f64::from(image.width), f64::from(image.height));
     let (turned_width, turned_height) = ((width * cos.abs() + height * sin.abs()).round(), (width * sin.abs() + height * cos.abs()).round());

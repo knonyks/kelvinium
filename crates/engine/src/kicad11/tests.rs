@@ -699,30 +699,6 @@ fn images_plot_at_their_kicad_11_size_and_quarter_turn_and_mirror_their_turn_on_
 }
 
 #[test]
-fn board_images_size_by_the_kicad_11_density_and_keep_their_turn_and_opacity_after_a_move() {
-    let png = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/sch_images.kicad_sch")).expect("the schematic");
-    let data = png.split("(data \"").nth(1).and_then(|rest| rest.split('"').next()).expect("the image data").to_owned();
-    let board = format!(
-        "(kicad_pcb (version 20261031) (generator \"pcbnew\") (generator_version \"11.0\")\n(general (thickness 1.6)) (paper \"A4\")\n(layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal) (25 \"Edge.Cuts\" user) (37 \"F.SilkS\" user \"F.Silkscreen\"))\n(setup (pad_to_mask_clearance 0))\n(image (at 50 50) (layer \"F.SilkS\") (rotate 90) (scale 10) (opacity 0.5) (data \"{data}\") (uuid \"b0b0b0b0-0000-4000-8000-000000000001\"))\n)\n"
-    );
-    let parsed = crate::pcb::parse_board(&board).expect("the board parses");
-    let crate::pcb::item::Drawing::ReferenceImage(image) = &parsed.drawings[0] else { panic!("an image") };
-    let size = crate::pcb::footprint_bbox::reference_image_bbox(image).size();
-    assert_eq!((size.x, size.y), (5_291_667, 7_937_500));
-    assert!(parsed.kicad11.as_ref().is_some_and(|origin| origin.unseen().is_empty()));
-    let dir = folder("board-images");
-    let file = dir.join("images.kicad_pcb");
-    std::fs::write(&file, &board).expect("the board is written");
-    let mut engine = Engine::open(&file).expect("the board opens");
-    let call = Call { command: "item.move".to_owned(), args: serde_json::json!({ "ids": ["b0b0b0b0-0000-4000-8000-000000000001"], "dx": 1_000_000, "dy": 0 }) };
-    engine.apply_batch(&[call]).expect("the image moves");
-    engine.save().expect("the board saves");
-    let saved = std::fs::read_to_string(&file).unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
-    std::fs::remove_dir_all(&dir).ok();
-    assert!(saved.contains("(image (at 51 50) (layer \"F.SilkS\") (rotate 90) (scale 10) (opacity 0.5)"), "{saved}");
-}
-
-#[test]
 fn scaled_footprints_plot_as_kicad_11_draws_them_and_keep_their_scale_when_another_footprint_turns() {
     front_copper_gerber_matches_kicad_11("scaled");
     let source = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/scaled.kicad_pcb")).expect("the board");
