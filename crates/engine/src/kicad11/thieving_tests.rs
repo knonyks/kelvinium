@@ -41,6 +41,7 @@ fn copper_thieving_is_kept_filled_and_joined_to_no_net_as_kicad_11_does() {
     for (zone, expected) in board.zones.iter().zip(&expected) {
         let layer = zone.first_layer();
         assert_eq!(zone.fills[&layer].outlines.len(), expected.fills[&layer].outlines.len(), "{}", zone.uuid);
+        assert_eq!(zone.fills[&layer].islands, expected.fills[&layer].islands, "{}", zone.uuid);
         let (ours, theirs) = (copper(zone, layer), copper(expected, layer));
         let mut missing = theirs.clone_drop_triangulation();
         missing.boolean_subtract(&ours);

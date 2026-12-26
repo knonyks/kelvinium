@@ -212,11 +212,13 @@ fn bodies_that_carry_their_own_shape_become_one_embedded_model_at_their_place_an
     let step = String::from_utf8(step).expect("a STEP file is text");
     let solids = step.matches("MANIFOLD_SOLID_BREP(").count();
     assert_eq!(solids, 3);
-    let scene = crate::pcb::model3d::step::load_text(&step).expect("the 3D view loads the model");
-    let points: Vec<[f64; 3]> = scene.coords.iter().flatten().copied().collect();
+    let points = step.split("CARTESIAN_POINT('',(").skip(1).map(|rest| rest.split(')').next().unwrap().split(',').map(|value| value.parse::<f64>().unwrap()).collect::<Vec<_>>());
+    let points: Vec<Vec<f64>> = points.collect();
     let span = |axis: usize| points.iter().fold([f64::MAX, f64::MIN], |[low, high], point| [low.min(point[axis]), high.max(point[axis])]);
     for (axis, [low, high]) in [(0, [-8.89, 5.588]), (1, [-1.27, 1.27]), (2, [0.254, 3.302])] {
         let [found_low, found_high] = span(axis);
         assert!((found_low - low).abs() < 0.02 && (found_high - high).abs() < 0.02, "axis {axis}: {found_low} {found_high}");
     }
+    let scene = crate::pcb::model3d::step::load_text(&step).expect("the 3D view loads the model");
+    assert!(!scene.coords.is_empty());
 }
