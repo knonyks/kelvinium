@@ -9,7 +9,7 @@
 (table_cell "" (start 34 20) (end 46 25) (margins 0.5 0.5 0.5 0.5) (span 1 1) (layer "F.Cu") (uuid "00000000-0000-4000-8000-000000000004") (effects (font (size 1 1) (thickness 0.15))) (knockout yes))
 (table_cell "two" (start 10 25) (end 34 30) (margins 0.5 0.5 0.5 0.5) (span 2 1) (layer "F.Cu") (uuid "00000000-0000-4000-8000-000000000005") (effects (font (size 1 1) (thickness 0.15))) (knockout yes))
 (table_cell "hid" (start 22 25) (end 34 30) (margins 0.5 0.5 0.5 0.5) (span 0 0) (layer "F.Cu") (uuid "00000000-0000-4000-8000-000000000006") (effects (font (size 1 1) (thickness 0.15))) (knockout yes))
-(table_cell "HI" (start 34 25) (end 46 30) (margins 0.5 0.5 0.5 0.5) (span 1 1) (layer "F.Cu") (uuid "00000000-0000-4000-8000-000000000007") (effects (font (size 1 1) (thickness 0.15))) (knockout yes))
+(table_cell "${LAYER}" (start 34 25) (end 46 30) (margins 0.5 0.5 0.5 0.5) (span 1 1) (layer "F.Cu") (uuid "00000000-0000-4000-8000-000000000007") (effects (font (size 1 1) (thickness 0.15))) (knockout yes))
 ))
 (table (column_count 3) (uuid "00000000-0000-4000-8000-000000000008") (layer "F.SilkS") (border (external yes) (header yes) (stroke (width 0.1) (type solid))) (separators (rows yes) (cols yes) (stroke (width 0.1) (type solid))) (column_widths 12 12 12) (row_heights 5 5)
 (cells
@@ -18,6 +18,6 @@
 (table_cell "" (start 84 20) (end 96 25) (margins 0.5 0.5 0.5 0.5) (span 1 1) (layer "F.SilkS") (uuid "00000000-0000-4000-8000-00000000000b") (effects (font (size 1 1) (thickness 0.15))) (knockout yes))
 (table_cell "two" (start 60 25) (end 84 30) (margins 0.5 0.5 0.5 0.5) (span 2 1) (layer "F.SilkS") (uuid "00000000-0000-4000-8000-00000000000c") (effects (font (size 1 1) (thickness 0.15))) (knockout yes))
 (table_cell "hid" (start 72 25) (end 84 30) (margins 0.5 0.5 0.5 0.5) (span 0 0) (layer "F.SilkS") (uuid "00000000-0000-4000-8000-00000000000d") (effects (font (size 1 1) (thickness 0.15))) (knockout yes))
-(table_cell "HI" (start 84 25) (end 96 30) (margins 0.5 0.5 0.5 0.5) (span 1 1) (layer "F.SilkS") (uuid "00000000-0000-4000-8000-00000000000e") (effects (font (size 1 1) (thickness 0.15))) (knockout yes))
+(table_cell "${LAYER}" (start 84 25) (end 96 30) (margins 0.5 0.5 0.5 0.5) (span 1 1) (layer "F.SilkS") (uuid "00000000-0000-4000-8000-00000000000e") (effects (font (size 1 1) (thickness 0.15))) (knockout yes))
 ))
 )

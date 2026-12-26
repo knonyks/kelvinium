@@ -1815,18 +1815,6 @@ KiCad 10.0.8 rebuilds net classes, stackup and board finish from the dialog cont
 - Outputs: plots and ODB++ of such boxes differ from KiCad 11.0.0-rc1.
 - Decided: agent, 2026-12-26.
 
-### Knocked-out table cells in the ODB++ export of KiCad 11 boards
-
-- Lane: KiCad 11 table cells
-- Reason class: loses or corrupts work
-- KiCad source: KiCad 11.0.0-rc1 `pcbnew/pcb_io/odbpp/odb_feature.cpp`, `FEATURES_MANAGER::AddText` (it reads the knockout flag of `PCB_TEXTBOX_T`, not of `PCB_TABLECELL_T`)
-- KiCad does: it exports the cell as plain text, while the screen and the Gerber file show it knocked out.
-- Kelvin does: the ODB++ export holds the same knocked-out shape as the Gerber file (`add_textbox_text`, `crates/engine/src/pcb/export/odb/items.rs`).
-- Why: the fabricator would get a drawing that the user did not make.
-- Test: `knockout_table_cells_are_exported_saved_and_set_as_in_kicad_11_and_a_kicad_10_board_refuses_them`.
-- Outputs: the ODB++ layers with such cells.
-- Decided: agent, 2026-12-26.
-
 ### Polygon corners on KiCad 11 boards can differ by 1 nm
 
 - Lane: KiCad 11 table cells
