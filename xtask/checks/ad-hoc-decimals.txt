@@ -11,6 +11,7 @@ preferences/mod.rs|let text = format!("{value:.6}");
 remote_panel/interactive.rs|println!("interactive result: {passed} of {} checks pass in {:.0} s", run.checks.len(), started.elapsed().as_secs_f64());
 render_job/mod.rs|let text = format!("{value:.3}");
 setup/fields.rs|let shown = format!("{value:.0}");
+shell/agentbar/timing.rs|100..=59949 => format!("{:.1}s", ms as f64 / 1000.0),
 shell/checks/panel.rs|if seconds >= 60.0 { format!("{} min {} s", seconds as u64 / 60, seconds as u64 % 60) } else { format!("{seconds:.2} s") }
 shell/engine_away.rs|eprintln!("kelvin: engine command {ran_ms:.1} ms, back after {:.1} ms", since.elapsed().as_secs_f64() * 1000.0);
 shell/engine_away.rs|eprintln!("kelvin: headless engine wait {:.3} ms at {:.3} ms", waited.elapsed().as_secs_f64() * 1000.0, self.ui.now * 1000.0);

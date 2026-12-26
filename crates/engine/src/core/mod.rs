@@ -317,6 +317,7 @@ pub mod sch_connection;
 pub mod sch_move_to_sheet;
 pub mod pcb_netclass_assign;
 pub mod sch_netclass_assign;
+mod sch_net_chain;
 pub mod sch_net_navigator;
 pub mod sch_copy_text;
 pub mod sch_create;

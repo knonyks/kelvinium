@@ -28,6 +28,7 @@ dialogs/sch/assign_netclass.rs	whole design	4
 dialogs/sch/bus_migration.rs	file	3
 dialogs/sch/bus_migration.rs	whole design	1
 dialogs/sch/change_symbols.rs	whole design	1
+dialogs/sch/net_chain.rs	whole design	1
 dialogs/sch/find.rs	whole design	4
 dialogs/sch/pin_alternates.rs	file	3
 dialogs/sch/rescue.rs	whole design	1
@@ -52,6 +53,7 @@ footprint_assignment/mod.rs	whole design	2
 footprint_editor/libraries.rs	whole design	1
 footprint_editor/mod.rs	file	3
 footprint_editor/mod.rs	whole design	2
+footprint_editor/properties.rs	whole design	1
 fp_fields/mod.rs	whole design	3
 generators_dialog/mod.rs	whole design	1
 gerbview/display.rs	process	1
@@ -110,6 +112,7 @@ shell/agentbar/run.rs	file	4
 shell/agentbar/run.rs	process	2
 shell/agentbar/run.rs	wait	9
 shell/agentbar/store.rs	file	6
+shell/agentbar/timing.rs	file	3
 shell/append_board.rs	whole design	1
 shell/attach.rs	wait	3
 shell/attach.rs	whole design	1

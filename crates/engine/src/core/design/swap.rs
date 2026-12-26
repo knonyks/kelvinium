@@ -59,6 +59,7 @@ impl Design {
             page: std::mem::replace(&mut screen.page, settings.page),
             title_block: std::mem::replace(&mut screen.title_block, settings.title_block),
             root_page: std::mem::replace(&mut screen.root_page, settings.root_page),
+            net_chains: std::mem::replace(&mut screen.net_chains, settings.net_chains),
         };
         schematic.refresh_hierarchy();
         old

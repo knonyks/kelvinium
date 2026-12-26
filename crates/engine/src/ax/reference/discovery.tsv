@@ -704,3 +704,9 @@ text.extents	how wide will this label be before I place it|room a string needs o
 board.set_signal_type	these nets are USB, make the traces the right width|set the trace width for HDMI, Ethernet or a 50 ohm antenna
 board.signal_widths	how wide must a USB pair be on this board|trace width and gap for 90 ohm on my stackup
 board.signal_marks	where is a fast trace the wrong width or over a gap in the ground plane
+net_chain.create	treat a clock line through its series resistors as one signal|join nets across termination parts for length rules
+net_chain.edit	rename an end to end signal path|change where a chained signal starts or ends
+net_chain.delete	stop treating several nets as one signal path|drop a chained signal definition
+net_chain.remove_net	leave one net out of a chained signal|cut a branch off an end to end signal
+symbol.set_passthrough	stop a signal path from continuing through a resistor|force a two pin part to carry a chained signal
+schematic.net_chains	which nets form one signal through series parts|list end to end signal paths on the sheets

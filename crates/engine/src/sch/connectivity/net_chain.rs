@@ -1,10 +1,12 @@
-// Port of KiCad 11.0.0-rc1 eeschema/connectivity/conn_netchain_manager.cpp (buildBridgeAdjacency, and the parts of
-// rebuild that restore the net chains saved in the file) and SCH_NETCHAIN::MakeKey (eeschema/sch_netchain.cpp).
+// Port of KiCad 11.0.0-rc1 eeschema/connectivity/conn_netchain_manager.cpp (buildBridgeAdjacency, GetBridgeSymbols,
+// and the parts of rebuild that name the possible net chains and restore those saved in the file) and SCH_NETCHAIN::MakeKey (eeschema/sch_netchain.cpp).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::geom::V2;
 use crate::kicad11::{Passthrough, SavedChain};
+use crate::kiid::Kiid;
+use crate::sch::label::LabelKind;
 use crate::sch::screen::SchItem;
 
 use super::graph::ConnectionGraph;
@@ -37,6 +39,7 @@ struct Pin {
 }
 
 struct Part {
+    uuid: Kiid,
     reference: String,
     screen: usize,
     passthrough: Option<Passthrough>,
@@ -68,9 +71,10 @@ fn parts(graph: &ConnectionGraph) -> Vec<Part> {
                 Pin { position: item.start, power, number: data.number.clone(), name, key }
             };
             parts.push(Part {
+                uuid: symbol.uuid,
                 reference: design.symbol_ref(info.screen, symbol, sheet, false),
                 screen: info.screen,
-                passthrough: screen.kicad11.as_deref().and_then(|origin| origin.net_chains().passthrough.get(&symbol.uuid).copied()),
+                passthrough: screen.net_chains.passthrough.get(&symbol.uuid).copied(),
                 pins: symbol_pins(&graph.table, design, info.screen, index, symbol, sheet).into_iter().map(pin).collect(),
             });
         }
@@ -104,15 +108,19 @@ fn without(adjacency: Adjacency, removed: &BTreeSet<String>) -> Adjacency {
     kept.map(|(net, others)| (net, others.into_iter().filter(|other| !removed.contains(other)).collect::<Vec<_>>())).filter(|(_, others)| !others.is_empty()).collect()
 }
 
-fn adjacency(graph: &ConnectionGraph, parts: &[Part]) -> Adjacency {
+fn bridging<'p>(graph: &ConnectionGraph, parts: &'p [Part]) -> Vec<&'p Part> {
     let mut wires: HashMap<usize, Vec<(V2, V2)>> = HashMap::new();
     for item in graph.table.items.iter().filter(|item| item.ty == ItemType::Wire) {
         wires.entry(item.screen).or_default().push((item.start, item.end));
     }
+    parts.iter().filter(|part| wires.get(&part.screen).is_some_and(|wires| bridges(part, wires))).collect()
+}
+
+fn adjacency(graph: &ConnectionGraph, parts: &[Part]) -> Adjacency {
     let power: BTreeSet<&str> = parts.iter().flat_map(|part| &part.pins).filter(|pin| pin.power).map(|pin| pin.key.as_str()).collect();
     let mut adjacency = Adjacency::new();
     let mut beside_power = BTreeSet::new();
-    for part in parts.iter().filter(|part| wires.get(&part.screen).is_some_and(|wires| bridges(part, wires))) {
+    for part in bridging(graph, parts) {
         let [a, b] = [0, 1].map(|end| part.pins[end].key.as_str());
         if power.contains(a) || power.contains(b) {
             beside_power.extend([a, b].into_iter().filter(|net| !power.contains(net)));
@@ -169,15 +177,84 @@ fn candidates(graph: &ConnectionGraph, parts: &[Part]) -> Vec<BTreeSet<String>> 
     components(&without(adjacency, &stubs))
 }
 
-fn is_valid_name(name: &str) -> bool {
+pub fn is_valid_name(name: &str) -> bool {
     !name.is_empty() && !name.contains(['"', '\'', '(', ')', ' '])
+}
+
+pub struct Survey<'g> {
+    pub chains: Vec<NetChain>,
+    pub possible: Vec<NetChain>,
+    graph: &'g ConnectionGraph<'g>,
+    parts: Vec<Part>,
 }
 
 pub fn net_chains(graph: &ConnectionGraph) -> Vec<NetChain> {
     let root = graph.design.sheets.first().map(|sheet| graph.design.screen(sheet.screen));
-    let Some(saved) = root.and_then(|root| root.kicad11.as_deref()).map(|origin| &origin.net_chains().chains).filter(|chains| !chains.is_empty()) else { return Vec::new() };
+    let Some(saved) = root.map(|root| &root.net_chains.chains).filter(|chains| !chains.is_empty()) else { return Vec::new() };
     let parts = parts(graph);
-    let candidates = candidates(graph, &parts);
+    restored(saved, &parts, &candidates(graph, &parts))
+}
+
+impl<'g> Survey<'g> {
+    pub fn new(graph: &'g ConnectionGraph<'g>) -> Survey<'g> {
+        let parts = parts(graph);
+        let candidates = candidates(graph, &parts);
+        let saved = graph.design.sheets.first().map(|sheet| &graph.design.screen(sheet.screen).net_chains.chains);
+        let chains = saved.map(|saved| restored(saved, &parts, &candidates)).unwrap_or_default();
+        let taken: BTreeSet<&str> = saved.into_iter().flatten().map(|(name, _)| name.as_str()).collect();
+        let free = candidates.into_iter().filter(|nets| !chains.iter().any(|chain| !chain.nets.is_disjoint(nets))).collect();
+        let possible = possible(graph, &parts, free, &taken);
+        Survey { chains, possible, graph, parts }
+    }
+
+    pub fn net_of(&self, end: &(String, String)) -> Option<&str> {
+        let parts = self.parts.iter().filter(|part| part.reference == end.0);
+        let mut pins = parts.flat_map(|part| &part.pins).filter(|pin| pin.number == end.1);
+        pins.next().filter(|_| pins.next().is_none()).map(|pin| pin.key.as_str()).filter(|net| !net.is_empty())
+    }
+
+    pub fn parts_joining(&self, chain: &NetChain, net: &str) -> Vec<(usize, Kiid)> {
+        let joins = |part: &&Part| part.pins.iter().any(|pin| pin.key == net) && part.pins.iter().all(|pin| chain.nets.contains(&pin.key));
+        bridging(self.graph, &self.parts).into_iter().filter(joins).map(|part| (part.screen, part.uuid)).collect()
+    }
+}
+
+fn possible(graph: &ConnectionGraph, parts: &[Part], free: Vec<BTreeSet<String>>, taken: &BTreeSet<&str>) -> Vec<NetChain> {
+    let mut names = vec![None::<String>; free.len()];
+    for (sheet, info) in graph.design.sheets.iter().enumerate() {
+        for (index, item) in graph.design.screen(info.screen).items.iter().enumerate() {
+            let SchItem::Label(label) = item else { continue };
+            let connection = graph.table.first[info.screen][index].and_then(|id| graph.connection(id, sheet));
+            let Some(connection) = connection.filter(|_| label.kind == LabelKind::Local) else { continue };
+            let Some(at) = free.iter().position(|nets| nets.contains(graph.conns.name(connection, false))) else { continue };
+            let name = label.text.text.strip_prefix('/').unwrap_or(&label.text.text);
+            if is_valid_name(name) && !taken.contains(name) && names[at].as_deref().is_none_or(|known| name < known) {
+                names[at] = Some(name.to_owned());
+            }
+        }
+    }
+    let mut numbered = (1..).map(|number| format!("NetChain{number}")).filter(|name| !taken.contains(name.as_str()));
+    let mut chains = Vec::new();
+    for (nets, name) in free.into_iter().zip(names) {
+        let pins: Vec<(&Part, &Pin)> = parts.iter().flat_map(|part| part.pins.iter().map(move |pin| (part, pin))).filter(|(_, pin)| nets.contains(&pin.key)).collect();
+        let mut farthest = None;
+        for (at, (part, pin)) in pins.iter().enumerate() {
+            for (other_part, other) in &pins[at + 1..] {
+                let (x, y) = (i64::from(pin.position.x - other.position.x), i64::from(pin.position.y - other.position.y));
+                let distance = x * x + y * y;
+                if farthest.as_ref().is_none_or(|(best, _)| distance > *best) {
+                    farthest = Some((distance, [(part, pin), (other_part, other)].map(|(part, pin)| (part.reference.clone(), pin.number.clone()))));
+                }
+            }
+        }
+        let Some((_, ends)) = farthest else { continue };
+        let name = name.unwrap_or_else(|| numbered.next().expect("the numbers do not end"));
+        chains.push(NetChain { name, nets, ends, net_class: String::new(), color: None });
+    }
+    chains
+}
+
+fn restored(saved: &BTreeMap<String, SavedChain>, parts: &[Part], candidates: &[BTreeSet<String>]) -> Vec<NetChain> {
     let ends_of = |saved: &SavedChain| {
         let ends = saved.ends.clone()?;
         let [a, b] = [0, 1].map(|end: usize| {

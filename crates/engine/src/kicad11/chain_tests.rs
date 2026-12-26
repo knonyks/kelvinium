@@ -1,9 +1,12 @@
 use std::path::PathBuf;
 
+use serde_json::{Value, json};
+
 use crate::core::checks::{DrcInput, erc_input, erc_report_file};
 use crate::core::{Call, Engine};
 use crate::pcb::drc::provider::RunOptions;
 use crate::sch::erc::describe::Units;
+use crate::sch::write_schematic;
 
 use super::rc1_tests::folder;
 
@@ -104,4 +107,46 @@ fn updating_the_board_from_the_schematic_carries_the_net_chains_and_undo_takes_t
     assert!(written.contains(&clock), "{written}");
     assert_eq!(class, Some("Fast".into()));
     assert!(undone && engine.design().pcb().legacy.net_chains.is_empty());
+}
+
+#[test]
+fn net_chains_of_a_schematic_are_made_and_edited_and_undo_gives_the_file_back() {
+    let dir = folder("chains-edit");
+    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/sch_net_chains");
+    for name in ["chain.kicad_sch", "sub.kicad_sch", "chain.kicad_pro"] {
+        std::fs::copy(data.join(name), dir.join(name)).expect("the test data");
+    }
+    let file = dir.join("chain.kicad_sch");
+    let mut engine = Engine::open(&dir.join("chain.kicad_pro")).expect("the project opens");
+    let written = |engine: &Engine| write_schematic(&engine.design().schematic().screens[0].screen);
+    let before = written(&engine);
+    let chains = |engine: &Engine| engine.query("schematic.net_chains", &json!({})).expect("the net chains");
+    let clock = chains(&engine)["chains"].as_array().expect("a list").iter().find(|chain| chain["name"] == "CLK").expect("the clock").clone();
+    let call = |command: &str, args: Value| Call { command: command.to_owned(), args };
+
+    engine.apply_batch(&[call("net_chain.delete", json!({ "name": "CLK" }))]).expect("the chain goes");
+    let possible = chains(&engine)["possible"].as_array().expect("a list").iter().find(|chain| chain["from"] == clock["from"]).expect("the nets are free").clone();
+    assert_eq!((&possible["name"], &possible["nets"], &possible["to"]), (&json!("A1"), &clock["nets"], &clock["to"]));
+    let again = json!({ "from": clock["from"], "to": clock["to"], "name": "CLK", "net_class": clock["net_class"], "chain_class": clock["chain_class"], "color": clock["color"] });
+    engine.apply_batch(&[call("net_chain.create", again.clone())]).expect("the chain is back");
+    assert!(engine.apply_batch(&[call("net_chain.create", again)]).is_err());
+    std::fs::write(&file, written(&engine)).expect("the schematic is written");
+    let netlist = crate::sch::netlist::export_file(&file, crate::jobs::SchNetlistFormat::KicadSexpr, &[]).expect("a netlist").replace('\r', "");
+    assert_eq!(&netlist[netlist.find("\t(nets\n").expect("the nets")..], include_str!("../../tests/data/kicad11/sch_net_chains-rc1.net"));
+
+    engine.apply_batch(&[call("net_chain.edit", json!({ "name": "CLK", "new_name": "CLOCK", "to": "R2.1", "chain_class": "Slow" })), call("reference.rename", json!({ "names": { "J1": "J77" } }))]).expect("the chain changes");
+    let text = written(&engine).split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(text.contains("(net_chain \"CLOCK\" (from \"J77\" \"1\") (to \"R2\" \"1\")"), "{text}");
+    let class = engine.project.as_ref().and_then(|project| project.file.get("net_settings.net_chain_classes")).cloned();
+    assert_eq!(class.expect("the classes")["CLOCK"], "Slow");
+
+    let last = clock["nets"].as_array().expect("nets").iter().find(|net| net.as_str().is_some_and(|net| net.starts_with("Net-"))).expect("the net of J2").clone();
+    engine.apply_batch(&[call("net_chain.remove_net", json!({ "net": last }))]).expect("the net goes");
+    assert!(written(&engine).contains("(passthrough block)"));
+    assert!(!chains(&engine)["chains"].to_string().contains(last.as_str().expect("a name")));
+    assert!(engine.apply_batch(&[call("net_chain.remove_net", json!({ "net": "/A1" }))]).is_err());
+
+    while engine.undo().is_some() {}
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(written(&engine), before);
 }

@@ -142,6 +142,10 @@ impl View {
         Ok(Some(View { text, kind, unwrapped, renamed, bold, unseen, marks, scaled }))
     }
 
+    pub(crate) fn net_chains(&self) -> &SavedChains {
+        &self.marks.net_chains
+    }
+
     pub(crate) fn origin(self, source: &str, base: String) -> Origin {
         let (original, library) = match self.unwrapped {
             Some(unwrapped) => (unwrapped, Some(lf(source))),
@@ -158,10 +162,6 @@ impl Origin {
 
     pub fn pin_maps(&self) -> &PinMaps {
         &self.marks.pin_maps
-    }
-
-    pub fn net_chains(&self) -> &SavedChains {
-        &self.marks.net_chains
     }
 
     pub fn is_locked(&self, uuid: crate::kiid::Kiid) -> bool {
@@ -184,6 +184,11 @@ impl Origin {
     }
 
     pub(crate) fn save_schematic(&self, written: String, screen: &crate::sch::screen::Screen) -> String {
+        let text = self.save_items(written, screen);
+        screen.net_chains.write(&self.marks.net_chains, &text, FormatMode::Normal).expect("the merged text is balanced")
+    }
+
+    fn save_items(&self, written: String, screen: &crate::sch::screen::Screen) -> String {
         let current = variants::current(screen);
         let (renamed, base) = (variants::follow(&self.renamed, &current), variants::follow(&self.base, &current));
         if renamed == self.renamed && base == self.base {

@@ -11,6 +11,7 @@ mod import_graphics;
 pub mod lib_shape_properties;
 mod table_properties;
 mod increment;
+mod net_chain;
 pub mod new_symbol;
 pub mod pin_properties;
 mod rescue;
@@ -34,6 +35,7 @@ pub use image_properties::IMAGE_PROPERTIES;
 pub use increment::INCREMENT;
 pub use lib_shape_properties::LIB_SHAPE_PROPERTIES;
 pub use table_properties::TABLE_PROPERTIES;
+pub use net_chain::{CREATE_NET_CHAIN, EDIT_NET_CHAIN};
 pub use new_symbol::NEW_SYMBOL;
 pub use pin_properties::PIN_PROPERTIES;
 pub use rescue::{REMAP_SYMBOLS, RESCUE_SYMBOLS, open_remap, open_rescue};
@@ -58,6 +60,8 @@ pub static DIALOGS: &[&Dialog] = &[
     &UPDATE_FROM_PCB,
     &RESCUE_SYMBOLS,
     &REMAP_SYMBOLS,
+    &CREATE_NET_CHAIN,
+    &EDIT_NET_CHAIN,
     &NEW_SYMBOL,
     &PIN_PROPERTIES,
     &UPDATE_SYMBOL_FIELDS,

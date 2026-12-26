@@ -105,6 +105,7 @@ pub struct Screen {
     pub load_error: Option<LoadFailure>,
     pub removed_sheets: Vec<(usize, SchItem)>,
     pub kicad11: Option<std::sync::Arc<crate::kicad11::Origin>>,
+    pub net_chains: crate::kicad11::SavedChains,
     pub altium: Option<std::sync::Arc<crate::import::altium::native_sch::Origin>>,
 }
 
@@ -142,6 +143,7 @@ impl Screen {
             load_error: None,
             removed_sheets: Vec::new(),
             kicad11: None,
+            net_chains: Default::default(),
             altium: None,
         }
     }

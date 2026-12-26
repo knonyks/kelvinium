@@ -456,6 +456,7 @@ pub(super) fn settle_filled(calls: &[Call], output: &[Value], stale: &mut BTreeS
 }
 
 pub(super) fn run_calls(commit: &mut Commit, calls: &[Call], stop: &dyn Fn() -> bool) -> Result<(), BatchError> {
+    let references = sch_net_chain::end_references(commit.design());
     for (index, call) in calls.iter().enumerate() {
         commit.current_call = index;
         if stop() {
@@ -486,7 +487,7 @@ pub(super) fn run_calls(commit: &mut Commit, calls: &[Call], stop: &dyn Fn() -> 
         };
         result.map_err(|error| BatchError { index, command: call.command.clone(), error })?;
     }
-    sch_wire::push_hook(commit).and_then(|()| pcb_teardrops::push_hook(commit)).map_err(|error| {
+    sch_net_chain::follow_references(commit, references).and_then(|()| sch_wire::push_hook(commit)).and_then(|()| pcb_teardrops::push_hook(commit)).map_err(|error| {
         let index = calls.len().saturating_sub(1);
         BatchError { index, command: calls.last().map_or(String::new(), |call| call.command.clone()), error }
     })

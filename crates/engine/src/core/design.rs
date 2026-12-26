@@ -850,7 +850,7 @@ impl Design {
 
     pub fn screen_settings(&self, index: usize) -> ScreenSettings {
         let screen = &self.schematic().screens[index].screen;
-        ScreenSettings { page: screen.page.clone(), title_block: screen.title_block.clone(), root_page: screen.root_page.clone() }
+        ScreenSettings { page: screen.page.clone(), title_block: screen.title_block.clone(), root_page: screen.root_page.clone(), net_chains: screen.net_chains.clone() }
     }
 
     pub fn nets(&self) -> &[String] {
@@ -929,6 +929,7 @@ pub struct ScreenSettings {
     pub page: crate::drawing_sheet::PageInfo,
     pub title_block: crate::drawing_sheet::TitleBlock,
     pub root_page: Option<String>,
+    pub net_chains: crate::kicad11::SavedChains,
 }
 
 const FOOTPRINT_SLOT: Slot = Slot { list: List::Footprints, index: 0 };

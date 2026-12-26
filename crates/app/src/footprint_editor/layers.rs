@@ -139,7 +139,7 @@ pub fn height(s: &State, room: f32) -> f32 {
 pub fn panel(s: &State, height: f32) -> El {
     let c = &s.theme.c;
     let objects = s.footprint_editor.appearance.tab == Tab::Objects;
-    let header = row().h(space::CONTROL).px(4.0).items_center().gap(2.0)
+    let header = row().h(space::CONTROL).px(4.0).items_center().gap(4.0)
         .child(layers_panel::tab(s, Tab::Layers, s.tr("Layers")))
         .child(layers_panel::tab(s, Tab::Objects, s.tr("Objects")));
     let body = if objects { layers_panel::object_rows(s) } else { layers_panel::flat_rows(s) };
