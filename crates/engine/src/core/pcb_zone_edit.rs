@@ -55,7 +55,7 @@ pub(super) const EDIT_ZONE: CommandDef = CommandDef {
         ArgDef::new("name", ArgKind::Text, "The zone name; a rule area name is made unique. Omit to keep the zone value."),
         ArgDef::new("net", ArgKind::Text, "The net of a copper zone: a net name, or empty text for no net; ignored for rule areas. Omit to keep the net."),
         ArgDef::new("locked", ArgKind::Bool, "Lock or unlock the zone. Omit to keep the zone value."),
-        ArgDef::new("fill_mode", ArgKind::Text, "Solid or hatched fill. Omit to keep the zone value.").values(&["solid", "hatched"]),
+        ArgDef::new("fill_mode", ArgKind::Text, "Solid, hatched or copper thieving fill. Copper thieving needs a KiCad 11 board. Omit to keep the zone value.").values(&["solid", "hatched", "thieving"]),
         ArgDef::new("hatch_orientation", ArgKind::Number, "Angle of the hatch lines in degrees, stored in the range above -180 up to 180. Omit to keep it."),
         ArgDef::new("hatch_width", ArgKind::Integer, "The hatch line width in nanometres, at least min_width in a hatched zone. Omit to keep the zone value."),
         ArgDef::new("hatch_gap", ArgKind::Integer, "The hatch gap in nanometres, at least min_width in a hatched zone. Omit to keep the zone value."),
@@ -172,6 +172,9 @@ pub(super) fn edit_zones(commit: &mut Commit, args: &Args, ids: Vec<Kiid>) -> Re
         if spoke_width.unwrap_or(current.thermal_spoke_width) < minimum {
             return Err(CommandError::bad_argument("spoke_width", "Thermal spoke width cannot be smaller than the minimum width."));
         }
+        if args.opt_text("fill_mode") == Some("thieving") && (board.kicad11.is_none() || current.is_rule_area || !current.first_layer().is_copper()) {
+            return Err(CommandError::bad_argument("fill_mode", "Copper thieving needs a copper zone on a KiCad 11 board."));
+        }
         let hatched = args.opt_text("fill_mode").map_or(current.fill_mode == ZoneFillMode::HatchPattern, |mode| mode == "hatched");
         if hatched {
             for (argument, held, given) in [("hatch_width", current.hatch_thickness, hatch_width), ("hatch_gap", current.hatch_gap, hatch_gap)] {
@@ -208,7 +211,11 @@ pub(super) fn edit_zones(commit: &mut Commit, args: &Args, ids: Vec<Kiid>) -> Re
             set_given(&mut zone.net, net.filter(|_| !zone.is_rule_area));
             set_given(&mut zone.locked, args.opt_bool("locked"));
             if let Some(mode) = args.opt_text("fill_mode") {
-                zone.fill_mode = if mode == "hatched" { ZoneFillMode::HatchPattern } else { ZoneFillMode::Polygons };
+                zone.fill_mode = match mode {
+                    "hatched" => ZoneFillMode::HatchPattern,
+                    "thieving" => zone.fill_mode,
+                    _ => ZoneFillMode::Polygons,
+                };
             }
             if let Some(angle) = args.opt_number("hatch_orientation") {
                 zone.hatch_orientation = EdaAngle(angle).normalize180().0;
@@ -276,6 +283,9 @@ pub(super) fn edit_zones(commit: &mut Commit, args: &Args, ids: Vec<Kiid>) -> Re
                 };
             }
             set_given(&mut zone.hatch_pitch, pitch);
+            if zone.thieving().is_some() || args.opt_text("fill_mode") == Some("thieving") {
+                zone.make_thieving();
+            }
         })?;
     }
     Ok(())

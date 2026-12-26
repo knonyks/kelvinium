@@ -169,6 +169,9 @@ fn flip_zone(board: &Board, zone: &mut Zone, centre: V2) {
         }
     };
     zone.outline.iter_mut().for_each(mirror_chain);
+    if let Some(settings) = zone.thieving_mut() {
+        settings.orientation = (360.0 - settings.orientation).rem_euclid(360.0);
+    }
     let fills = std::mem::take(&mut zone.fills);
     zone.fills = fills
         .into_iter()

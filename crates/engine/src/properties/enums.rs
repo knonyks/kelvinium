@@ -107,6 +107,7 @@ pub static VIATYPE: Map = &[(4, "Through"), (2, "Blind"), (3, "Buried"), (1, "Mi
 pub static WIRE_STYLE: Map = &[(-1, "Default"), (0, "Solid"), (1, "Dashed"), (2, "Dotted"), (3, "Dash-Dot"), (4, "Dash-Dot-Dot")];
 pub static ZONE_CONNECTION: Map = &[(-1, "Inherited"), (0, "None"), (1, "Thermal reliefs"), (2, "Solid"), (3, "Thermal reliefs for PTH")];
 pub static ZONE_FILL_MODE: Map = &[(0, "Solid fill"), (1, "Hatch pattern")];
+pub static THIEVING_PATTERN: Map = &[(0, "Dots"), (1, "Squares"), (2, "Hatch")];
 
 pub static KICAD_T: Map = &[
     (-1, "<not used>"),

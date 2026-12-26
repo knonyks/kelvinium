@@ -26,7 +26,7 @@ fn board_with_a_drill_map() -> String {
     )
 }
 
-fn folder(name: &str) -> PathBuf {
+pub(super) fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("kelvin-kicad11-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("a scratch folder");
     dir
@@ -151,15 +151,15 @@ fn a_footprint_with_a_hidden_drawn_item_is_not_added_to_a_board() {
     std::fs::write(&file, "(kicad_pcb (version 20260206) (generator \"pcbnew\") (generator_version \"10.0\") (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal)))\n").expect("the board is written");
     std::fs::write(dir.join("b.kicad_pro"), "{}").expect("the project is written");
     std::fs::write(dir.join("fp-lib-table"), "(fp_lib_table (version 7) (lib (name \"t\") (type \"KiCad\") (uri \"${KIPRJMOD}/t.pretty\") (options \"\") (descr \"\")))\n").expect("the table is written");
-    std::fs::write(dir.join("t.pretty/E.kicad_mod"), "(footprint \"E\" (version 20261031) (generator \"pcbnew\") (layer \"F.Cu\") (zone (net 0) (layer \"F.Cu\") (uuid \"77777777-7777-7777-7777-777777777777\") (hatch edge 0.5) (connect_pads (clearance 0)) (min_thickness 0.25) (fill (thermal_gap 0.5) (thermal_bridge_width 0.5) (thieving (mode dots))) (polygon (pts (xy 0 0) (xy 1 0) (xy 1 1)))))\n").expect("the footprint is written");
+    std::fs::write(dir.join("t.pretty/E.kicad_mod"), "(footprint \"E\" (version 20261031) (generator \"pcbnew\") (layer \"F.Cu\") (drill_map (uuid \"77777777-7777-7777-7777-777777777777\") (layer \"F.Cu\") (offset 0 0) (size 1)))\n").expect("the footprint is written");
     let mut engine = Engine::open(&file).expect("the board opens");
     let call = Call { command: "board.place_footprint".to_owned(), args: serde_json::json!({ "footprint": "t:E", "at": [0, 0] }) };
     let placed = engine.apply_batch(&[call]).map(|_| ());
     let footprints = engine.design().board.as_ref().map_or(0, |(_, board)| board.footprints.len());
     std::fs::remove_dir_all(&dir).ok();
-    let refused = placed.expect_err("the thieving fill would be lost");
+    let refused = placed.expect_err("the drill map would be lost");
     let refused = format!("{refused:?}");
-    assert!(refused.contains("copper thieving zone fills on F.Cu"), "{refused}");
+    assert!(refused.contains("drill charts and drill maps on F.Cu"), "{refused}");
     assert_eq!(footprints, 0);
 }
 

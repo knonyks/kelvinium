@@ -10,6 +10,7 @@ mod hatch;
 mod memo;
 mod report;
 mod teardrops;
+mod thieving;
 pub(crate) mod items;
 pub(crate) mod spokes;
 #[cfg(test)]
@@ -592,7 +593,9 @@ fn fill_traced(board: &mut Board, rules: &FillRules, zones: &[u32], connectivity
         }
         for layer in zone.layers.seq() {
             to_fill.push((z as usize, layer));
-            islands_map.entry(z).or_default().insert(layer, IsolatedIslands::default());
+            if zone.thieving().is_none() {
+                islands_map.entry(z).or_default().insert(layer, IsolatedIslands::default());
+            }
             if zone.fill_mode == ZoneFillMode::HatchPattern {
                 board.design.zone_layer_properties.entry(layer).or_default();
             }
@@ -955,7 +958,7 @@ impl Refill<'_> {
 
     fn remove_refill_islands(&mut self, items: &[FillKey], initially_fully_isolated: &BTreeSet<FillKey>) {
         let mut map: BTreeMap<u32, BTreeMap<PcbLayerId, IsolatedIslands>> = BTreeMap::new();
-        for &(z, layer) in items {
+        for &(z, layer) in items.iter().filter(|(z, _)| self.board.zones[*z].thieving().is_none()) {
             map.entry(z as u32).or_default().insert(layer, IsolatedIslands::default());
         }
         refresh_zones_in_connectivity(self.connectivity, self.board, map.keys().copied());

@@ -7,7 +7,7 @@ use crate::pcb::pad::{Pad, PadAttrib, PadProp};
 use crate::pcb::padstack::{DrillShape, PadShape, UnconnectedLayerMode};
 use crate::pcb::units::ki_round;
 use crate::pcb::trigo::EdaAngle;
-use crate::pcb::zone::{IslandRemovalMode, PlacementSource, Zone, ZoneConnection, ZoneFillMode};
+use crate::pcb::zone::{IslandRemovalMode, PlacementSource, Thieving, ThievingPattern, Zone, ZoneConnection, ZoneFillMode};
 
 use super::access::*;
 use super::acc_padstack;
@@ -275,6 +275,10 @@ fn zone_of<'a>(item: &'a ItemRef) -> &'a Zone {
     }
 }
 
+fn thieving_of(item: &ItemRef, value: fn(Thieving) -> Value) -> Result<Value, PropError> {
+    zone_of(item).thieving().map(value).ok_or(PropError::NotAvailable)
+}
+
 fn zone_mut<'a>(item: &'a mut ItemMut) -> &'a mut Zone {
     match item {
         ItemMut::Zone(z) => z,
@@ -342,12 +346,48 @@ fn zone(name: &str) -> Option<Accessor> {
             Ok(())
         }),
         "Fill Mode" => read_write(
-            |_, i| Ok(Value::Enum(zone_of(i).fill_mode as i32)),
+            |_, i| Ok(Value::Enum(i32::from(zone_of(i).fill_mode == ZoneFillMode::HatchPattern))),
             |_, i, v| {
                 zone_mut(i).fill_mode = if int(v) == 0 { ZoneFillMode::Polygons } else { ZoneFillMode::HatchPattern };
                 Ok(())
             },
         ),
+        "Thieving Pattern" => read_write(|_, i| thieving_of(i, |settings| Value::Enum(settings.pattern as i32)), |_, i, v| {
+            if let Some(settings) = zone_mut(i).thieving_mut() {
+                settings.pattern = [ThievingPattern::Dots, ThievingPattern::Squares, ThievingPattern::Hatch][int(v) as usize];
+            }
+            Ok(())
+        }),
+        "Thieving Element Size" => read_write(|_, i| thieving_of(i, |settings| Value::Int(settings.element_size)), |_, i, v| {
+            if let Some(settings) = zone_mut(i).thieving_mut() {
+                settings.element_size = int(v);
+            }
+            Ok(())
+        }),
+        "Thieving Gap" => read_write(|_, i| thieving_of(i, |settings| Value::Int(settings.gap)), |_, i, v| {
+            if let Some(settings) = zone_mut(i).thieving_mut() {
+                settings.gap = int(v);
+            }
+            Ok(())
+        }),
+        "Thieving Line Width" => read_write(|_, i| thieving_of(i, |settings| Value::Int(settings.line_width)), |_, i, v| {
+            if let Some(settings) = zone_mut(i).thieving_mut() {
+                settings.line_width = int(v);
+            }
+            Ok(())
+        }),
+        "Thieving Stagger" => read_write(|_, i| thieving_of(i, |settings| Value::Bool(settings.stagger)), |_, i, v| {
+            if let Some(settings) = zone_mut(i).thieving_mut() {
+                settings.stagger = boolean(v);
+            }
+            Ok(())
+        }),
+        "Thieving Orientation" => read_write(|_, i| thieving_of(i, |settings| Value::Angle(settings.orientation)), |_, i, v| {
+            if let Some(settings) = zone_mut(i).thieving_mut() {
+                settings.orientation = double(v);
+            }
+            Ok(())
+        }),
         "Hatch Orientation" => read_write(|_, i| Ok(Value::Angle(zone_of(i).hatch_orientation)), |_, i, v| {
             zone_mut(i).hatch_orientation = double(v);
             Ok(())

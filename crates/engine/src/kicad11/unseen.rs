@@ -7,7 +7,6 @@ const IMAGE_SCALE_VERSION: i32 = 20260623;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Gap {
-    Thieving,
     DrillChart,
     DrillSymbol,
     DrillTolerance,
@@ -49,7 +48,6 @@ pub struct Unseen {
 impl Gap {
     fn label(self) -> &'static str {
         match self {
-            Gap::Thieving => "copper thieving zone fills",
             Gap::DrillChart => "drill charts and drill maps",
             Gap::DrillSymbol => "drill symbol settings",
             Gap::DrillTolerance => "drill hole tolerances",
@@ -70,7 +68,7 @@ impl Gap {
     }
 
     fn is_drawn(self) -> bool {
-        matches!(self, Gap::Thieving | Gap::DrillChart | Gap::StackupTable)
+        matches!(self, Gap::DrillChart | Gap::StackupTable)
     }
 
     fn matters_to_checks(self) -> bool {
@@ -148,12 +146,12 @@ pub fn blocks_fill(unseen: &[Unseen], layers: Lset) -> Option<String> {
 }
 
 pub fn blocks_route(unseen: &[Unseen]) -> Option<String> {
-    let in_the_way = describe_any(unseen.iter().filter(|item| item.gap.is_drawn() && item.gap != Gap::Thieving && item.is_on_copper_or_edge()))?;
+    let in_the_way = describe_any(unseen.iter().filter(|item| item.gap.is_drawn() && item.is_on_copper_or_edge()))?;
     Some(format!("Kelvin cannot route this board: it does not read these items of the KiCad 11 file, so a track could cross them: {}. Route it in KiCad 11.", in_the_way))
 }
 
 pub fn incomplete_copper(unseen: &[Unseen]) -> Option<String> {
-    let missing = describe_any(unseen.iter().filter(|item| item.gap.is_drawn() && item.gap != Gap::Thieving && item.is_on_copper_or_edge()))?;
+    let missing = describe_any(unseen.iter().filter(|item| item.gap.is_drawn() && item.is_on_copper_or_edge()))?;
     Some(format!("This result is incomplete: Kelvin does not read these items of the KiCad 11 file, so they are missing from it: {}.", missing))
 }
 
@@ -224,8 +222,7 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
             "grid_item" => Gap::GridItem,
             "net_chains" | "net_chain" | "passthrough" => Gap::NetChain,
             "sim_electrical_type" => Gap::PadSimulation,
-            "thieving" => Gap::Thieving,
-            "mode" | "instances" => return None,
+            "instances" => return None,
             "generated" => Gap::Generator,
             "locked" => Gap::Locked,
             "pin_maps" | "associated_footprints" | "pin_map_override" => Gap::PinMap,

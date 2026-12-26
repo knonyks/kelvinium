@@ -294,7 +294,7 @@ pub mod pcb_track {
 
 pub mod zone {
     use super::*;
-    use crate::pcb::zone::{IslandRemovalMode, ZoneFillMode};
+    use crate::pcb::zone::{IslandRemovalMode, ThievingPattern, ZoneFillMode};
 
     fn zone<'a>(item: &'a ItemRef) -> Option<&'a crate::pcb::zone::Zone> {
         match item {
@@ -305,6 +305,26 @@ pub mod zone {
 
     pub fn is_copper_zone(_: &Cx, item: &ItemRef) -> bool {
         zone(item).is_some_and(|z| !z.is_rule_area && z.first_layer().is_copper())
+    }
+
+    pub fn is_non_thieving_copper_zone(cx: &Cx, item: &ItemRef) -> bool {
+        is_copper_zone(cx, item) && !is_thieving(cx, item)
+    }
+
+    fn pattern(item: &ItemRef) -> Option<ThievingPattern> {
+        zone(item)?.thieving().map(|settings| settings.pattern)
+    }
+
+    pub fn is_thieving(_: &Cx, item: &ItemRef) -> bool {
+        pattern(item).is_some()
+    }
+
+    pub fn is_thieving_hatch(_: &Cx, item: &ItemRef) -> bool {
+        pattern(item) == Some(ThievingPattern::Hatch)
+    }
+
+    pub fn is_thieving_stamps(_: &Cx, item: &ItemRef) -> bool {
+        pattern(item).is_some_and(|pattern| pattern != ThievingPattern::Hatch)
     }
 
     pub fn is_rule_area(_: &Cx, item: &ItemRef) -> bool {

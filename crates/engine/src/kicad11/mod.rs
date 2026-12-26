@@ -10,6 +10,8 @@ mod scale;
 mod tests;
 #[cfg(test)]
 mod body_tests;
+#[cfg(test)]
+mod thieving_tests;
 mod unseen;
 mod variants;
 mod view;

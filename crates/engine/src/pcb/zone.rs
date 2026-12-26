@@ -31,10 +31,28 @@ pub enum ZoneConnection {
     ThtThermal,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ZoneFillMode {
     Polygons,
     HatchPattern,
+    Thieving(Thieving),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThievingPattern {
+    Dots,
+    Squares,
+    Hatch,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Thieving {
+    pub pattern: ThievingPattern,
+    pub element_size: i32,
+    pub gap: i32,
+    pub line_width: i32,
+    pub stagger: bool,
+    pub orientation: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -172,6 +190,35 @@ impl Zone {
 
     pub fn is_on_copper_layer(&self) -> bool {
         self.layers.and(Lset::all_cu()).any()
+    }
+
+    pub fn thieving(&self) -> Option<Thieving> {
+        match self.fill_mode {
+            ZoneFillMode::Thieving(settings) => Some(settings),
+            _ => None,
+        }
+    }
+
+    pub fn make_thieving(&mut self) {
+        self.net = 0;
+        self.set_layer_set(Lset::of(&[self.first_layer()]));
+        if self.thieving().is_none() {
+            self.fill_mode = ZoneFillMode::Thieving(Thieving {
+                pattern: ThievingPattern::Dots,
+                element_size: mm_to_iu(0.5),
+                gap: mm_to_iu(1.0),
+                line_width: self.min_thickness.max(mm_to_iu(0.3)),
+                stagger: false,
+                orientation: 0.0,
+            });
+        }
+    }
+
+    pub fn thieving_mut(&mut self) -> Option<&mut Thieving> {
+        match &mut self.fill_mode {
+            ZoneFillMode::Thieving(settings) => Some(settings),
+            _ => None,
+        }
     }
 
     pub fn first_layer(&self) -> PcbLayerId {
@@ -521,6 +568,43 @@ impl Parser<'_> {
         Ok(zone)
     }
 
+    fn parse_thieving(&mut self, zone: &mut Zone) -> Result<()> {
+        while self.next()? != Tok::Right {
+            if self.lx.cur_tok() == Tok::Left {
+                self.next()?;
+            }
+            let key = self.keyword();
+            let ZoneFillMode::Thieving(settings) = &mut zone.fill_mode else { return Err(self.lx.expecting("mode thieving")) };
+            match key.as_str() {
+                "type" => {
+                    self.next()?;
+                    settings.pattern = match self.lx.text() {
+                        "dots" => ThievingPattern::Dots,
+                        "squares" => ThievingPattern::Squares,
+                        "hatch" => ThievingPattern::Hatch,
+                        _ => return Err(self.lx.expecting("dots, squares or hatch")),
+                    };
+                }
+                "size" | "gap" | "width" => {
+                    let value = self.parse_board_units(&key)?;
+                    let held = match key.as_str() {
+                        "size" => &mut settings.element_size,
+                        "gap" => &mut settings.gap,
+                        _ => &mut settings.line_width,
+                    };
+                    if value > 0 {
+                        *held = value;
+                    }
+                }
+                "stagger" => settings.stagger = self.parse_bool()?,
+                "orientation" => settings.orientation = self.parse_double("orientation")?,
+                _ => return Err(self.lx.expecting("type, size, gap, width, stagger or orientation")),
+            }
+            self.need_right()?;
+        }
+        Ok(())
+    }
+
     fn parse_zone_fill(&mut self, zone: &mut Zone) -> Result<()> {
         while self.next()? != Tok::Right {
             if self.lx.cur_tok() == Tok::Left {
@@ -534,10 +618,15 @@ impl Parser<'_> {
                     zone.fill_mode = match self.lx.text() {
                         "hatch" => ZoneFillMode::HatchPattern,
                         "segment" | "polygon" => ZoneFillMode::Polygons,
-                        _ => return Err(self.lx.expecting("segment, hatch or polygon")),
+                        "thieving" => {
+                            zone.make_thieving();
+                            zone.fill_mode
+                        }
+                        _ => return Err(self.lx.expecting("segment, hatch, polygon or thieving")),
                     };
                     self.need_right()?;
                 }
+                "thieving" => self.parse_thieving(zone)?,
                 "hatch_thickness" => zone.hatch_thickness = self.closing(|p| p.parse_board_units("hatch_thickness"))?,
                 "hatch_gap" => zone.hatch_gap = self.closing(|p| p.parse_board_units("hatch_gap"))?,
                 "hatch_orientation" => zone.hatch_orientation = self.closing(|p| p.parse_double("hatch_orientation"))?,
@@ -593,7 +682,7 @@ impl Parser<'_> {
                 }
                 _ => {
                     return Err(self.lx.expecting(
-                        "mode, arc_segments, thermal_gap, thermal_bridge_width, hatch_thickness, hatch_gap, hatch_orientation, hatch_smoothing_level, hatch_smoothing_value, hatch_border_algorithm, hatch_min_hole_area, smoothing, radius, island_removal_mode, or island_area_min",
+                        "mode, arc_segments, thermal_gap, thermal_bridge_width, hatch_thickness, hatch_gap, hatch_orientation, hatch_smoothing_level, hatch_smoothing_value, hatch_border_algorithm, hatch_min_hole_area, thieving, smoothing, radius, island_removal_mode, or island_area_min",
                     ))
                 }
             }
@@ -728,6 +817,8 @@ impl Out<'_> {
         let hatched = zone.fill_mode == ZoneFillMode::HatchPattern;
         if hatched {
             self.print("(mode hatch)");
+        } else if zone.thieving().is_some() {
+            self.print("(mode thieving)");
         }
         if !teardrop {
             self.print(&format!("(thermal_gap {}) (thermal_bridge_width {})", iu(zone.thermal_gap), iu(zone.thermal_spoke_width)));
@@ -766,6 +857,16 @@ impl Out<'_> {
                 "(hatch_border_algorithm {algorithm}) (hatch_min_hole_area {})",
                 format_double2str(zone.hatch_hole_min_area)
             ));
+        }
+        if let Some(settings) = zone.thieving() {
+            let pattern = match settings.pattern {
+                ThievingPattern::Dots => "dots",
+                ThievingPattern::Squares => "squares",
+                ThievingPattern::Hatch => "hatch",
+            };
+            let [size, gap, width] = [settings.element_size, settings.gap, settings.line_width].map(iu);
+            let stagger = if settings.stagger { "yes" } else { "no" };
+            self.print(&format!("(thieving (type {pattern}) (size {size}) (gap {gap}) (width {width}) (stagger {stagger}) (orientation {}))", format_double2str(settings.orientation)));
         }
         self.print(")");
     }

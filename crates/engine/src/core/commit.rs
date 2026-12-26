@@ -625,7 +625,18 @@ impl<'a> Commit<'a> {
                 Ok(())
             }
             Item::Sch(SchItem::Sheet(sheet)) => self.design.link_sheet(doc, sheet),
-            Item::Sch(_) | Item::Board(_) => Ok(()),
+            Item::Board(item) => {
+                let thieving = match item {
+                    BoardItem::Zone(zone) => zone.thieving().is_some(),
+                    BoardItem::Footprint(footprint) => footprint.zones.iter().any(|zone| zone.thieving().is_some()),
+                    _ => false,
+                };
+                if thieving && self.design.board.as_ref().is_some_and(|(_, board)| board.kicad11.is_none()) {
+                    return Err(CommandError::Refused("KiCad 10 has no copper thieving fill, and this board is a KiCad 10 file".to_owned()));
+                }
+                Ok(())
+            }
+            Item::Sch(_) => Ok(()),
         }
     }
 

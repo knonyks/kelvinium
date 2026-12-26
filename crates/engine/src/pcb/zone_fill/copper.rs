@@ -701,7 +701,7 @@ impl Filler<'_> {
             }
         }
         let higher_priority_knockouts = self.higher_priority_knockouts(zone, layer);
-        let memo_key = (!hatch).then(|| self.back_half_key(zone, &fill, &clearance_holes, &zone_clearances, &thermal_spokes, &thermal_pad_holes, &higher_priority_knockouts, smoothed_outline, max_extents)).flatten();
+        let memo_key = (z.fill_mode == ZoneFillMode::Polygons).then(|| self.back_half_key(zone, &fill, &clearance_holes, &zone_clearances, &thermal_spokes, &thermal_pad_holes, &higher_priority_knockouts, smoothed_outline, max_extents)).flatten();
         if let Some(job) = memo_key.and_then(|key| super::memo::get_job(self.memo, key)) {
             caches.pre_knockout_fill = job.pre_knockout_fill.as_ref().map(ShapePolySet::clone_drop_triangulation);
             caches.same_net_apron = job.same_net_apron.as_ref().map(ShapePolySet::clone_drop_triangulation);
@@ -770,6 +770,8 @@ impl Filler<'_> {
                 caches.pre_hatch_solid_fill = Some(solid);
             }
             self.add_hatch_fill_type_on_zone(zone, layer, &mut fill, &rings_to_protect);
+        } else if let Some(settings) = z.thieving() {
+            self.add_copper_thieving_pattern(zone, layer, settings, &mut fill);
         } else {
             fill.fracture(true);
             connect_nearby_polys(&mut fill, z.min_thickness);
@@ -893,6 +895,8 @@ impl Filler<'_> {
         fill.deflate(half_min_width - epsilon, CornerStrategy::ChamferAllCorners, self.max_error);
         if z.fill_mode == ZoneFillMode::HatchPattern {
             self.add_hatch_fill_type_on_zone(zone, layer, &mut fill, &ShapePolySet::new());
+        } else if let Some(settings) = z.thieving() {
+            self.add_copper_thieving_pattern(zone, layer, settings, &mut fill);
         }
         if half_min_width - epsilon > epsilon {
             fill.inflate(half_min_width - epsilon, CornerStrategy::RoundAllCorners, self.max_error, false);
