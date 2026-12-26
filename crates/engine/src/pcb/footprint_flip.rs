@@ -6,7 +6,7 @@ use crate::geom::V2;
 use crate::settings::layer_id;
 
 use super::board::Board;
-use super::footprint::Footprint;
+use super::footprint::{BodyOutline, Footprint};
 use super::item::Drawing;
 use super::layer::*;
 use super::pad::Pad;
@@ -213,6 +213,9 @@ pub fn flip_footprint(board: &Board, footprint: &mut Footprint) {
             }
             _ => {}
         }
+    }
+    if let Some(BodyOutline::Layer(layer)) = footprint.body.as_mut().map(|body| &mut body.outline) {
+        *layer = flip_layer(board, *layer);
     }
     for point in &mut footprint.points {
         point.pos = mirror_y(point.pos, centre.y);

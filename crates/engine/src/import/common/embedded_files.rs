@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::font::add_font_files;
 use crate::geom::mmh3_hash::Mmh3Hash;
+use crate::pcb::embedded::{EmbeddedFile, EmbeddedFileType, EmbeddedFiles, add_file};
 use crate::project::backup::sha256_hex;
 use crate::project::pcm::user_cache_path;
 use crate::sch::items::base64_decode;
@@ -25,6 +26,14 @@ pub fn compress_and_encode(data: &[u8]) -> (String, String) {
     let size = zstd_safe::compress(&mut compressed[..], data, ZSTD_LEVEL).expect("the buffer holds the compress bound");
     compressed.truncate(size);
     (base64_encode(&compressed), data_hash(data))
+}
+
+pub fn embed_model(files: &mut EmbeddedFiles, name: &str, data: &[u8]) -> String {
+    if !files.contains_key(name) {
+        let (compressed_encoded_data, data_hash) = compress_and_encode(data);
+        add_file(files, EmbeddedFile { name: name.to_owned(), file_type: EmbeddedFileType::Model, compressed_encoded_data, data_hash });
+    }
+    format!("kicad-embed://{name}")
 }
 
 pub fn decompress_and_decode(compressed_encoded_data: &str, stored_hash: &str, allow_empty_hash: bool) -> Option<(Vec<u8>, String)> {

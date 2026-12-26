@@ -12,6 +12,7 @@ use kelvin_engine::pcb::board_bbox::board_edges_bbox;
 use kelvin_engine::pcb::export::archive::zip;
 use kelvin_engine::pcb::export::vrml::board_vrml_text;
 use kelvin_engine::pcb::export::{DateTime, Reporter};
+use kelvin_engine::pcb::extruded_body::with_bodies_as_models;
 use kelvin_engine::pcb::footprint::{FP_SMD, FP_THROUGH_HOLE};
 use kelvin_engine::pcb::footprint_bbox::{compute_bounding_box, BoardVisibility};
 use kelvin_engine::pcb::item::Drawing;
@@ -290,12 +291,14 @@ pub fn pcb3d(input: &Input, options: &Options, reporter: &mut Reporter) -> Resul
     super::refuse_unread(input)?;
     let mut summary = Pcb3dSummary::default();
     let mut cache = model_cache(input);
+    let shown = with_bodies_as_models(input.board);
+    let source = shown.as_ref().unwrap_or(input.board);
     let board = if options.synthesize {
-        let (board, made) = synth::with_stand_ins(input.board, &mut cache).map_err(written)?;
+        let (board, made) = synth::with_stand_ins(source, &mut cache).map_err(written)?;
         summary.synthesized = made.iter().filter(|part| options.include_dnp || !board.footprints[part.footprint].is_dnp()).count();
         Cow::Owned(board)
     } else {
-        Cow::Borrowed(input.board)
+        Cow::Borrowed(source)
     };
     let bounds = frame(&board);
     let top_left = [f64::from(bounds.left()) / 1e6 - SVG_MARGIN_MM, f64::from(bounds.top()) / 1e6 - SVG_MARGIN_MM];

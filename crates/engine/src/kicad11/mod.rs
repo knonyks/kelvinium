@@ -8,6 +8,8 @@ mod rule_area;
 mod scale;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod body_tests;
 mod unseen;
 mod variants;
 mod view;

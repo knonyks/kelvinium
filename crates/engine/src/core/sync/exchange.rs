@@ -248,9 +248,10 @@ pub(in crate::core) fn exchange_footprint(board: &Board, existing: &Footprint, n
         new.allow_solder_mask_bridges = existing.allow_solder_mask_bridges;
     }
     if flags.reset_3d_models {
-        *updated |= new.models != existing.models;
+        *updated |= new.models != existing.models || new.body != existing.body;
     } else {
         new.models.clone_from(&existing.models);
+        new.body = existing.body.clone().or(new.body.take());
         for (name, file) in &existing.embedded_files {
             if file.file_type == EmbeddedFileType::Model {
                 new.embedded_files.insert(name.clone(), file.clone());

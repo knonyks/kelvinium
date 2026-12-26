@@ -14,6 +14,7 @@ use crate::pcb::board_stackup::board_stackup;
 use crate::pcb::connectivity::ConnectivityData;
 use crate::pcb::export::{Reporter, Severity};
 use crate::pcb::dimension::Dimension;
+use crate::pcb::extruded_body::with_bodies_as_models;
 use crate::pcb::footprint_hull::transform_hole_to_polygon;
 use crate::pcb::export::vrml::exporter_vrml::{board_colors, find_color, finish_colors, mask_colors, silkscreen_colors};
 use crate::pcb::footprint::Footprint;
@@ -180,7 +181,7 @@ fn to_sfvec4f(color: &Color4d) -> Sfvec4f {
 impl BoardAdapter {
     pub fn new(board: Arc<Board>, connectivity: Arc<ConnectivityData>, dimension_shapes: DimensionShapes, cfg: Eda3dViewerSettings) -> BoardAdapter {
         BoardAdapter {
-            board,
+            board: with_bodies_as_models(&board).map_or(board, Arc::new),
             connectivity,
             dimension_shapes,
             cfg,

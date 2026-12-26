@@ -1,7 +1,7 @@
 // Port of KiCad 10.0.8 pcbnew/footprint.cpp, common/lib_id.cpp and the footprint parts of pcbnew/pcb_io/kicad_sexpr.
 
 mod model;
-pub use model::Model3d;
+pub use model::{BodyMaterial, BodyOutline, ExtrudedBody, Model3d};
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -111,6 +111,7 @@ pub struct Footprint {
     pub drawings: Vec<Drawing>,
     pub pads: Vec<Pad>,
     pub models: Vec<Model3d>,
+    pub body: Option<Box<ExtrudedBody>>,
     pub embedded_fonts: bool,
     pub embedded_files: EmbeddedFiles,
     pub component_classes: Vec<String>,
@@ -171,6 +172,7 @@ impl Footprint {
             drawings: Vec::new(),
             pads: Vec::new(),
             models: Vec::new(),
+            body: None,
             embedded_fonts: false,
             embedded_files: EmbeddedFiles::new(),
             component_classes: Vec::new(),
@@ -456,10 +458,7 @@ impl Parser<'_> {
                     let pad = self.parse_pad(&frame)?;
                     fp.pads.push(pad);
                 }
-                "model" => {
-                    let model = self.parse_3d_model()?;
-                    fp.models.push(model);
-                }
+                "model" => self.parse_model_or_body(&mut fp)?,
                 "embedded_fonts" => fp.embedded_fonts = self.closing(Self::parse_bool)?,
                 "embedded_files" => self.parse_embedded_files(&mut fp.embedded_files)?,
                 "point" => fp.points.push(self.parse_point()?),
@@ -967,6 +966,9 @@ impl Out<'_> {
         files.sort_by(|a, b| a.name.cmp(&b.name));
         if !files.is_empty() {
             self.format_embedded_files(files.into_iter(), !for_board);
+        }
+        if let Some(body) = fp.body.as_ref().filter(|_| self.kicad11) {
+            self.format_extruded_body(body);
         }
         for model in &fp.models {
             self.format_3d_model(model);

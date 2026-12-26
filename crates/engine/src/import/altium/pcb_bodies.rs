@@ -7,6 +7,7 @@ use crate::geom::mmh3_hash::Mmh3Hash;
 use crate::geom::shape::{ARC_HIGH_DEF, ErrorLoc};
 use crate::geom::shape_line_chain::ShapeLineChain;
 use crate::geom::shape_poly_set::ShapePolySet;
+use crate::import::common::embedded_files::embed_model;
 use crate::pcb::export::step::component::srgb_to_linear;
 use crate::pcb::export::step::mesh::{Point, Triangle};
 use crate::pcb::export::step::model::{Body, Material, Part, StepModel};
@@ -16,7 +17,7 @@ use crate::pcb::units::ki_round;
 
 use super::parser_pcb_records::{AComponentBody6, body_kind};
 use super::pcb::AltiumPcb;
-use super::pcb_board::{embed_file, iu_to_mm, placed_model};
+use super::pcb_board::{iu_to_mm, placed_model};
 
 const SPHERE_RINGS: usize = 12;
 const PLASTIC: i32 = 0x33_3333;
@@ -82,7 +83,7 @@ impl AltiumPcb<'_> {
         let data = step.windows(6).position(|window| window == b"\nDATA;").unwrap_or_default();
         let mut hash = Mmh3Hash::new(0);
         hash.add_data(&step[data..]);
-        let filename = embed_file(footprint, &format!("body_{}.step", hash.digest().to_string_hex()), &step);
+        let filename = embed_model(&mut footprint.embedded_files, &format!("body_{}.step", hash.digest().to_string_hex()), &step);
         let place = position(reference) - origin;
         let placed = AComponentBody6 { model_rotation: [0.0; 3], rotation: 0.0, ..reference.clone() };
         let model = placed_model(filename, &placed, [iu_to_mm(place.x), -iu_to_mm(place.y), 0.0], footprint, board_thickness);

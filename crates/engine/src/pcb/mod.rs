@@ -20,6 +20,7 @@ pub mod dimension_geom;
 pub mod drc;
 pub mod embedded;
 pub mod expr;
+pub mod extruded_body;
 pub mod export;
 pub mod fix_board_shape;
 pub mod footprint;
