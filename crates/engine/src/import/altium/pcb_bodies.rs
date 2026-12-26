@@ -47,6 +47,7 @@ fn solid_body(elem: &AComponentBody6, origin: V2) -> Option<Body> {
         body_kind::EXTRUDED if elem.outline.len() >= 3 => {
             outline.add_outline(&ShapeLineChain::from_points(&elem.outline, true));
             outline.move_by(V2::new(-origin.x, -origin.y));
+            outline.simplify();
             elem.extruded_z
         }
         body_kind::CYLINDER if elem.cylinder[0] > 0 => {
