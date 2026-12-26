@@ -1803,30 +1803,6 @@ KiCad 10.0.8 rebuilds net classes, stackup and board finish from the dialog cont
 - Outputs: components at 0 degrees are unchanged. In a turned component the angles of pads and texts differ, and the anchor of the footprint moves with the hull. This is an exception to rule 2 of this file.
 - Decided: the user, 2026-12-25: use the right angle even where KiCad 11 has the fault, as an exception to rule 2.
 
-### Knocked-out text boxes and table cells with turned text, on KiCad 11 boards
-
-- Lane: KiCad 11 table cells
-- Reason class: corrupts work
-- KiCad source: KiCad 11.0.0-rc1 `pcbnew/pcb_textbox.cpp`, `PCB_TEXTBOX::TransformTextToPolySet` (`finalPoly.Rotate( angle, GetCenter() )`)
-- KiCad does: it turns the filled box by the text angle, although the box already has its turned corners. The box of a 3 x 12 mm text box with 90 degree text is plotted 12 x 3 mm, over other items. KiCad 10.0.8 plots it in place.
-- Kelvin does: the box stays in place, as in KiCad 10 (`textbox_text_to_poly_set`, `crates/engine/src/pcb/plot/brditems_textbox.rs`).
-- Why: the plot would cover copper or silkscreen that the board does not show there.
-- Test: `knockout_table_cells_are_exported_saved_and_set_as_in_kicad_11_and_a_kicad_10_board_refuses_them` covers unturned cells only.
-- Outputs: plots and ODB++ of such boxes differ from KiCad 11.0.0-rc1.
-- Decided: agent, 2026-12-26.
-
-### Polygon corners on KiCad 11 boards can differ by 1 nm
-
-- Lane: KiCad 11 table cells
-- Reason class: cannot exist
-- KiCad source: KiCad 10.0.8 `thirdparty/clipper2` (2.0.1) and KiCad 11.0.0-rc1 `thirdparty/clipper2` (3.0.0)
-- KiCad does: the newer library rounds the crossing point of two edges differently.
-- Kelvin does: it uses the port of 2.0.1 for all boards, so results equal KiCad 10 and can be 1 nm from KiCad 11.
-- Why: a second polygon library for 1 nm, which no fabricator can resolve, is not worth its upkeep.
-- Test: the same test compares within 1 nm.
-- Outputs: polygon corners of KiCad 11 boards.
-- Decided: agent, 2026-12-26.
-
 ## Lane 024-rust-io (0.2.4)
 
 ### A size in a damaged file that the file cannot hold is a load error
