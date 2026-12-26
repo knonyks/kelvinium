@@ -24,7 +24,7 @@ use super::parser_pcb::{record, ALibrary};
 use super::parser_pcb_records::{AArc6, AComponentBody6, AFill6, APad6, ARegion6, AText6, ATrack6, AVia6};
 use super::parser_utils::altium_to_kicad_lib_id;
 use super::pcb::AltiumPcb;
-use super::pcb_board::{field_mut, set_field_text};
+use super::pcb_board::{DEFAULT_BOARD_THICKNESS_MM, field_mut, set_field_text};
 use super::pcb_compound_file::AltiumPcbCompoundFile;
 use super::pcb_fold::{altium_make_pad_layer_custom, altium_set_footprint_stackup};
 use super::props_utils::read_string;
@@ -95,6 +95,7 @@ impl AltiumPcb<'_> {
 
         let mut drawn_copper = Lset::EMPTY;
         let mut primitive_index = 0;
+        let mut shaped_bodies = Vec::new();
         while parser.get_remaining_bytes() >= 4 {
             let record_type = parser.peek_u8();
             match i32::from(record_type) {
@@ -138,7 +139,11 @@ impl AltiumPcb<'_> {
                 }
                 record::MODEL => {
                     let component_body = AComponentBody6::read(&mut parser)?;
-                    self.convert_component_body6_to_footprint_item(lib_file, footprint, &component_body);
+                    if component_body.has_own_shape() {
+                        shaped_bodies.push(component_body);
+                    } else {
+                        self.convert_component_body6_to_footprint_item(lib_file, footprint, &component_body);
+                    }
                 }
                 _ => return Err(IoError::new(format!("Record of unknown type: '{record_type}'."))),
             }
@@ -146,6 +151,7 @@ impl AltiumPcb<'_> {
         }
 
         let mut fp = self.board.footprints.remove(footprint).into_inner();
+        Self::convert_shaped_bodies(&mut fp, &shaped_bodies, V2::default(), DEFAULT_BOARD_THICKNESS_MM);
         fold_region_pads(&mut fp);
         number_jumpered_pads(&mut fp, &*self.board);
         auto_position_fields(&*self.board, &mut fp);

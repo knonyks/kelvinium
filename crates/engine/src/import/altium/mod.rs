@@ -16,6 +16,7 @@ pub mod native_new;
 pub mod native_sch;
 pub mod native_sch_new;
 pub mod pcb_board;
+pub mod pcb_bodies;
 pub mod pcb_compound_file;
 pub mod pcb_dimensions;
 pub mod pcb_fold;

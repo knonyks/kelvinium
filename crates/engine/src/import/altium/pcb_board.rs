@@ -31,7 +31,7 @@ use super::pcb::{
 use super::pcb_compound_file::AltiumPcbCompoundFile;
 use super::project_variants::altium_unique_id_to_kiid;
 
-const DEFAULT_BOARD_THICKNESS_MM: f64 = 1.6;
+pub(super) const DEFAULT_BOARD_THICKNESS_MM: f64 = 1.6;
 const DEFAULT_EDGE_WIDTH_MM: f64 = 0.05;
 const FORBIDDEN_FILE_NAME_CHARS: &str = "*?\\/:\"<>|";
 pub(super) const COMPOUND_FILE_HEADER: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
@@ -79,7 +79,7 @@ fn rotate_point_f64(x: &mut f64, y: &mut f64, angle: EdaAngle) {
     *y = ny;
 }
 
-fn iu_to_mm(value: i32) -> f64 {
+pub(super) fn iu_to_mm(value: i32) -> f64 {
     f64::from(value) / 1e6
 }
 
@@ -109,7 +109,16 @@ fn is_layer_name_top_side(name: &str) -> bool {
     true
 }
 
-fn placed_model(filename: String, elem: &AComponentBody6, [mut x, mut y, mut z]: [f64; 3], footprint: &Footprint, board_thickness: f64) -> Model3d {
+pub(super) fn embed_file(footprint: &mut Footprint, name: &str, data: &[u8]) -> String {
+    if !footprint.embedded_files.contains_key(name) {
+        let (compressed_encoded_data, data_hash) = compress_and_encode(data);
+        let file = EmbeddedFile { name: name.to_owned(), file_type: EmbeddedFileType::Model, compressed_encoded_data, data_hash };
+        crate::pcb::embedded::add_file(&mut footprint.embedded_files, file);
+    }
+    format!("kicad-embed://{name}")
+}
+
+pub(super) fn placed_model(filename: String, elem: &AComponentBody6, [mut x, mut y, mut z]: [f64; 3], footprint: &Footprint, board_thickness: f64) -> Model3d {
     let flipped = footprint.layer == B_CU;
     let mut orientation = footprint.orient;
     if flipped {
@@ -536,18 +545,8 @@ impl AltiumPcb<'_> {
     }
 
     pub(super) fn helper_embed_model(footprint: &mut crate::pcb::footprint::Footprint, model_name: &str, compressed: &[u8]) -> String {
-        if !footprint.embedded_files.contains_key(model_name) {
-            let data = miniz_oxide::inflate::decompress_to_vec_zlib(compressed).unwrap_or_else(|error| error.output);
-            let (compressed_encoded_data, data_hash) = compress_and_encode(&data);
-            let file = EmbeddedFile {
-                name: model_name.to_string(),
-                file_type: EmbeddedFileType::Model,
-                compressed_encoded_data,
-                data_hash,
-            };
-            crate::pcb::embedded::add_file(&mut footprint.embedded_files, file);
-        }
-        format!("kicad-embed://{model_name}")
+        let data = miniz_oxide::inflate::decompress_to_vec_zlib(compressed).unwrap_or_else(|error| error.output);
+        embed_file(footprint, model_name, &data)
     }
 
     pub(super) fn convert_component_body6_to_footprint_item(
@@ -573,6 +572,7 @@ impl AltiumPcb<'_> {
     }
 
     pub(super) fn parse_components_bodies6_data(&mut self, reader: &mut AltiumBinaryParser) -> Result<(), IoError> {
+        let mut shaped: BTreeMap<u16, Vec<AComponentBody6>> = BTreeMap::new();
         while reader.get_remaining_bytes() >= 4 {
             let elem = AComponentBody6::read(reader)?;
             if elem.component == ALTIUM_COMPONENT_NONE {
@@ -584,6 +584,10 @@ impl AltiumPcb<'_> {
                     elem.component,
                     self.components.len()
                 )));
+            }
+            if elem.has_own_shape() {
+                shaped.entry(elem.component).or_default().push(elem);
+                continue;
             }
             if !elem.model_is_embedded {
                 continue;
@@ -604,6 +608,12 @@ impl AltiumPcb<'_> {
             let z = iu_to_mm(ki_round(z));
             let model = placed_model(filename, &elem, [x, y, z], footprint, iu_to_mm(board_thickness));
             footprint.models.push(model);
+        }
+        let board_thickness = iu_to_mm(self.board.design.board_thickness);
+        for (component, bodies) in shaped {
+            let footprint = &mut self.board.footprints[self.components[component as usize]];
+            let origin = footprint.pos;
+            Self::convert_shaped_bodies(footprint, &bodies, origin, board_thickness);
         }
         reader.expect_fully_parsed("ComponentsBodies6")
     }

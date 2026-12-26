@@ -2,10 +2,13 @@
 
 use super::binary_parser::AltiumBinaryParser;
 use super::parser_pcb::*;
-use super::parser_pcb_records::AArc6;
+use super::parser_pcb_records::{AArc6, AComponentBody6};
 use super::pcb::AltiumPcb;
 use super::props_utils::Props;
 use crate::geom::V2;
+use crate::import::common::embedded_files::decompress_and_decode;
+use crate::pcb::footprint::Footprint;
+use crate::pcb::trigo::EdaAngle;
 use crate::pcb::board::Board;
 use crate::pcb::layer::F_CU;
 use crate::pcb::track::BoardTrack;
@@ -166,4 +169,56 @@ fn polygon_vertex_outside_coordinate_range_is_discarded() {
     assert_eq!(bottom - top, 6_515_100);
     assert_eq!(vertices[1].position, V2::new(89_077_800, -72_237_600));
     assert_eq!(vertices[2].position, V2::new(95_427_800, -71_983_600));
+}
+
+fn body_record(properties: &str, outline: &[[f64; 2]]) -> AComponentBody6 {
+    let mut content = vec![record::MODEL as u8];
+    let mut fields = vec![0u8; 18];
+    let text = format!("|{properties}\0");
+    fields.extend((text.len() as u32).to_le_bytes());
+    fields.extend(text.as_bytes());
+    fields.extend((outline.len() as u32).to_le_bytes());
+    fields.extend(outline.iter().flatten().flat_map(|value| (value * 10_000.0).to_le_bytes()));
+    content.extend((fields.len() as u32).to_le_bytes());
+    content.extend(fields);
+    AComponentBody6::read(&mut AltiumBinaryParser::new(content)).expect("the record parses")
+}
+
+#[test]
+fn bodies_that_carry_their_own_shape_become_one_embedded_model_at_their_place_and_height() {
+    let place = "MODEL.2D.X=1000mil|MODEL.2D.Y=1000mil|MODEL.3D.DZ=0mil";
+    let bodies = [
+        body_record(
+            &format!("MODEL.MODELTYPE=0|{place}|STANDOFFHEIGHT=10mil|MODEL.EXTRUDED.MINZ=10mil|MODEL.EXTRUDED.MAXZ=50mil|BODYCOLOR3D=255|MODEL.2D.ROTATION=30"),
+            &[[900.0, 950.0], [1100.0, 950.0], [1100.0, 1050.0], [900.0, 1050.0]],
+        ),
+        body_record("MODEL.MODELTYPE=2|MODEL.2D.X=1200mil|MODEL.2D.Y=1000mil|STANDOFFHEIGHT=0mil|MODEL.CYLINDER.RADIUS=20mil|MODEL.CYLINDER.HEIGHT=100mil", &[]),
+        body_record("MODEL.MODELTYPE=3|MODEL.2D.X=700mil|MODEL.2D.Y=1000mil|STANDOFFHEIGHT=20mil|MODEL.SPHERE.RADIUS=50mil", &[]),
+        body_record("MODEL.MODELTYPE=2|MODEL.CYLINDER.RADIUS=20mil|MODEL.CYLINDER.HEIGHT=99999999999mil", &[]),
+    ];
+    assert!(bodies.iter().all(AComponentBody6::has_own_shape) && !body_record("MODEL.EMBED=TRUE", &[]).has_own_shape());
+    let mut footprint = Footprint::new();
+    footprint.set_position(V2::new(25_400_000, -20_320_000));
+    footprint.set_orientation(EdaAngle(90.0));
+    let origin = footprint.pos;
+    AltiumPcb::convert_shaped_bodies(&mut footprint, &bodies, origin, 1.6);
+
+    let [model] = &footprint.models[..] else { panic!("one model") };
+    let [x, y, z] = model.offset;
+    assert!((x - 5.08).abs() < 1e-9 && y.abs() < 1e-9 && z == 0.0 && model.rotation == [0.0, 0.0, 90.0], "{model:?}");
+    let name = model.filename.strip_prefix("kicad-embed://").expect("an embedded file");
+    let file = &footprint.embedded_files[name];
+    let (step, _) = decompress_and_decode(&file.compressed_encoded_data, &file.data_hash, false).expect("the model unpacks");
+    let step = String::from_utf8(step).expect("a STEP file is text");
+    let solids = step.matches("MANIFOLD_SOLID_BREP(").count();
+    assert_eq!(solids, 3);
+    let points = step.split("CARTESIAN_POINT('',(").skip(1).map(|rest| rest.split(')').next().unwrap().split(',').map(|value| value.parse::<f64>().unwrap()).collect::<Vec<_>>());
+    let points: Vec<Vec<f64>> = points.collect();
+    let span = |axis: usize| points.iter().fold([f64::MAX, f64::MIN], |[low, high], point| [low.min(point[axis]), high.max(point[axis])]);
+    for (axis, [low, high]) in [(0, [-8.89, 5.588]), (1, [-1.27, 1.27]), (2, [0.0, 3.048])] {
+        let [found_low, found_high] = span(axis);
+        assert!((found_low - low).abs() < 0.02 && (found_high - high).abs() < 0.02, "axis {axis}: {found_low} {found_high}");
+    }
+    let scene = crate::pcb::model3d::step::load_text(&step).expect("the 3D view loads the model");
+    assert!(!scene.coords.is_empty());
 }

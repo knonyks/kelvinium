@@ -8,7 +8,7 @@ use super::parser_pcb::{
     altium_layer_from_name, altium_versioned_layer, expect_subrecord_length_at_least, layer, pad_mode, record, text_type,
     AltiumRegionKind, AltiumVertice, ALTIUM_COMPONENT_NONE, ALTIUM_KEEPOUT_ALL, ALTIUM_POLYGON_NONE,
 };
-use super::props_utils::{convert_to_kicad_unit, read_bool, read_double, read_int, read_kicad_unit, read_string};
+use super::props_utils::{convert_to_kicad_unit, convert_to_kicad_unit_checked, read_bool, read_double, read_int, read_kicad_unit, read_kicad_unit_checked, read_string};
 use super::Log;
 use crate::geom::util::ki_round;
 use crate::geom::vector2d::V2;
@@ -130,6 +130,11 @@ pub struct AComponentBody6 {
     pub model_is_embedded: bool,
     pub model_name: String,
     pub model_type: i32,
+    pub body_color_override: bool,
+    pub extruded_z: [i32; 2],
+    pub cylinder: [i32; 2],
+    pub sphere_radius: i32,
+    pub outline: Vec<V2>,
     pub model_source: i32,
     pub model_snap_count: i32,
     pub model_position: [f64; 3],
@@ -137,7 +142,33 @@ pub struct AComponentBody6 {
     pub rotation: f64,
 }
 
+pub mod body_kind {
+    pub const EXTRUDED: i32 = 0;
+    pub const GENERIC: i32 = 1;
+    pub const CYLINDER: i32 = 2;
+    pub const SPHERE: i32 = 3;
+}
+
+fn component_body_outline(reader: &mut AltiumBinaryParser) -> Vec<V2> {
+    if reader.get_remaining_subrecord_bytes() < 4 {
+        return Vec::new();
+    }
+    let count = reader.read_u32() as usize;
+    if count.checked_mul(16) != Some(reader.get_remaining_subrecord_bytes()) {
+        return Vec::new();
+    }
+    let points: Vec<_> = (0..count).map(|_| [reader.read_f64(), -reader.read_f64()].map(convert_to_kicad_unit_checked)).collect();
+    if points.iter().flatten().any(|(_, clamped)| *clamped) {
+        return Vec::new();
+    }
+    points.iter().map(|[(x, _), (y, _)]| V2::new(*x, *y)).collect()
+}
+
 impl AComponentBody6 {
+    pub fn has_own_shape(&self) -> bool {
+        matches!(self.model_type, body_kind::EXTRUDED | body_kind::CYLINDER | body_kind::SPHERE)
+    }
+
     pub fn read(reader: &mut AltiumBinaryParser) -> Result<AComponentBody6, IoError> {
         check_record(reader, record::MODEL, "ComponentsBodies6 stream has invalid recordtype")?;
         reader.read_and_set_subrecord_length();
@@ -149,8 +180,21 @@ impl AComponentBody6 {
             return Err(IoError::new("ComponentsBodies6 stream has no properties"));
         }
         let unit = |key: &str| f64::from(read_kicad_unit(&props, key, "0mil"));
+        let lengths = ["STANDOFFHEIGHT", "MODEL.EXTRUDED.MINZ", "MODEL.EXTRUDED.MAXZ", "MODEL.CYLINDER.RADIUS", "MODEL.CYLINDER.HEIGHT", "MODEL.SPHERE.RADIUS"]
+            .map(|key| read_kicad_unit_checked(&props, key, "0mil"));
+        let overflows = |height: i64| i32::try_from(i64::from(lengths[0].0) + height).is_err();
+        let unusable = lengths.iter().any(|(_, clamped)| *clamped) || overflows(i64::from(lengths[4].0)) || overflows(2 * i64::from(lengths[5].0));
+        let [standoff_height, min_z, max_z, radius, height, sphere_radius] = lengths.map(|(value, _)| if unusable { 0 } else { value });
         let body = AComponentBody6 {
             component,
+            standoff_height,
+            extruded_z: [min_z, max_z],
+            cylinder: [radius, height],
+            sphere_radius,
+            model_type: read_int(&props, "MODEL.MODELTYPE", body_kind::GENERIC),
+            body_color_3d: read_int(&props, "BODYCOLOR3D", -1),
+            body_color_override: read_bool(&props, "BODYOVERRIDECOLOR", true),
+            outline: component_body_outline(reader),
             model_name: read_string(&props, "MODEL.NAME", ""),
             model_id: read_string(&props, "MODELID", ""),
             model_is_embedded: read_bool(&props, "MODEL.EMBED", false),
