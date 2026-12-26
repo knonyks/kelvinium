@@ -154,6 +154,7 @@ pub fn unpack_table(msg: bt::Table) -> Result<Option<Table>, UnpackError> {
         layer: layer_from_proto(msg.layer),
         locked: is_locked(msg.locked),
         uuid: kiid_or_random(msg.id.as_ref()),
+        generated: None,
     };
     for cell in msg.cells {
         let Some(text_box) = cell.text_box else { continue };
@@ -282,6 +283,7 @@ pub fn pack_drawing(ctx: &BoardCtx, drawing: &Drawing, footprint: Option<Kiid>) 
         Drawing::Barcode(barcode) => pack_any(&pack_barcode(ctx, barcode, footprint)),
         Drawing::ReferenceImage(image) => pack_any(&pack_reference_image(ctx, image, footprint)),
         Drawing::Target(target) => pack_any(&pack_target(target)),
+        Drawing::DrillMap(_) => Any::default(),
     }
 }
 

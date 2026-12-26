@@ -108,6 +108,7 @@ pub static WIRE_STYLE: Map = &[(-1, "Default"), (0, "Solid"), (1, "Dashed"), (2,
 pub static ZONE_CONNECTION: Map = &[(-1, "Inherited"), (0, "None"), (1, "Thermal reliefs"), (2, "Solid"), (3, "Thermal reliefs for PTH")];
 pub static ZONE_FILL_MODE: Map = &[(0, "Solid fill"), (1, "Hatch pattern")];
 pub static THIEVING_PATTERN: Map = &[(0, "Dots"), (1, "Squares"), (2, "Hatch")];
+pub static TABLE_UNITS: Map = &[(0, "Millimeters"), (1, "Inches"), (2, "Mils")];
 
 pub static KICAD_T: Map = &[
     (-1, "<not used>"),
@@ -134,6 +135,9 @@ pub static KICAD_T: Map = &[
     (20, "Leader"),
     (24, "Target"),
     (30, "Point"),
+    (1028, "Drill Map"),
+    (1029, "Drill Chart"),
+    (1030, "Stackup Table"),
     (25, "Zone"),
     (26, "ItemList"),
     (27, "NetInfo"),

@@ -55,7 +55,7 @@ pub fn scene(s: &mut State, kind: Kind, state: &str) {
             d.end = at(-6.0, 10.0);
         }
         (_, Kind::Text | Kind::Barcode | Kind::ReferenceImage | Kind::ImportGraphics) => {}
-        (_, Kind::Characteristics | Kind::StackupTable) => {
+        (_, Kind::Characteristics | Kind::StackupTable | Kind::DrillChart) => {
             d.end = at(-20.0, -12.0);
             d.cursor = Some((d.end, None));
             if state == "started" {

@@ -95,6 +95,7 @@ pub(crate) fn load_board_in(cache: Option<&BoardCache>, path: &str, reporter: &m
         Ok(mut board) => {
             crate::pcb::text_vars::set_project(&mut board, file);
             load_project_design_settings(&mut board, file);
+            crate::pcb::generated_table::refresh_board(&mut board);
             Some((board, BoardFile::new(&absolute(file))))
         }
         Err(error) => {

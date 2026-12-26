@@ -610,6 +610,7 @@ fn drawing_flag_locked(drawing: &Drawing) -> bool {
         Drawing::ReferenceImage(image) => image.locked,
         Drawing::Table(table) => table.locked,
         Drawing::Barcode(barcode) => barcode.locked,
+        Drawing::DrillMap(map) => map.locked,
     }
 }
 
@@ -619,7 +620,7 @@ fn drawing_passes(filter: &SelectionFilter, drawing: &Drawing, in_footprint: boo
         Drawing::ReferenceImage(_) => filter.graphics && !in_footprint,
         Drawing::Text(_) | Drawing::TextBox(_) | Drawing::Table(_) => filter.text,
         Drawing::Dimension(_) => filter.dimensions,
-        Drawing::Barcode(_) => filter.other_items,
+        Drawing::Barcode(_) | Drawing::DrillMap(_) => filter.other_items,
     }
 }
 

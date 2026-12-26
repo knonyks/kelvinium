@@ -5,6 +5,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use kelvin_engine::kiid::Kiid;
 use kelvin_engine::pcb::board::Board;
 use kelvin_engine::pcb::footprint::Footprint;
+use kelvin_engine::pcb::item::Drawing;
 
 use super::*;
 
@@ -213,6 +214,11 @@ impl Pairing<'_> {
     }
 }
 
+fn drill_maps(board: &Board) -> impl Iterator<Item = ItemId> {
+    let maps = board.drawings.iter().enumerate().filter(|(_, drawing)| matches!(drawing, Drawing::DrillMap(_)));
+    maps.map(|(index, _)| ItemId::Drawing(index))
+}
+
 impl BoardScene {
     pub fn caught_up(&mut self, board: &Board, inputs: &Inputs, view: &ViewOptions, pixels_per_nm: f64, changed: &[Kiid]) -> bool {
         if !same_painting(&self.built.view, view) || self.built.pixels_per_nm != pixels_per_nm {
@@ -224,6 +230,7 @@ impl BoardScene {
         let wanted: FxHashSet<Kiid> = changed.iter().copied().collect();
         let mut items: Vec<ItemId> = self.repainted.drain().collect();
         items.push(ItemId::BoardOutline);
+        items.extend(drill_maps(board));
         items.extend(board.zones.iter().enumerate().filter(|(_, zone)| wanted.contains(&zone.uuid)).map(|(i, _)| ItemId::Zone(i)));
         for (f, fp) in board.footprints.iter().enumerate() {
             let whole = wanted.contains(&fp.uuid);
@@ -380,6 +387,7 @@ impl BoardScene {
         let mut plan = pairing.plan;
         let mut repaint: Vec<ItemId> = self.repainted.iter().copied().collect();
         repaint.push(ItemId::BoardOutline);
+        repaint.extend(drill_maps(old));
         if built.pixels_per_nm != pixels_per_nm {
             let (a, b) = (view_scale(built.pixels_per_nm), view_scale(pixels_per_nm));
             let (lo, hi) = (a.min(b) * (1.0 - LOD_SLACK), a.max(b) * (1.0 + LOD_SLACK));

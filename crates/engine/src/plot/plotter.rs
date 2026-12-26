@@ -518,13 +518,14 @@ pub fn base_plot_image<P: Plotter + ?Sized>(p: &mut P, image: &PlotImage, pos: V
     p.rect(start, end, FillT::NoFill, USE_DEFAULT_LINE_WIDTH, 0);
 }
 
+pub const MARKER_PATTERNS: [u8; 58] = [
+    0o003, 0o100, 0o014, 0o040, 0o020, 0o103, 0o017, 0o043, 0o023, 0o114, 0o140, 0o120, 0o054, 0o034, 0o060, 0o117,
+    0o143, 0o123, 0o057, 0o037, 0o063, 0o154, 0o134, 0o074, 0o174, 0o163, 0o157, 0o137, 0o077, 0o177, 0o110, 0o104,
+    0o101, 0o050, 0o044, 0o041, 0o030, 0o024, 0o021, 0o150, 0o144, 0o141, 0o130, 0o124, 0o121, 0o070, 0o064, 0o061,
+    0o170, 0o164, 0o161, 0o102, 0o042, 0o022, 0o142, 0o122, 0o062, 0o162,
+];
+
 pub fn base_marker<P: Plotter + ?Sized>(p: &mut P, position: V2, diametre: i32, shape_id: u32) {
-    const MARKER_PATTERNS: [u8; 58] = [
-        0o003, 0o100, 0o014, 0o040, 0o020, 0o103, 0o017, 0o043, 0o023, 0o114, 0o140, 0o120, 0o054, 0o034, 0o060, 0o117,
-        0o143, 0o123, 0o057, 0o037, 0o063, 0o154, 0o134, 0o074, 0o174, 0o163, 0o157, 0o137, 0o077, 0o177, 0o110, 0o104,
-        0o101, 0o050, 0o044, 0o041, 0o030, 0o024, 0o021, 0o150, 0o144, 0o141, 0o130, 0o124, 0o121, 0o070, 0o064, 0o061,
-        0o170, 0o164, 0o161, 0o102, 0o042, 0o022, 0o142, 0o122, 0o062, 0o162,
-    ];
     let radius = diametre / 2;
     let Some(&pat) = MARKER_PATTERNS.get(shape_id as usize) else {
         marker_circle(p, position, radius);

@@ -8,6 +8,8 @@ use crate::libeval::units::{EdaDataType, EdaUnits, IuScale, PCB_IU_SCALE};
 use crate::pcb::board::Board;
 use crate::pcb::board_stackup::synchronize_with_board;
 use crate::pcb::export::board_statistics_report::{BoardStatisticsOptions, compute_board_statistics};
+use crate::pcb::drill_map::DrillMap;
+use crate::pcb::generated_table::{documentation_layers, fill_table, refresh_generated_tables, Generated, GeneratedKind, TableUnits};
 use crate::pcb::item::Drawing;
 use crate::pcb::layer::{PcbLayerId, UNDEFINED_LAYER};
 use crate::pcb::pad::PadProp;
@@ -25,7 +27,7 @@ use super::commands::CommandDef;
 use super::commit::Commit;
 use super::design::{Design, DocId, Item};
 use super::pcb_draw::{drawing_layer_of, line_thickness, point};
-use super::pcb_item::BoardItem;
+use super::pcb_item::{move_text_box, BoardItem};
 use super::pcb_table_create::empty_table;
 use super::pcb_text::is_back_layer;
 use super::CommandError;
@@ -68,6 +70,37 @@ pub(super) const ADD_STACKUP_TABLE: CommandDef = CommandDef {
     ],
     kicad_actions: &["pcbnew.InteractiveDrawing.placeStackup"],
     run: add_stackup_table,
+};
+
+pub(super) const ADD_DRILL_CHART: CommandDef = CommandDef {
+    name: "board.add_drill_chart",
+    effects: &[],
+    title: "Place a drill chart",
+    description: "Places a drill chart, as KiCad 11's Add Drill Chart does: a table with one row for each group of holes \
+                  with its symbol, diameter, slot size, plating, count and layers, that follows every change of the \
+                  holes, with its top left corner at the point. Only a KiCad 11 board holds one.",
+    args: &[
+        ArgDef::new("layer", ArgKind::Text, LAYER_DOC).required(),
+        ArgDef::new("at", ArgKind::Point, AT_DOC).required(),
+        ArgDef::new("units", ArgKind::Text, UNITS_DOC).default("\"mm\"").values(&["mm", "inch", "mils"]),
+    ],
+    kicad_actions: &["pcbnew.InteractiveDrawing.placeDrillChart"],
+    run: add_drill_chart,
+};
+
+pub(super) const ADD_DRILL_MAP: CommandDef = CommandDef {
+    name: "board.add_drill_map",
+    effects: &[],
+    title: "Place a drill map",
+    description: "Places a drill map, as KiCad 11's Add Drill Map does: the symbol of each hole and the board outline on \
+                  a documentation layer, that follow every change of the holes. A layer holds one map. Only a KiCad 11 \
+                  board holds one.",
+    args: &[
+        ArgDef::new("layer", ArgKind::Text, "The layer of the map: a documentation layer of the board, such as Dwgs.User.").required(),
+        ArgDef::new("offset", ArgKind::Point, "How far the map is moved from the holes, [x, y] in nanometres.").default("[0, 0]"),
+    ],
+    kicad_actions: &["pcbnew.InteractiveDrawing.placeDrillMap"],
+    run: add_drill_map,
 };
 
 struct Builder<'a> {
@@ -218,7 +251,7 @@ pub(super) fn build_board_characteristics(design: &Design, project: Option<&Proj
     Ok(b.place(point(args, "at")?))
 }
 
-fn initial_caps(text: &str) -> String {
+pub(crate) fn initial_caps(text: &str) -> String {
     let mut out = String::new();
     for (i, word) in text.split(' ').enumerate() {
         if i == 0 {
@@ -235,7 +268,30 @@ fn initial_caps(text: &str) -> String {
     out
 }
 
+fn documentation_layer(design: &Design, args: &Args) -> Result<PcbLayerId, CommandError> {
+    if design.pcb().kicad11.is_none() {
+        return Err(CommandError::Refused("Only a KiCad 11 board holds this, and this board is a KiCad 10 file".to_owned()));
+    }
+    let layer = drawing_layer_of(design, args)?;
+    let refused = || CommandError::argument("layer", format!("{} is not a documentation layer", args.text("layer")));
+    documentation_layers().contains(layer).then_some(layer).ok_or_else(refused)
+}
+
+fn build_generated(design: &Design, args: &Args, kind: GeneratedKind) -> Result<Table, CommandError> {
+    let layer = documentation_layer(design, args)?;
+    let mut generated = Generated::new(kind);
+    generated.units = TableUnits::from_token(args.text("units")).unwrap_or(generated.units);
+    let mut table = Table { generated: Some(Box::new(generated)), ..empty_table(0, mm_to_iu(0.1), layer) };
+    fill_table(design.pcb(), &mut table);
+    let shift = point(args, "at")? - table.cells[0].textbox.shape.start;
+    table.cells.iter_mut().for_each(|cell| move_text_box(&mut cell.textbox, shift));
+    Ok(table)
+}
+
 pub(super) fn build_stackup_table(design: &Design, project: Option<&Project>, args: &Args) -> Result<Table, CommandError> {
+    if design.pcb().kicad11.is_some() {
+        return build_generated(design, args, GeneratedKind::Stackup);
+    }
     let mut b = builder(design, project, args, 7)?;
     let board = b.board;
     let stackup = synchronize_with_board(board);
@@ -270,6 +326,7 @@ pub fn board_table_preview(design: &Design, project: Option<&Project>, command: 
     match command {
         "board.add_board_characteristics" => build_board_characteristics(design, project, &Args::parse(ADD_BOARD_CHARACTERISTICS.args, json)?),
         "board.add_stackup_table" => build_stackup_table(design, project, &Args::parse(ADD_STACKUP_TABLE.args, json)?),
+        "board.add_drill_chart" => build_generated(design, &Args::parse(ADD_DRILL_CHART.args, json)?, GeneratedKind::DrillChart),
         _ => Err(CommandError::Refused(format!("{command} does not place a board table"))),
     }
 }
@@ -282,4 +339,34 @@ fn add_board_characteristics(commit: &mut Commit, args: &Args) -> Result<(), Com
 fn add_stackup_table(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
     let table = build_stackup_table(commit.design(), commit.project(), args)?;
     commit.add(DocId::Board, Item::Board(BoardItem::Drawing(Drawing::Table(Box::new(table)))))
+}
+
+fn add_drill_chart(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
+    let table = build_generated(commit.design(), args, GeneratedKind::DrillChart)?;
+    commit.add(DocId::Board, Item::Board(BoardItem::Drawing(Drawing::Table(Box::new(table)))))
+}
+
+fn add_drill_map(commit: &mut Commit, args: &Args) -> Result<(), CommandError> {
+    let layer = documentation_layer(commit.design(), args)?;
+    let board = commit.design().pcb();
+    if board.drawings.iter().any(|item| matches!(item, Drawing::DrillMap(map) if map.layer == layer)) {
+        return Err(CommandError::argument("layer", format!("{} already has a drill map", args.text("layer"))));
+    }
+    let map = DrillMap { offset: point(args, "offset")?, ..DrillMap::new(layer, board.design.drill_symbols.size) };
+    commit.add(DocId::Board, Item::Board(BoardItem::Drawing(Drawing::DrillMap(Box::new(map)))))
+}
+
+impl Commit<'_> {
+    pub(super) fn refresh_generated_tables(&mut self) {
+        let board = self.design().board.as_ref();
+        let Some((tables, profile)) = board.and_then(|(_, board)| refresh_generated_tables(board)) else { return };
+        let _ = self.edit_board_settings(|settings| {
+            settings.design.drill_symbols = profile;
+            Ok(())
+        });
+        for table in tables {
+            let slot = self.design().locate(DocId::Board, table.uuid).expect("the board holds its own table");
+            self.replace_slot(DocId::Board, slot, Item::Board(BoardItem::Drawing(Drawing::Table(Box::new(table)))));
+        }
+    }
 }

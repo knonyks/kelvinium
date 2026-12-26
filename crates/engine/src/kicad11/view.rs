@@ -40,9 +40,8 @@ pub(super) fn is_hidden(kind: Kind, parent: &str, child: &List) -> bool {
     match kind {
         Kind::Board | Kind::Footprint => match name {
             "constraint" => matches!(parent, "kicad_pcb" | "footprint"),
-            "drill_chart" | "drill_map" | "stackup_table" | "grid_item" | "net_chains" => parent == "kicad_pcb",
+            "grid_item" | "net_chains" => parent == "kicad_pcb",
             "link" => parent == "placement",
-            "drill_symbol_profile" => parent == "setup",
             "sim_electrical_type" => parent == "pad",
             "spec_frequency" | "dielectric_model" => parent == "layer",
             "generated" => child.child("type").and_then(|list| list.atom(0)).is_some_and(|atom| atom.raw != "tuning_pattern"),

@@ -224,7 +224,7 @@ impl BoardAdapter {
                 barcode.transform_shape_to_polygon(&self.board, None, buffer, layer, 0, barcode_error, ErrorLoc::Inside)
             }
             Drawing::TextBox(textbox) => self.textbox_to_poly_set(textbox, None, buffer),
-            Drawing::Table(table) => {
+            Drawing::Table(table) if table.generated.is_none() => {
                 for (index, cell) in table.cells.iter().enumerate() {
                     let shown = table_cell_shown_text(&self.board, None, table, index, 0);
                     buffer.append_set(&textbox_text_to_poly_set(&self.board, &cell.textbox, &shown, max_error));
@@ -242,7 +242,7 @@ impl BoardAdapter {
                     }
                 }
             }
-            Drawing::Target(_) | Drawing::ReferenceImage(_) => {}
+            Drawing::Table(_) | Drawing::DrillMap(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) => {}
         }
         Ok(())
     }
@@ -258,9 +258,9 @@ impl BoardAdapter {
                 convert_polygon_to_triangles(&mut shape, container, self.biu_to_3d_units as f32);
             }
             Drawing::TextBox(textbox) => self.add_text_box(textbox, None, container),
-            Drawing::Table(table) => self.add_table(table, None, container),
+            Drawing::Table(table) if table.generated.is_none() => self.add_table(table, None, container),
             Drawing::Dimension(dimension) => self.add_dimension(dimension, None, container),
-            Drawing::Target(_) | Drawing::ReferenceImage(_) => {}
+            Drawing::Table(_) | Drawing::DrillMap(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) => {}
         }
         Ok(())
     }

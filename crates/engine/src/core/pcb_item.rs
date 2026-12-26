@@ -129,6 +129,7 @@ impl BoardRef<'_> {
                 Drawing::ReferenceImage(_) => "image",
                 Drawing::Table(_) => "table",
                 Drawing::Barcode(_) => "barcode",
+                Drawing::DrillMap(_) => "drill_map",
             },
             BoardRef::Track(BoardTrack::Track(track)) if track.mid.is_some() => "arc",
             BoardRef::Track(BoardTrack::Track(_)) => "segment",
@@ -222,6 +223,7 @@ pub(crate) fn move_drawing(drawing: &mut Drawing, delta: V2) {
             }
         }
         Drawing::Barcode(barcode) => barcode.pos += delta,
+        Drawing::DrillMap(map) => map.offset += delta,
     }
 }
 
@@ -265,6 +267,7 @@ pub fn position(item: BoardRef) -> Option<V2> {
             Drawing::ReferenceImage(image) => Some(image.pos),
             Drawing::Table(table) => table.cells.first().and_then(|cell| shape_position(&cell.textbox.shape)),
             Drawing::Barcode(barcode) => Some(barcode.pos),
+            Drawing::DrillMap(map) => Some(map.offset),
         },
         BoardRef::Track(BoardTrack::Track(track)) => Some(track.start),
         BoardRef::Track(BoardTrack::Via(via)) => Some(via.pos),
@@ -275,7 +278,7 @@ pub fn position(item: BoardRef) -> Option<V2> {
     }
 }
 
-pub(super) fn shape_position(shape: &EdaShape) -> Option<V2> {
+pub(crate) fn shape_position(shape: &EdaShape) -> Option<V2> {
     match shape.shape {
         ShapeType::Arc => Some(shape.arc_center),
         ShapeType::Poly => shape.poly.iter().flatten().find_map(|chain| chain.points.first().copied()),
@@ -385,6 +388,7 @@ pub(super) fn format_ref(out: &mut Out, board: &Board, item: BoardRef) {
             Drawing::ReferenceImage(image) => out.format_reference_image(image),
             Drawing::Table(table) => out.format_table(table, None),
             Drawing::Barcode(barcode) => out.format_barcode(barcode),
+            Drawing::DrillMap(map) => out.format_drill_map(map),
         },
         BoardRef::Track(track) => out.format_track(track, &cu_stack),
         BoardRef::Zone(zone) => out.format_zone(zone),

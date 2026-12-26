@@ -568,7 +568,7 @@ fn zone_changes(boards: &Boards) -> Vec<Change> {
 
 fn drawing_kind(drawing: &Drawing) -> ItemKind {
     match drawing {
-        Drawing::Shape(_) | Drawing::Target(_) => ItemKind::Graphic,
+        Drawing::Shape(_) | Drawing::Target(_) | Drawing::DrillMap(_) => ItemKind::Graphic,
         Drawing::Text(_) | Drawing::TextBox(_) | Drawing::Table(_) | Drawing::Barcode(_) => ItemKind::Text,
         Drawing::Dimension(_) => ItemKind::Dimension,
         Drawing::ReferenceImage(_) => ItemKind::Image,

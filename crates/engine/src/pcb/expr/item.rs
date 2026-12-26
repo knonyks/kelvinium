@@ -109,6 +109,7 @@ impl ItemId {
             ItemRef::ReferenceImage(_) => PCB_REFERENCE_IMAGE_T,
             ItemRef::Barcode(_) => PCB_BARCODE_T,
             ItemRef::Target(_) => PCB_TARGET_T,
+            ItemRef::DrillMap(_) => PCB_DRILL_MAP_T,
             ItemRef::TuningPattern(_) => PCB_GENERATOR_T,
             ItemRef::Point(_) => PCB_POINT_T,
             _ => unreachable!("a board item is not a schematic item"),
@@ -133,6 +134,7 @@ impl ItemId {
             ItemRef::ReferenceImage(image) => image.layer,
             ItemRef::Barcode(barcode) => barcode.layer,
             ItemRef::Target(target) => target.layer,
+            ItemRef::DrillMap(map) => map.layer,
             ItemRef::TuningPattern(generator) => generator.layer,
             ItemRef::Point(point) => point.layer,
             _ => unreachable!("a board item is not a schematic item"),
@@ -199,6 +201,7 @@ impl ItemId {
             ItemRef::ReferenceImage(image) => image.uuid,
             ItemRef::Barcode(barcode) => barcode.uuid,
             ItemRef::Target(target) => target.uuid,
+            ItemRef::DrillMap(map) => map.uuid,
             ItemRef::TuningPattern(generator) => generator.uuid,
             ItemRef::Point(point) => point.uuid,
             _ => unreachable!("a board item is not a schematic item"),
@@ -262,6 +265,7 @@ fn drawing_view(drawing: &Drawing) -> ItemRef<'_> {
         Drawing::ReferenceImage(image) => ItemRef::ReferenceImage(image),
         Drawing::Table(table) => ItemRef::PcbTable(table),
         Drawing::Barcode(barcode) => ItemRef::Barcode(barcode),
+        Drawing::DrillMap(map) => ItemRef::DrillMap(map),
     }
 }
 

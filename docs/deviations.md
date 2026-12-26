@@ -2008,3 +2008,15 @@ KiCad 10.0.8 rebuilds net classes, stackup and board finish from the dialog cont
 - Test: none. The export of that board ran out of memory before the change and writes the file after it.
 - Outputs: no other output differs. A board with 100 or fewer such pads gets KiCad's holes.
 - Decided: orchestrator, 2026-12-25.
+
+### The symbols of a drill chart are plotted only on the layer of the chart
+
+- Lane: orchestrator, KiCad 11
+- Reason class: corrupts work
+- KiCad source: 11.0.0-rc1 `pcbnew/plot_brditems_plotter.cpp`, `BRDITEMS_PLOTTER::PlotChartSymbols`.
+- KiCad does: the function does not ask whether the layer of the chart is plotted. The symbols of a chart on `Dwgs.User` land in the Gerber of `F.Cu`, the mask, the silkscreen and `Edge.Cuts` as well.
+- Kelvin does: `plot_chart_symbols` (`crates/engine/src/pcb/plot/brditems_table.rs`) plots them only when the layer of the chart is among the plotted layers.
+- Why: the lines become copper on the made board and can join nets.
+- Test: `kicad11::drill_tests::a_drill_map_plots_as_kicad_11_draws_it` plots `Eco1.User` of a board with charts on two other layers.
+- Outputs: every plot of a board with a drill chart on a layer that is not plotted.
+- Decided: orchestrator, 2026-12-26.

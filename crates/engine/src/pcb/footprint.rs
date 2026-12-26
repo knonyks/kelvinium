@@ -931,6 +931,7 @@ impl Out<'_> {
                 Drawing::ReferenceImage(image) => self.format_reference_image(image),
                 Drawing::Table(table) => self.format_table(table, Some(&frame)),
                 Drawing::Barcode(barcode) => self.format_barcode(barcode),
+                Drawing::DrillMap(map) => self.format_drill_map(map),
             }
         }
         let mut points: Vec<&Point> = fp.points.iter().collect();

@@ -526,6 +526,8 @@ pub static COMMANDS: &[CommandDef] = &[
     pcb_dimension::ADD_DIMENSION_LEADER,
     pcb_table_board::ADD_BOARD_CHARACTERISTICS,
     pcb_table_board::ADD_STACKUP_TABLE,
+    pcb_table_board::ADD_DRILL_CHART,
+    pcb_table_board::ADD_DRILL_MAP,
     CommandDef {
         name: "zone.fill",
         effects: &[],

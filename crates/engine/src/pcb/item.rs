@@ -4,6 +4,8 @@ use crate::kiid::Kiid;
 
 use super::barcode::Barcode;
 use super::dimension::Dimension;
+use super::drill_map::DrillMap;
+use super::generated_table::GeneratedKind;
 use super::image::ReferenceImage;
 use super::layer::{Lset, PcbLayerId};
 use super::shape::Shape;
@@ -36,6 +38,9 @@ pub const PCB_TARGET_T: i32 = 21;
 pub const PCB_ZONE_T: i32 = 22;
 pub const PCB_GROUP_T: i32 = 25;
 pub const PCB_POINT_T: i32 = 27;
+pub const PCB_DRILL_CHART_T: i32 = 28;
+pub const PCB_DRILL_MAP_T: i32 = 29;
+pub const PCB_STACKUP_TABLE_T: i32 = 30;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Drawing {
@@ -47,6 +52,7 @@ pub enum Drawing {
     ReferenceImage(ReferenceImage),
     Table(Box<Table>),
     Barcode(Barcode),
+    DrillMap(Box<DrillMap>),
 }
 
 const _: () = assert!(std::mem::size_of::<Drawing>() <= 112);
@@ -60,7 +66,12 @@ impl Drawing {
             Drawing::Target(_) => PCB_TARGET_T,
             Drawing::TextBox(_) => PCB_TEXTBOX_T,
             Drawing::ReferenceImage(_) => PCB_REFERENCE_IMAGE_T,
-            Drawing::Table(_) => PCB_TABLE_T,
+            Drawing::Table(table) => match table.generated.as_ref().map(|generated| generated.kind) {
+                None => PCB_TABLE_T,
+                Some(GeneratedKind::DrillChart) => PCB_DRILL_CHART_T,
+                Some(GeneratedKind::Stackup) => PCB_STACKUP_TABLE_T,
+            },
+            Drawing::DrillMap(_) => PCB_DRILL_MAP_T,
             Drawing::Barcode(_) => PCB_BARCODE_T,
         }
     }
@@ -74,6 +85,7 @@ impl Drawing {
             Drawing::TextBox(textbox) => textbox.layer,
             Drawing::ReferenceImage(image) => image.layer,
             Drawing::Table(table) => table.layer,
+            Drawing::DrillMap(map) => map.layer,
             Drawing::Barcode(barcode) => barcode.layer,
         }
     }
@@ -94,6 +106,7 @@ impl Drawing {
             Drawing::TextBox(textbox) => textbox.uuid,
             Drawing::ReferenceImage(image) => image.uuid,
             Drawing::Table(table) => table.uuid,
+            Drawing::DrillMap(map) => map.uuid,
             Drawing::Barcode(barcode) => barcode.uuid,
         }
     }

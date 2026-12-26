@@ -171,6 +171,7 @@ impl DrcBoard {
             },
             || cache_zone_triangulations(&board),
         );
+        crate::pcb::generated_table::refresh_board(&mut board);
         Ok(DrcBoard::with_settings(path, board, project, settings))
     }
 

@@ -144,8 +144,17 @@ pub fn plot_board_layers(out: &mut BoardPlotter, ctx: &PlotBoard, layers: &[PcbL
     for &layer in layers {
         plot_one_board_layer(out, ctx, layer, &plot_options, layer == layers[0]);
     }
-    if plot_options.drill_marks != NO_DRILL_SHAPE {
-        let mut itemplotter = BrdItemsPlotter::new(out, ctx.board, &plot_options, ctx.variant, Lset::of(layers));
+    let mapped = |item| match item {
+        &Drawing::DrillMap(ref map) if layers.contains(&map.layer) => Some(map),
+        _ => None,
+    };
+    let mut maps: Vec<_> = ctx.board.drawings.iter().filter_map(mapped).collect();
+    maps.sort_by_key(|map| map.layer);
+    let mut itemplotter = BrdItemsPlotter::new(out, ctx.board, &plot_options, ctx.variant, Lset::of(layers));
+    for maps in maps.chunk_by(|a, b| a.layer == b.layer) {
+        itemplotter.plot_drill_maps(maps);
+    }
+    if plot_options.drill_marks != NO_DRILL_SHAPE && maps.is_empty() {
         itemplotter.plot_drill_marks();
     }
 }

@@ -11,6 +11,8 @@ use crate::pcb::point::Point;
 use crate::pcb::shape::Shape as PcbShape;
 use crate::pcb::table::{Table as PcbTable, TableCell};
 use crate::pcb::target::Target;
+use crate::pcb::drill_map::DrillMap;
+use crate::pcb::generated_table::GeneratedKind;
 use crate::pcb::text::{Field as PcbField, Text as PcbText};
 use crate::pcb::textbox::TextBox as PcbTextBox;
 use crate::pcb::track::{Track, Via};
@@ -52,6 +54,9 @@ pub enum Kind {
     Target,
     TuningPattern,
     Point,
+    DrillMap,
+    DrillChart,
+    StackupTable,
     SchSymbol,
     SchPin,
     SchSymbolPin,
@@ -168,6 +173,7 @@ items! {
     Target(Target),
     TuningPattern(Generator),
     Point(Point),
+    DrillMap(DrillMap),
     SchSymbol(Symbol),
     SchPin(LibPin),
     SchSymbolPin(SymbolPin),
@@ -200,7 +206,11 @@ impl ItemRef<'_> {
             ItemRef::PcbField(_) => Kind::PcbField,
             ItemRef::PcbTextBox(_) => Kind::PcbTextBox,
             ItemRef::PcbTableCell(_) => Kind::PcbTableCell,
-            ItemRef::PcbTable(_) => Kind::PcbTable,
+            ItemRef::PcbTable(table) => match table.generated.as_ref().map(|generated| generated.kind) {
+                None => Kind::PcbTable,
+                Some(GeneratedKind::DrillChart) => Kind::DrillChart,
+                Some(GeneratedKind::Stackup) => Kind::StackupTable,
+            },
             ItemRef::Track(track) => if track.mid.is_some() { Kind::PcbArc } else { Kind::PcbTrack },
             ItemRef::Via(_) => Kind::PcbVia,
             ItemRef::Zone(_) => Kind::Zone,
@@ -217,6 +227,7 @@ impl ItemRef<'_> {
             ItemRef::Target(_) => Kind::Target,
             ItemRef::TuningPattern(_) => Kind::TuningPattern,
             ItemRef::Point(_) => Kind::Point,
+            ItemRef::DrillMap(_) => Kind::DrillMap,
             ItemRef::SchSymbol(_) => Kind::SchSymbol,
             ItemRef::SchPin(_) => Kind::SchPin,
             ItemRef::SchSymbolPin(_) => Kind::SchSymbolPin,
@@ -266,6 +277,7 @@ impl ItemRef<'_> {
             ItemRef::Target(i) => i.uuid,
             ItemRef::TuningPattern(i) => i.uuid,
             ItemRef::Point(i) => i.uuid,
+            ItemRef::DrillMap(i) => i.uuid,
             ItemRef::SchSymbol(i) => i.uuid,
             ItemRef::SchSymbolPin(i) => i.uuid,
             ItemRef::SchLabel(i) => i.uuid,

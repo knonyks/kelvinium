@@ -317,6 +317,16 @@ pub fn textbox_shown_text(board: &Board, footprint: Option<&Footprint>, textbox:
 
 pub fn table_cell_shown_text(board: &Board, footprint: Option<&Footprint>, table: &Table, index: usize, depth: i32) -> String {
     let cell = &table.cells[index].textbox;
+    let shown = resolved_cell_text(board, footprint, table, index, depth);
+    restore_escaped_markers(&linebreak(board, cell, &shown, cell.text.effective_pen_width()))
+}
+
+pub fn table_cell_unwrapped_text(board: &Board, footprint: Option<&Footprint>, table: &Table, index: usize, depth: i32) -> String {
+    restore_escaped_markers(&resolved_cell_text(board, footprint, table, index, depth))
+}
+
+fn resolved_cell_text(board: &Board, footprint: Option<&Footprint>, table: &Table, index: usize, depth: i32) -> String {
+    let cell = &table.cells[index].textbox;
     let columns = table.col_count.max(1) as usize;
     let (row, column) = (index / columns, index % columns);
     let resolver = |token: &mut String| -> bool {
@@ -337,5 +347,5 @@ pub fn table_cell_shown_text(board: &Board, footprint: Option<&Footprint>, table
         let mut depth = depth;
         shown = resolve_text_vars(&shown, Some(&resolver), &mut depth);
     }
-    restore_escaped_markers(&linebreak(board, cell, &shown, cell.text.effective_pen_width()))
+    shown
 }

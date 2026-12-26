@@ -4,6 +4,7 @@
 
 use kelvin_engine::geom::V2;
 use kelvin_engine::pcb::board::Board;
+use kelvin_engine::pcb::drill_map::chart_symbols;
 use kelvin_engine::pcb::footprint::Footprint;
 use kelvin_engine::pcb::item::Drawing;
 use kelvin_engine::pcb::layer::{F_CU, EDGE_CUTS};
@@ -95,9 +96,19 @@ impl Painter<'_> {
             Drawing::Dimension(d) => self.paint_dimension(d, fp),
             Drawing::Target(t) => self.paint_target(t),
             Drawing::TextBox(t) => self.paint_textbox(t, fp, false),
-            Drawing::Table(t) => self.paint_table(t, fp),
+            Drawing::Table(t) => {
+                self.paint_table(t, fp);
+                self.paint_marks(&chart_symbols(self.st.board, t));
+            }
+            Drawing::DrillMap(m) => self.paint_marks(&m.artwork(self.st.board)),
             Drawing::Barcode(b) => self.paint_barcode(b, fp),
             Drawing::ReferenceImage(i) => self.paint_reference_image(i, fp),
+        }
+    }
+
+    fn paint_marks(&mut self, marks: &[Drawing]) {
+        for mark in marks {
+            self.paint_drawing(mark, None);
         }
     }
 

@@ -42,6 +42,13 @@ pub enum Ipc4761Feature {
     TentedBack,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum DrillKind {
+    Primary,
+    Secondary,
+    Tertiary,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HoleParent {
     Via(usize),
@@ -80,6 +87,7 @@ impl DrillTool {
 #[derive(Debug, Clone)]
 pub struct HoleInfo {
     pub item_parent: HoleParent,
+    pub kind: DrillKind,
     pub hole_diameter: i32,
     pub tool_reference: i32,
     pub hole_size: V2,
@@ -116,6 +124,7 @@ impl HoleInfo {
     fn new(item_parent: HoleParent) -> HoleInfo {
         HoleInfo {
             item_parent,
+            kind: DrillKind::Primary,
             hole_diameter: 0,
             tool_reference: 0,
             hole_size: V2::default(),
@@ -326,7 +335,7 @@ impl<'a> GendrillWriterBase<'a> {
                 let BoardTrack::Via(via) = track else { continue };
                 let padstack = &via.padstack;
                 if span.is_backdrill {
-                    let mut try_emit_backdrill = |drill: &DrillProps| {
+                    let mut try_emit_backdrill = |drill: &DrillProps, kind: DrillKind| {
                         if drill.start == UNDEFINED_LAYER || drill.end == UNDEFINED_LAYER {
                             return;
                         }
@@ -341,6 +350,7 @@ impl<'a> GendrillWriterBase<'a> {
                             return;
                         }
                         let mut hole = HoleInfo::new(HoleParent::Via(index));
+                        hole.kind = kind;
                         hole.hole_attribute = HoleAttribute::ViaBackdrill;
                         hole.tool_reference = -1;
                         hole.hole_not_plated = true;
@@ -370,8 +380,8 @@ impl<'a> GendrillWriterBase<'a> {
                         hole.stub_length = compute_stub_length(drill.start, drill.end);
                         holes.push(hole);
                     };
-                    try_emit_backdrill(&padstack.secondary_drill);
-                    try_emit_backdrill(&padstack.tertiary_drill);
+                    try_emit_backdrill(&padstack.secondary_drill, DrillKind::Secondary);
+                    try_emit_backdrill(&padstack.tertiary_drill, DrillKind::Tertiary);
                     continue;
                 }
                 let hole_sz = via.drill_value(&self.pcb.legacy, self.pcb.net_name(via.net));

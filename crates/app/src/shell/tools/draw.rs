@@ -68,6 +68,7 @@ pub enum Kind {
     Table,
     Characteristics,
     StackupTable,
+    DrillChart,
     ImportGraphics,
 }
 
@@ -75,7 +76,7 @@ impl Kind {
     fn grid(self) -> GridHelperGrids {
         match self {
             Kind::Text | Kind::Barcode | Kind::Table => GridHelperGrids::Text,
-            Kind::Via | Kind::Point | Kind::Characteristics | Kind::StackupTable => GridHelperGrids::Current,
+            Kind::Via | Kind::Point | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart => GridHelperGrids::Current,
             _ => GridHelperGrids::Graphics,
         }
     }
@@ -106,12 +107,13 @@ impl Kind {
             Kind::Table => Action::DrawTable,
             Kind::Characteristics => Action::DrawCharacteristics,
             Kind::StackupTable => Action::DrawStackupTable,
+            Kind::DrillChart => Action::DrawDrillChart,
             Kind::ImportGraphics => Action::ImportGraphics,
         }
     }
 
     fn board_table(self) -> bool {
-        matches!(self, Kind::Characteristics | Kind::StackupTable)
+        matches!(self, Kind::Characteristics | Kind::StackupTable | Kind::DrillChart)
     }
 
     fn fixed_width(self) -> bool {
@@ -148,6 +150,7 @@ impl Kind {
             Kind::Table => "board.add_table",
             Kind::Characteristics => "board.add_board_characteristics",
             Kind::StackupTable => "board.add_stackup_table",
+            Kind::DrillChart => "board.add_drill_chart",
             Kind::ImportGraphics => "board.import_graphics",
         }
     }
@@ -156,7 +159,7 @@ impl Kind {
         match self {
             Kind::Line | Kind::Rectangle | Kind::TextBox => "click the first point",
             Kind::Table => "click the first corner",
-            Kind::Characteristics | Kind::StackupTable => "click where the table goes",
+            Kind::Characteristics | Kind::StackupTable | Kind::DrillChart => "click where the table goes",
             Kind::Bezier => "click the start",
             Kind::DimAligned | Kind::DimOrthogonal => "click the first point to measure",
             Kind::DimCenter => "click the center",
@@ -524,7 +527,7 @@ fn click(s: &mut State, double: bool) {
         return;
     };
     match kind {
-        Kind::Text | Kind::Barcode | Kind::ReferenceImage | Kind::Via | Kind::Point | Kind::TextBox | Kind::DimLeader | Kind::Characteristics | Kind::StackupTable | Kind::ImportGraphics => {}
+        Kind::Text | Kind::Barcode | Kind::ReferenceImage | Kind::Via | Kind::Point | Kind::TextBox | Kind::DimLeader | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart | Kind::ImportGraphics => {}
         Kind::Polygon | Kind::Zone | Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar => {
             if double || end == origin {
                 finish_outline(s);
@@ -702,7 +705,7 @@ fn commit_then(s: &mut State, mut args: Value, then: impl FnOnce(&mut State) + '
         args["width"] = json!(width);
     }
     s.engine_send(Call { command: kind.command().into(), args }, Preview::None, move |s| {
-        if matches!(kind, Kind::Table | Kind::Characteristics | Kind::StackupTable | Kind::Barcode | Kind::ReferenceImage) {
+        if matches!(kind, Kind::Table | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart | Kind::Barcode | Kind::ReferenceImage) {
             let added = std::mem::take(&mut s.last_added).into_iter().collect();
             s.set_selection(added);
             if kind == Kind::Table {
@@ -710,6 +713,14 @@ fn commit_then(s: &mut State, mut args: Value, then: impl FnOnce(&mut State) + '
             }
         }
         then(s);
+    });
+}
+
+fn place_drill_map(s: &mut State) {
+    let Some(layer) = active_layer_name(s) else { return };
+    s.engine_send(Call { command: "board.add_drill_map".into(), args: json!({ "layer": layer }) }, Preview::None, |s| {
+        let added = std::mem::take(&mut s.last_added).into_iter().collect();
+        s.set_selection(added);
     });
 }
 
@@ -763,6 +774,11 @@ pub fn action(s: &mut State, a: Action) -> bool {
         Action::DrawTable => Kind::Table,
         Action::DrawCharacteristics => Kind::Characteristics,
         Action::DrawStackupTable => Kind::StackupTable,
+        Action::DrawDrillChart => Kind::DrillChart,
+        Action::PlaceDrillMap => {
+            place_drill_map(s);
+            return true;
+        }
         Action::DrawPolygon => Kind::Polygon,
         Action::DrawZone => Kind::Zone,
         Action::DrawRuleArea => Kind::RuleArea,
@@ -950,7 +966,7 @@ fn shapes(s: &State, d: &Draw) -> Vec<El> {
             shape = draw_marks::markers(shape, &[to_screen(origin), to_screen(end)], ink, halo);
             strings = vec![dimension_label("r", dx.hypot(dy), units(s), true)];
         }
-        Kind::Polygon | Kind::Zone | Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar | Kind::Text | Kind::Barcode | Kind::ReferenceImage | Kind::Via | Kind::Point | Kind::Table | Kind::Characteristics | Kind::StackupTable | Kind::ImportGraphics | Kind::DimAligned | Kind::DimOrthogonal | Kind::DimCenter | Kind::DimRadial | Kind::DimLeader => return out,
+        Kind::Polygon | Kind::Zone | Kind::RuleArea | Kind::ZoneCutout | Kind::ZoneSimilar | Kind::Text | Kind::Barcode | Kind::ReferenceImage | Kind::Via | Kind::Point | Kind::Table | Kind::Characteristics | Kind::StackupTable | Kind::DrillChart | Kind::ImportGraphics | Kind::DimAligned | Kind::DimOrthogonal | Kind::DimCenter | Kind::DimRadial | Kind::DimLeader => return out,
         Kind::Bezier => {
             let Some((start, c1, c2, finish)) = bezier_geometry(&d.points, end) else { return out };
             let handle = rune::Color { a: 0.95, ..c.accent };

@@ -12,6 +12,8 @@ mod tests;
 mod body_tests;
 #[cfg(test)]
 mod thieving_tests;
+#[cfg(test)]
+mod drill_tests;
 mod unseen;
 mod variants;
 mod view;

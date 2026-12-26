@@ -346,6 +346,7 @@ pub(crate) fn drawing_uuid(drawing: &mut Drawing) -> &mut Kiid {
         Drawing::ReferenceImage(image) => &mut image.uuid,
         Drawing::Table(table) => &mut table.uuid,
         Drawing::Barcode(barcode) => &mut barcode.uuid,
+        Drawing::DrillMap(map) => &mut map.uuid,
     }
 }
 

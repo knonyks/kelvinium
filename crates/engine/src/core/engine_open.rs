@@ -170,6 +170,7 @@ impl Engine {
                     load_errors.push(format!("{}: Cannot identify T-junction teardrops. {}", file.display(), checks::rules_error_text(error)));
                 }
             }
+            crate::pcb::generated_table::refresh_board(&mut board);
             (file, Arc::new(board))
         });
         let seen = early.as_ref().and(board.as_ref()).map(|(_, board)| board.clone());

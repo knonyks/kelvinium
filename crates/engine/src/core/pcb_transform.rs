@@ -586,6 +586,7 @@ fn rotate_drawing(drawing: &mut Drawing, centre: V2, angle: EdaAngle, max_error:
             barcode.pos = rotate_point_about(barcode.pos, centre, angle);
             barcode.angle = barcode.angle + angle;
         }
+        Drawing::DrillMap(_) => {}
         Drawing::ReferenceImage(_) | Drawing::Table(_) => unreachable!("refused before the change"),
     }
 }
@@ -610,6 +611,7 @@ fn flip_drawing(drawing: &mut Drawing, centre: V2, direction: FlipDirection, con
             }
             barcode.layer = context.opposites.flip(barcode.layer);
         }
+        Drawing::DrillMap(map) => map.layer = context.opposites.flip(map.layer),
         Drawing::ReferenceImage(_) | Drawing::Table(_) => unreachable!("refused before the change"),
     }
 }
@@ -753,7 +755,7 @@ pub fn mirror_item(item: &mut BoardItem, centre: V2, direction: FlipDirection, c
             Drawing::Text(text) => mirror_text(text, centre, direction),
             Drawing::TextBox(text_box) => mirror_text_box(text_box, centre, direction),
             Drawing::Dimension(dimension) => mirror_dimension(dimension, centre, direction, context),
-            Drawing::Target(_) | Drawing::Barcode(_) => {}
+            Drawing::Target(_) | Drawing::Barcode(_) | Drawing::DrillMap(_) => {}
             Drawing::ReferenceImage(_) | Drawing::Table(_) => unreachable!("refused before the change"),
         },
         BoardItem::Track(BoardTrack::Track(track)) => {

@@ -51,6 +51,7 @@ pub struct DesignSettings {
     pub aux_origin: V2,
     pub grid_origin: V2,
     pub zone_layer_properties: std::collections::BTreeMap<PcbLayerId, Option<V2>>,
+    pub drill_symbols: super::drill_symbols::DrillSymbolProfile,
 }
 
 impl Default for DesignSettings {
@@ -78,6 +79,7 @@ impl Default for DesignSettings {
             aux_origin: V2::default(),
             grid_origin: V2::default(),
             zone_layer_properties: std::collections::BTreeMap::new(),
+            drill_symbols: Default::default(),
         }
     }
 }
@@ -211,6 +213,7 @@ impl Parser<'_> {
             let key = self.text();
             match key.as_str() {
                 "stackup" => self.parse_board_stackup(&mut design)?,
+                "drill_symbol_profile" => design.drill_symbols = self.parse_drill_symbol_profile()?,
                 "last_trace_width" => {
                     self.parse_board_units(&key)?;
                     self.need_right()?;
@@ -629,6 +632,7 @@ impl Out<'_> {
         if design.grid_origin != V2::default() {
             self.print(&format!("(grid_origin {} {})", iu(design.grid_origin.x), iu(design.grid_origin.y)));
         }
+        self.format_drill_symbol_profile(&design.drill_symbols);
         self.format_plot_params(plot);
         self.print(")");
     }

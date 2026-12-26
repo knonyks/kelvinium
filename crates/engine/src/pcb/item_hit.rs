@@ -253,6 +253,7 @@ pub fn drawing_hit_point(board: &Board, footprint: Option<&Footprint>, drawing: 
             (position.x - target.pos.x).abs() <= radius && (position.y - target.pos.y).abs() <= radius
         }
         Drawing::Barcode(barcode) => barcode.hit_test_point(board, footprint, position, accuracy),
+        Drawing::DrillMap(map) => map.hit_point(board, position, accuracy),
         Drawing::Dimension(dimension) => dimension_hit_point(board, footprint, dimension, position, accuracy),
         Drawing::ReferenceImage(image) => super::footprint_bbox::reference_image_bbox(image).inflated_by(accuracy).contains(position),
     })
@@ -263,7 +264,7 @@ pub fn drawing_hit_area(board: &Board, footprint: Option<&Footprint>, drawing: &
     Some(match drawing {
         Drawing::Shape(shape) => shape_hit_area(&shape.base, area, accuracy, max_error),
         Drawing::Text(text) => text_hit_area(board, footprint, text, area, accuracy),
-        Drawing::TextBox(_) | Drawing::Table(_) | Drawing::Target(_) => box_hit(&area.rect, &drawing_bbox(board, footprint, drawing)?, area, accuracy),
+        Drawing::TextBox(_) | Drawing::Table(_) | Drawing::Target(_) | Drawing::DrillMap(_) => box_hit(&area.rect, &drawing_bbox(board, footprint, drawing)?, area, accuracy),
         Drawing::Barcode(barcode) => barcode.hit_test_rect(board, footprint, &area.rect, area.contained, accuracy),
         Drawing::Dimension(_) | Drawing::ReferenceImage(_) => return None,
     })
@@ -439,7 +440,7 @@ pub fn drawing_hit_poly(board: &Board, footprint: Option<&Footprint>, drawing: &
         Drawing::Shape(shape) => shape_hit_poly(&shape.base, poly, contained, max_error),
         Drawing::Text(text) => text_hit_poly(board, footprint, text, poly, contained),
         Drawing::TextBox(text_box) => shape_hit_poly(&text_box.shape, poly, contained, max_error),
-        Drawing::Target(_) | Drawing::Barcode(_) => false,
+        Drawing::Target(_) | Drawing::Barcode(_) | Drawing::DrillMap(_) => false,
         Drawing::Table(_) | Drawing::Dimension(_) | Drawing::ReferenceImage(_) => return None,
     })
 }

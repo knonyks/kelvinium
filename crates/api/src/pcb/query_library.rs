@@ -95,6 +95,7 @@ fn set_uuid(drawing: &mut Drawing, uuid: Kiid) {
         Drawing::ReferenceImage(image) => image.uuid = uuid,
         Drawing::Table(table) => table.uuid = uuid,
         Drawing::Barcode(barcode) => barcode.uuid = uuid,
+        Drawing::DrillMap(map) => map.uuid = uuid,
     }
 }
 

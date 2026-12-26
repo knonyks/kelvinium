@@ -165,7 +165,7 @@ mod pcb_net_inspector;
 mod pcb_net_inspector_tests;
 mod pcb_create;
 mod pcb_dimension;
-mod pcb_table_board;
+pub(crate) mod pcb_table_board;
 mod pcb_via;
 mod pcb_escape;
 mod pcb_lengths;

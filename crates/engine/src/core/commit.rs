@@ -631,8 +631,13 @@ impl<'a> Commit<'a> {
                     BoardItem::Footprint(footprint) => footprint.zones.iter().any(|zone| zone.thieving().is_some()),
                     _ => false,
                 };
-                if thieving && self.design.board.as_ref().is_some_and(|(_, board)| board.kicad11.is_none()) {
-                    return Err(CommandError::Refused("KiCad 10 has no copper thieving fill, and this board is a KiCad 10 file".to_owned()));
+                let missing = match item {
+                    BoardItem::Drawing(Drawing::DrillMap(_)) => "drill maps",
+                    _ if thieving => "copper thieving fill",
+                    _ => return Ok(()),
+                };
+                if self.design.board.as_ref().is_some_and(|(_, board)| board.kicad11.is_none()) {
+                    return Err(CommandError::Refused(format!("KiCad 10 has no {missing}, and this board is a KiCad 10 file")));
                 }
                 Ok(())
             }
@@ -754,6 +759,9 @@ impl<'a> Commit<'a> {
     }
 
     pub(super) fn finish(mut self) -> Finished {
+        if !self.pickers.is_empty() {
+            self.refresh_generated_tables();
+        }
         super::pcb_commit::recalculate(self.design, &mut self.pickers);
         Finished { pickers: self.pickers, edited: self.edited, outputs: self.outputs, files: self.files }
     }

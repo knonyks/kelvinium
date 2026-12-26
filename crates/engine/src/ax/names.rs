@@ -434,6 +434,7 @@ pub(crate) fn drawing_name(board: &Board, drawing: &Drawing) -> String {
         Drawing::ReferenceImage(_) => "image".to_owned(),
         Drawing::Table(_) => format!("{layer} table"),
         Drawing::Barcode(_) => format!("{layer} barcode"),
+        Drawing::DrillMap(_) => format!("{layer} drill map"),
     }
 }
 

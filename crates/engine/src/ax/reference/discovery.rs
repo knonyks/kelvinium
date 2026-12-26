@@ -340,6 +340,8 @@ mod tests {
         ("put a QR code with the serial URL on the silkscreen", "board.add_barcode"),
         ("call out the board width with a measurement arrow", "board.add_dimension_orthogonal board.add_dimension_aligned"),
         ("print the layer stack as a table on the fab drawing", "board.add_stackup_table"),
+        ("list the hole sizes with their counts on the fab drawing", "board.add_drill_chart"),
+        ("mark each hole with a symbol on the drawing layer", "board.add_drill_map"),
         ("duplicate the channel one layout onto channels two through four", "board.repeat_layout board.repeat_sheet"),
         ("convert my outline sketch into a filled copper area", "board_item.convert_to_zone board_item.convert_to_polygon"),
         ("round off the sharp bends in the traces", "board_item.fillet_tracks"),

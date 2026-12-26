@@ -36,6 +36,7 @@ pub mod pcb_shape;
 pub mod pcb_table;
 pub mod pcb_tablecell;
 pub mod pcb_target;
+pub mod pcb_generated;
 pub mod pcb_text;
 pub mod pcb_textbox;
 pub mod pcb_track;
@@ -93,6 +94,10 @@ pub static ALL: &[&crate::properties::Class] = &[
     &pcb_table::PCB_TABLE,
     &pcb_tablecell::PCB_TABLECELL,
     &pcb_target::PCB_TARGET,
+    &pcb_generated::PCB_DRILL_MAP,
+    &pcb_generated::PCB_GENERATED_TABLE,
+    &pcb_generated::PCB_DRILL_CHART,
+    &pcb_generated::PCB_STACKUP_TABLE,
     &pcb_text::PCB_TEXT,
     &pcb_textbox::PCB_TEXTBOX,
     &pcb_track::PCB_ARC,

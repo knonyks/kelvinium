@@ -122,6 +122,7 @@ fn drawing_ref(d: &Drawing) -> ItemRef<'_> {
         Drawing::ReferenceImage(i) => ItemRef::ReferenceImage(i),
         Drawing::Table(t) => ItemRef::PcbTable(t),
         Drawing::Barcode(b) => ItemRef::Barcode(b),
+        Drawing::DrillMap(m) => ItemRef::DrillMap(m),
     }
 }
 

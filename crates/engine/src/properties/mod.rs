@@ -2,6 +2,7 @@
 
 pub mod acc_board;
 pub mod acc_eda;
+pub mod acc_generated;
 pub mod acc_generator;
 pub(crate) mod acc_image;
 pub mod acc_padstack;
@@ -99,6 +100,9 @@ fn class_name(kind: Kind) -> &'static str {
         Kind::Target => "PCB_TARGET",
         Kind::TuningPattern => "PCB_TUNING_PATTERN",
         Kind::Point => "PCB_POINT",
+        Kind::DrillMap => "PCB_DRILL_MAP",
+        Kind::DrillChart => "PCB_DRILL_CHART",
+        Kind::StackupTable => "PCB_STACKUP_TABLE",
         Kind::SchSymbol => "SCH_SYMBOL",
         Kind::SchPin | Kind::SchSymbolPin => "SCH_PIN",
         Kind::SchField => "SCH_FIELD",

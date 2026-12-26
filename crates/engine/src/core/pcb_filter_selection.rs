@@ -41,7 +41,7 @@ pub(super) const FILTER_SELECTION: QueryDef = QueryDef {
 fn drawing_included(args: &Args, drawing: &Drawing) -> bool {
     match drawing {
         Drawing::Shape(_) | Drawing::Target(_) | Drawing::Dimension(_) => args.bool(if drawing.layer() == EDGE_CUTS { "board_outline" } else { "tech_layer_items" }),
-        Drawing::Text(_) | Drawing::TextBox(_) | Drawing::Table(_) => args.bool("texts"),
+        Drawing::Text(_) | Drawing::TextBox(_) | Drawing::Table(_) | Drawing::DrillMap(_) => args.bool("texts"),
         Drawing::ReferenceImage(_) | Drawing::Barcode(_) => false,
     }
 }

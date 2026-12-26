@@ -98,7 +98,7 @@ pub(super) fn drop_render_cache(drawing: &mut Drawing) {
         Drawing::TextBox(textbox) => textbox.text.render_cache = None,
         Drawing::Dimension(dimension) => dimension.text.base.render_cache = None,
         Drawing::Table(table) => table.cells.iter_mut().for_each(|cell| cell.textbox.text.render_cache = None),
-        Drawing::Shape(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) | Drawing::Barcode(_) => {}
+        Drawing::Shape(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) | Drawing::Barcode(_) | Drawing::DrillMap(_) => {}
     }
 }
 

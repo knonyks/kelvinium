@@ -203,7 +203,7 @@ pub fn convert_brd_layer_to_polygonal_contours(ctx: &PlotBoard, layer: PcbLayerI
             }
             Drawing::Table(table) => table_graphic_items_to_poly_set(ctx, table, None, outlines, max_error, ErrorLoc::Inside, Some(settings)),
             Drawing::Barcode(barcode) => barcode.transform_shape_to_polygon(board, None, outlines, layer, 0, max_error, ErrorLoc::Inside),
-            Drawing::Target(_) | Drawing::ReferenceImage(_) => {}
+            Drawing::Target(_) | Drawing::ReferenceImage(_) | Drawing::DrillMap(_) => {}
         }
     }
 }

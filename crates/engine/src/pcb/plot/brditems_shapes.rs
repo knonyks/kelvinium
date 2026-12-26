@@ -48,7 +48,7 @@ impl BrdItemsPlotter<'_> {
             Drawing::TextBox(textbox) => self.plot_textbox(textbox, None),
             Drawing::Table(table) => self.plot_table(table, None),
             Drawing::Barcode(barcode) => self.plot_bar_code(barcode, None),
-            Drawing::ReferenceImage(_) => {}
+            Drawing::ReferenceImage(_) | Drawing::DrillMap(_) => {}
         }
     }
 
@@ -138,7 +138,7 @@ impl BrdItemsPlotter<'_> {
                 Drawing::TextBox(textbox) => self.plot_textbox(textbox, Some(footprint)),
                 Drawing::Table(table) => self.plot_table(table, Some(footprint)),
                 Drawing::Barcode(barcode) => self.plot_bar_code(barcode, Some(footprint)),
-                Drawing::Text(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) => {}
+                Drawing::Text(_) | Drawing::Target(_) | Drawing::ReferenceImage(_) | Drawing::DrillMap(_) => {}
             }
         }
     }

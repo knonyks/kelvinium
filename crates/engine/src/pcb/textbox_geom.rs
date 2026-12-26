@@ -62,7 +62,7 @@ pub fn corners_in_sequence(shape: &EdaShape, max_error: i32, angle: EdaAngle) ->
 }
 
 fn mid(a: V2, b: V2) -> V2 {
-    V2::new((a.x + b.x) / 2, (a.y + b.y) / 2)
+    V2::new(((i64::from(a.x) + i64::from(b.x)) / 2) as i32, ((i64::from(a.y) + i64::from(b.y)) / 2) as i32)
 }
 
 pub fn textbox_draw_pos(board: &Board, textbox: &TextBox, is_flipped: bool) -> V2 {
@@ -73,8 +73,8 @@ pub fn textbox_draw_pos(board: &Board, textbox: &TextBox, is_flipped: bool) -> V
         h_align = h_align.flipped();
     }
     let center = V2::new(
-        (corners[0].x + corners[1].x + corners[2].x + corners[3].x) / 4,
-        (corners[0].y + corners[1].y + corners[2].y + corners[3].y) / 4,
+        (corners.iter().map(|corner| i64::from(corner.x)).sum::<i64>() / 4) as i32,
+        (corners.iter().map(|corner| i64::from(corner.y)).sum::<i64>() / 4) as i32,
     );
     let anchor = match (h_align, text.v_align) {
         (HAlign::Left, VAlign::Top) => corners[0],

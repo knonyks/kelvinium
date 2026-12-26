@@ -32,6 +32,8 @@ const COMMANDS: &[&str] = &[
     "board.add_dimension_leader",
     "board.add_dimension_orthogonal",
     "board.add_dimension_radial",
+    "board.add_drill_chart",
+    "board.add_drill_map",
     "board.add_footprint_embedded_file",
     "board.add_footprint_field",
     "board.add_microwave_gap",

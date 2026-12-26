@@ -74,6 +74,7 @@ pub(super) fn selected(s: &State) -> Vec<(Type, Option<i32>)> {
             Drawing::ReferenceImage(_) => (Image, None),
             Drawing::Table(_) => (Table, None),
             Drawing::Barcode(_) => (Barcode, Some(0)),
+            Drawing::DrillMap(_) => continue,
         });
     }
     found.extend(footprint.zones.iter().filter(|zone| ids.contains(&zone.uuid)).map(|_| (Zone, None)));

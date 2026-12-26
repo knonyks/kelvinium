@@ -41,7 +41,7 @@ fn item_to_poly_set(ctx: &PlotBoard, item: &Drawing, footprint: Option<&Footprin
         Drawing::Barcode(barcode) => barcode.transform_shape_to_polygon(board, footprint, buffer, layer, clearance, max_error, ErrorLoc::Outside),
         Drawing::Dimension(dim) => dimension_to_polygon(board, footprint, dim, buffer, clearance, max_error, ErrorLoc::Outside),
         Drawing::Target(target) => target_to_polygon(target, buffer, clearance, max_error, ErrorLoc::Outside, false),
-        Drawing::ReferenceImage(_) => {}
+        Drawing::ReferenceImage(_) | Drawing::DrillMap(_) => {}
         Drawing::Text(_) => unreachable!("a text goes through TransformTextToPolySet"),
     }
 }

@@ -7,10 +7,7 @@ const IMAGE_SCALE_VERSION: i32 = 20260623;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Gap {
-    DrillChart,
-    DrillSymbol,
     DrillTolerance,
-    StackupTable,
     LinkedPlacement,
     Image,
     PinMap,
@@ -48,10 +45,7 @@ pub struct Unseen {
 impl Gap {
     fn label(self) -> &'static str {
         match self {
-            Gap::DrillChart => "drill charts and drill maps",
-            Gap::DrillSymbol => "drill symbol settings",
             Gap::DrillTolerance => "drill hole tolerances",
-            Gap::StackupTable => "stackup tables",
             Gap::LinkedPlacement => "links between placement rule areas",
             Gap::Image => "faded images or images turned by other than quarter turns (the schematic plot cannot show them)",
             Gap::PinMap => "pin-to-pad maps (shown and used by netlists and checks; Kelvin cannot edit them)",
@@ -68,7 +62,7 @@ impl Gap {
     }
 
     fn is_drawn(self) -> bool {
-        matches!(self, Gap::DrillChart | Gap::StackupTable)
+        false
     }
 
     fn matters_to_checks(self) -> bool {
@@ -102,7 +96,7 @@ impl Unseen {
             Output::Fabrication => gap.is_drawn() || gap == Gap::DrillTolerance,
             Output::Model3d => gap.is_drawn() && self.is_on_board_body(),
             Output::DrillFiles => false,
-            Output::DrillMap => gap == Gap::DrillSymbol || gap.is_drawn() && self.on_any(Lset::of(&[EDGE_CUTS])),
+            Output::DrillMap => gap.is_drawn() && self.on_any(Lset::of(&[EDGE_CUTS])),
             Output::BoardOutline => gap.is_drawn() && self.on_any(Lset::of(&[EDGE_CUTS])),
             Output::SchematicPlot => gap == Gap::Image,
             Output::Statistics => gap.is_drawn() && self.on_any(Lset::of(&[EDGE_CUTS])),
@@ -215,9 +209,6 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
         return Some(match name {
             "custom_property" => Gap::CustomProperty,
             "constraint" => Gap::Constraint,
-            "drill_chart" | "drill_map" => Gap::DrillChart,
-            "drill_symbol_profile" => Gap::DrillSymbol,
-            "stackup_table" => Gap::StackupTable,
             "link" => Gap::LinkedPlacement,
             "grid_item" => Gap::GridItem,
             "net_chains" | "net_chain" | "passthrough" => Gap::NetChain,

@@ -213,6 +213,8 @@ pub const BOARD: &[Menu] = &[
             Sep,
             A("pcbnew.InteractiveDrawing.placeCharacteristics"),
             A("pcbnew.InteractiveDrawing.placeStackup"),
+            A("pcbnew.InteractiveDrawing.placeDrillChart"),
+            A("pcbnew.InteractiveDrawing.placeDrillMap"),
             Sep,
             A("pcbnew.EditorControl.drillOrigin"),
             A("pcbnew.EditorControl.drillResetOrigin"),

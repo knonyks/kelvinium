@@ -65,6 +65,7 @@ pub(super) fn empty_table(col_count: i32, width: i32, layer: PcbLayerId) -> Tabl
         layer,
         locked: false,
         uuid: crate::kiid::Kiid::random(),
+        generated: None,
     }
 }
 

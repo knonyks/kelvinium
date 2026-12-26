@@ -8,6 +8,8 @@ Nm board.add_dimension_center center end
 Nm board.add_dimension_leader end start
 Nm board.add_dimension_orthogonal end height start
 Nm board.add_dimension_radial center end
+Nm board.add_drill_chart at
+Nm board.add_drill_map offset
 Nm board.add_line end start width
 Nm board.add_microwave_gap at size track_width
 Nm board.add_microwave_inductor end length start track_width

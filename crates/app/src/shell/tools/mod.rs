@@ -996,6 +996,7 @@ pub fn draw_scene(s: &mut State, kind: &str, state: &str) {
         "image" => draw::Kind::ReferenceImage,
         "characteristics" => draw::Kind::Characteristics,
         "stackup" => draw::Kind::StackupTable,
+        "drill-chart" => draw::Kind::DrillChart,
         "textbox" => draw::Kind::TextBox,
         "orthogonal" => draw::Kind::DimOrthogonal,
         "center" => draw::Kind::DimCenter,

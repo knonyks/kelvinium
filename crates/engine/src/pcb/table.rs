@@ -5,6 +5,7 @@ use crate::core::pcb_transform::rotate_text_box;
 use crate::geom::V2;
 use crate::kiid::Kiid;
 
+use super::generated_table::{Generated, GeneratedKind};
 use super::layer::{PcbLayerId, F_CU};
 use super::lexer::{Result, Tok};
 use super::out::{iu, Out};
@@ -34,6 +35,7 @@ pub struct Table {
     pub layer: PcbLayerId,
     pub locked: bool,
     pub uuid: Kiid,
+    pub generated: Option<Box<Generated>>,
 }
 
 impl Table {
@@ -41,7 +43,7 @@ impl Table {
         usize::try_from(self.col_count).ok().filter(|&count| count > 0).map_or(0, |count| self.cells.len() / count)
     }
 
-    fn columns(&self) -> usize {
+    pub(super) fn columns(&self) -> usize {
         usize::try_from(self.col_count).unwrap_or(0)
     }
 
@@ -158,6 +160,7 @@ fn set_at(values: &mut Vec<i32>, index: usize, value: i32) {
 
 impl Parser<'_> {
     pub fn parse_table(&mut self, frame: Option<&FpFrame>) -> Result<Table> {
+        let mut generated = GeneratedKind::from_token(self.lx.text()).map(Self::empty_generated);
         let mut table = Table {
             col_count: 0,
             col_widths: Vec::new(),
@@ -172,6 +175,7 @@ impl Parser<'_> {
             layer: F_CU,
             locked: false,
             uuid: Kiid::random(),
+            generated: None,
         };
         while self.next_list()? {
             match self.lx.text() {
@@ -239,9 +243,11 @@ impl Parser<'_> {
                         }
                     }
                 }
+                _ if let Some(generated) = &mut generated => self.parse_generated_token(generated)?,
                 _ => return Err(self.lx.expecting("columns, layer, col_widths, row_heights, border, separators, header or cells")),
             }
         }
+        table.generated = generated.map(|generated| self.finish_generated(generated, &table)).transpose()?.map(Box::new);
         Ok(table)
     }
 
@@ -258,12 +264,20 @@ impl Parser<'_> {
 
 impl Out<'_> {
     pub fn format_table(&mut self, table: &Table, frame: Option<&FpFrame>) {
-        self.print(&format!("(table (column_count {})", table.col_count));
+        let generated = table.generated.as_ref().filter(|_| self.kicad11);
+        match generated {
+            Some(generated) => self.print(&format!("({}", generated.kind.token())),
+            None => self.print(&format!("(table (column_count {})", table.col_count)),
+        }
         self.format_uuid(&table.uuid);
         if table.locked || self.group_locked.contains(&table.uuid) {
             self.format_bool("locked", true);
         }
         self.format_layer(table.layer, false);
+        if let Some(generated) = generated {
+            self.format_generated(generated);
+            self.print(&format!("(column_count {})", table.col_count));
+        }
         self.print("(border");
         self.format_bool("external", table.stroke_external);
         self.format_bool("header", table.stroke_header_separator);

@@ -147,7 +147,7 @@ pub fn graphics_defaults(project: Option<&Project>) -> [GraphicsDefault; 6] {
     })
 }
 
-pub(super) fn is_back_layer(board: &Board, layer: PcbLayerId) -> bool {
+pub(crate) fn is_back_layer(board: &Board, layer: PcbLayerId) -> bool {
     layer.is_back() || board.layer_type(layer) == LayerType::Back
 }
 
