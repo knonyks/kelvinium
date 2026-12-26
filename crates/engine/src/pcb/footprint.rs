@@ -431,7 +431,7 @@ impl Parser<'_> {
                         FpText::Text(text) => fp.drawings.push(Drawing::Text(Box::new(text))),
                     }
                 }
-                "fp_arc" | "fp_circle" | "fp_curve" | "fp_rect" | "fp_line" | "fp_poly" | "fp_ellipse" | "fp_ellipse_arc" => {
+                "fp_arc" | "fp_circle" | "fp_curve" | "fp_rect" | "fp_line" | "fp_poly" => {
                     let frame = fp.frame();
                     let shape = self.parse_pcb_shape(Some(&frame))?;
                     fp.drawings.push(Drawing::Shape(shape));

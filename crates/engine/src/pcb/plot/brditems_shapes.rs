@@ -229,15 +229,6 @@ impl BrdItemsPlotter<'_> {
                     }
                 }
                 ShapeType::Bezier => self.out.p().bezier_curve(eda.start, eda.bezier_c1, eda.bezier_c2, eda.end, 0, thickness),
-                ShapeType::Poly if let Some(ellipse) = eda.ellipse() => {
-                    let closed = ellipse.arc.is_none();
-                    let chain = ShapeLineChain::from_points(&ellipse.polyline().points, closed);
-                    let fill = if closed && is_solid_fill { FillT::FilledShape } else { FillT::NoFill };
-                    match self.out.gerber().filter(|_| closed) {
-                        Some(gerber) => gerber.plot_poly_as_region(&chain, fill, thickness, Some(&gbr_metadata)),
-                        None => self.out.p().plot_poly_chain(&chain, fill, thickness, md),
-                    }
-                }
                 ShapeType::Poly => {
                     if eda.is_poly_shape_valid() {
                         let orig_poly = poly_set(&eda.poly);

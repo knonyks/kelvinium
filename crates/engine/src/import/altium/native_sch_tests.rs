@@ -6,7 +6,7 @@ use crate::test_ref::{reference, scratch};
 use super::native_sch::save;
 use super::sch_file::load_schematic_file;
 
-const SHEET: &str = "kicad/qa/data/pcbnew/plugins/altium/eDP_adapter_dvt1_source/power.SchDoc";
+const SHEET: &str = "qa/data/pcbnew/plugins/altium/eDP_adapter_dvt1_source/power.SchDoc";
 
 fn load(path: &std::path::Path) -> Screen {
     let dir = scratch("altium-sch-load");
@@ -85,7 +85,7 @@ fn a_moved_wire_keeps_its_bends() {
 
 #[test]
 fn an_altium_project_opens_its_documents_natively() {
-    let engine = crate::core::Engine::open(&reference("kicad/qa/data/pcbnew/plugins/altium/eDP_adapter_dvt1_source/eDP_adapter_dvt1.PrjPcb")).unwrap();
+    let engine = crate::core::Engine::open(&reference("qa/data/pcbnew/plugins/altium/eDP_adapter_dvt1_source/eDP_adapter_dvt1.PrjPcb")).unwrap();
     let design = engine.design();
     assert!(design.board.as_ref().unwrap().1.altium.is_some());
     let native: Vec<_> = design.schematic.as_ref().unwrap().screens.iter().filter(|s| s.screen.altium.is_some()).collect();
@@ -95,7 +95,7 @@ fn an_altium_project_opens_its_documents_natively() {
 
 #[test]
 fn a_kicad_sheet_saved_as_altium_comes_back_connected_the_same() {
-    let source = std::path::PathBuf::from(reference("kicad/qa/data/eeschema/erc_label_test.kicad_sch"));
+    let source = std::path::PathBuf::from(reference("qa/data/eeschema/erc_label_test.kicad_sch"));
     let kicad = (*crate::sch::hierarchy::load_schematic(&source, "erc_label_test").unwrap().screens[0].screen).clone();
     let out = scratch("altium-sch").join("from_kicad.SchDoc");
     super::native_sch_new::save_new_sheet(&kicad, &out, true).unwrap();
