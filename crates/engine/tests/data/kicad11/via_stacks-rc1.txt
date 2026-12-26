@@ -1,0 +1,72 @@
+[hole_aspect_ratio]: Aspect ratio 1.15 exceeds the 0.99 limit
+    Rule: micro; error
+    @(10.0000 mm, 10.0000 mm): Micro via [<no net>] on F.Cu - In1.Cu
+[hole_aspect_ratio]: Aspect ratio 1.15 exceeds the 0.99 limit
+    Rule: micro; error
+    @(14.0000 mm, 10.0000 mm): Micro via [<no net>] on F.Cu - In1.Cu
+[hole_aspect_ratio]: Aspect ratio 1.15 exceeds the 0.99 limit
+    Rule: micro; error
+    @(18.0000 mm, 10.0000 mm): Micro via [<no net>] on F.Cu - In1.Cu
+[hole_aspect_ratio]: Aspect ratio 1.15 exceeds the 0.99 limit
+    Rule: micro; error
+    @(26.0000 mm, 10.0000 mm): Micro via [<no net>] on In4.Cu - B.Cu
+[hole_aspect_ratio]: Aspect ratio 1.15 exceeds the 0.99 limit
+    Rule: micro; error
+    @(30.0000 mm, 10.0000 mm): Micro via [<no net>] on F.Cu - In1.Cu
+[hole_aspect_ratio]: Aspect ratio 1.15 exceeds the 0.99 limit
+    Rule: micro; error
+    @(30.1000 mm, 10.0000 mm): Micro via [<no net>] on F.Cu - In1.Cu
+[hole_aspect_ratio]: Aspect ratio 1.20 exceeds the 0.99 limit
+    Rule: micro; error
+    @(26.0000 mm, 10.0000 mm): Micro via [<no net>] on In3.Cu - In4.Cu
+[hole_aspect_ratio]: Aspect ratio 1.50 exceeds the 0.99 limit
+    Rule: micro; error
+    @(10.0000 mm, 10.0000 mm): Micro via [<no net>] on In1.Cu - In2.Cu
+[hole_aspect_ratio]: Aspect ratio 1.50 exceeds the 0.99 limit
+    Rule: micro; error
+    @(14.0800 mm, 10.0000 mm): Micro via [<no net>] on In1.Cu - In2.Cu
+[hole_aspect_ratio]: Aspect ratio 1.50 exceeds the 0.99 limit
+    Rule: micro; error
+    @(18.2000 mm, 10.0000 mm): Micro via [<no net>] on In1.Cu - In2.Cu
+[hole_aspect_ratio]: Aspect ratio 1.50 exceeds the 0.99 limit
+    Rule: micro; error
+    @(30.0500 mm, 10.0000 mm): Micro via [<no net>] on In1.Cu - In2.Cu
+[hole_aspect_ratio]: Aspect ratio 2.65 exceeds the 0.99 limit
+    Rule: micro; error
+    @(22.0000 mm, 10.0000 mm): Micro via [<no net>] on F.Cu - In2.Cu
+[hole_aspect_ratio]: Aspect ratio 5.76 exceeds the 5.33 limit
+    Rule: ratio; error
+    @(34.0000 mm, 16.0000 mm): PTH pad 1 [<no net>] of J1
+[hole_aspect_ratio]: Aspect ratio 5.76 exceeds the 5.33 limit
+    Rule: ratio; error
+    @(37.0000 mm, 16.0000 mm): PTH pad 2 [<no net>] of J1
+[hole_aspect_ratio]: Aspect ratio 5.78 exceeds the 5.33 limit
+    Rule: ratio; error
+    @(18.0000 mm, 16.0000 mm): Blind via [<no net>] on In2.Cu - B.Cu
+[hole_aspect_ratio]: Aspect ratio 5.92 exceeds the 5.33 limit
+    Rule: ratio; error
+    @(10.0000 mm, 16.0000 mm): Blind via [<no net>] on F.Cu - In3.Cu
+[hole_aspect_ratio]: Aspect ratio 6.05 exceeds the 5.33 limit
+    Rule: ratio; error
+    @(14.0000 mm, 16.0000 mm): Buried via [<no net>] on In1.Cu - In4.Cu
+[hole_aspect_ratio]: Aspect ratio 7.20 exceeds the 5.33 limit
+    Rule: ratio; error
+    @(22.0000 mm, 16.0000 mm): Via [<no net>] on F.Cu - B.Cu
+[hole_aspect_ratio]: Aspect ratio 9.20 exceeds the 0.99 limit
+    Rule: micro; error
+    @(14.0800 mm, 10.0000 mm): Micro via [<no net>] on In2.Cu - In3.Cu
+[microvia_crosses_core]: The stackup gives the dielectric between In2.Cu and In3.Cu as core
+    Local override; warning
+    @(14.0800 mm, 10.0000 mm): Micro via [<no net>] on In2.Cu - In3.Cu
+[microvia_spans_dielectrics]: The stackup gives 2 dielectrics between F.Cu and In2.Cu
+    Local override; warning
+    @(22.0000 mm, 10.0000 mm): Micro via [<no net>] on F.Cu - In2.Cu
+[microvia_stack_depth]: Stack is 3 hops deep, limit is 2
+    Rule: depth; error
+    @(14.0000 mm, 10.0000 mm): Micro via [<no net>] on F.Cu - In1.Cu
+[microvia_stack_not_filled]: Microvia under microvia not filled
+    Local override; warning
+    @(10.0000 mm, 10.0000 mm): Micro via [<no net>] on F.Cu - In1.Cu
+[microvia_stack_not_filled]: Microvia under microvia not filled
+    Local override; warning
+    @(10.0000 mm, 10.0000 mm): Micro via [<no net>] on In1.Cu - In2.Cu

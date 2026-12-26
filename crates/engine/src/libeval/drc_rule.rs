@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use super::compiler::Compiler;
 use super::layers::LayerSet;
-use super::units::{EdaUnits, PcbUnitResolver, ki_round};
+use super::units::{EdaUnits, PcbUnitResolver};
 use super::value::VarType;
 use super::vm::{Context, EnvFamily, Resolver, Ucode};
 use crate::kiid::Kiid;
@@ -63,6 +63,8 @@ pub enum DrcConstraintType {
     NetChainLength,
     NetChainStubLength,
     NetChainReturnPath,
+    MicroviaStackDepth,
+    HoleAspectRatio,
 }
 
 pub const DRC_DISALLOW_THROUGH_VIAS: i32 = 1 << 0;
@@ -373,14 +375,14 @@ pub fn is_component_class_selector(token: &str) -> bool {
 }
 
 pub struct ExprEvaluator<F: EnvFamily> {
-    pub result: i32,
+    pub result: f64,
     pub units: EdaUnits,
     compiler: Compiler<F>,
 }
 
 impl<F: EnvFamily> ExprEvaluator<F> {
     pub fn new(compiler: Compiler<F>) -> ExprEvaluator<F> {
-        ExprEvaluator { result: 0, units: EdaUnits::Mm, compiler }
+        ExprEvaluator { result: 0.0, units: EdaUnits::Mm, compiler }
     }
 
     pub fn set_error_callback(&mut self, callback: super::vm::ErrorCallback) {
@@ -399,7 +401,7 @@ impl<F: EnvFamily> ExprEvaluator<F> {
         let result = ucode.run(&mut context);
 
         if result.var_type() == VarType::Numeric {
-            self.result = ki_round(result.as_double());
+            self.result = result.as_double();
             self.units = result.units();
         }
 

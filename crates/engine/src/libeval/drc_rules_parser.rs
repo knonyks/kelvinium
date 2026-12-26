@@ -11,7 +11,7 @@ use super::drc_rule::{
     DrcRuleCondition, ExprEvaluator, ExprHost, Reporter, Severity, ZoneConnection, is_component_class_selector, split_at_bar,
 };
 use super::layers::{LayerSet, RESCUE, layers_matching};
-use super::units::{EdaDataType, EdaUnits, PcbUnitResolver, PcbUnitlessResolver, get_type_from_units, wild_compare_string};
+use super::units::{EdaDataType, EdaUnits, PcbUnitResolver, PcbUnitlessResolver, get_type_from_units, ki_round, wild_compare_string};
 use super::vm::{EnvFamily, ErrorCallback};
 
 pub const DRC_RULE_FILE_VERSION: i32 = 20200610;
@@ -83,6 +83,8 @@ fn constraint_type(kw: Kw) -> Option<DrcConstraintType> {
         Kw::NetChainLength => C::NetChainLength,
         Kw::StubLength => C::NetChainStubLength,
         Kw::ReturnPath => C::NetChainReturnPath,
+        Kw::MicroviaStackDepth => C::MicroviaStackDepth,
+        Kw::HoleAspectRatio => C::HoleAspectRatio,
         Kw::DiffPairGap => C::DiffPairGap,
         Kw::DiffPairUncoupled => C::MaxUncoupled,
         Kw::PhysicalClearance => C::PhysicalClearance,
@@ -448,7 +450,7 @@ impl<'h, F: EnvFamily> DrcRulesParser<'h, F> {
         }
 
         use DrcConstraintType as C;
-        let unitless = matches!(c.ty, C::ViaCount | C::MinResolvedSpokes | C::TrackAngle | C::ViaDangling | C::BridgedMask);
+        let unitless = matches!(c.ty, C::ViaCount | C::MinResolvedSpokes | C::TrackAngle | C::ViaDangling | C::BridgedMask | C::MicroviaStackDepth | C::HoleAspectRatio);
         let allows_time_domain = matches!(c.ty, C::Length | C::Skew | C::NetChainLength | C::NetChainStubLength);
 
         if c.ty == C::NetChainReturnPath {
@@ -602,7 +604,8 @@ impl<'h, F: EnvFamily> DrcRulesParser<'h, F> {
                     if expr.is_empty() {
                         self.report_error(&format!("Missing {} value.", kw.text()), 0)?;
                     } else {
-                        let (value, units) = self.parse_value_with_units(offset, &expr, unitless)?;
+                        let scale = if c.ty == C::HoleAspectRatio { 1000.0 } else { 1.0 };
+                        let (value, units) = self.parse_value_with_units(offset, &expr, unitless, scale)?;
                         self.validate_and_set_value_with_units(&mut c, &mut units_type, allows_time_domain, value, units, kw)?;
                     }
                 }
@@ -659,7 +662,7 @@ impl<'h, F: EnvFamily> DrcRulesParser<'h, F> {
         Ok(())
     }
 
-    fn parse_value_with_units(&mut self, offset: i32, expr: &str, unitless: bool) -> Fallible<(i32, EdaUnits)> {
+    fn parse_value_with_units(&mut self, offset: i32, expr: &str, unitless: bool, scale: f64) -> Fallible<(i32, EdaUnits)> {
         let failure: Arc<Mutex<Option<DsnParseError>>> = Arc::default();
         let reporter = self.reporter.clone();
         let line_number = self.lexer.cur_line_number();
@@ -686,7 +689,7 @@ impl<'h, F: EnvFamily> DrcRulesParser<'h, F> {
             return Err(error);
         }
 
-        Ok(if ok { (evaluator.result, evaluator.units) } else { (0, EdaUnits::Unscaled) })
+        Ok(if ok { (ki_round(evaluator.result * scale), evaluator.units) } else { (0, EdaUnits::Unscaled) })
     }
 
     fn parse_layer(&mut self, source: &mut String) -> Fallible<LayerSet> {

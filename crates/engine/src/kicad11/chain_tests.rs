@@ -9,7 +9,7 @@ use super::rc1_tests::folder;
 
 const CODES: [&str; 6] = ["length_out_of_range", "skew_out_of_range", "net_chain_length", "net_chain_stub_length", "net_chain_return_path", "net_chain_tuning_profiles"];
 
-fn blocks(report: &str, codes: &[&str]) -> String {
+pub(super) fn blocks(report: &str, codes: &[&str]) -> String {
     let mut found: Vec<String> = Vec::new();
     for line in report.lines() {
         if line.starts_with('[') || line.is_empty() {

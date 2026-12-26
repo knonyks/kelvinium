@@ -5,7 +5,7 @@ use super::code::DrcCode;
 use super::code::DrcCode::*;
 use super::provider::Provider;
 use super::{
-    annular_width, connection_width, connectivity, copper_clearance, courtyard_clearance, creepage, diff_pair_coupling, disallow, edge_clearance, footprint_checks, hole_size, hole_to_hole, library_parity, matched_length, misc, physical_clearance, schematic_parity, silk_clearance, sliver_checker, solder_mask, text_dims, text_mirroring, track_angle, track_segment_length, track_width, via_diameter, zone_connections,
+    annular_width, connection_width, connectivity, copper_clearance, courtyard_clearance, creepage, diff_pair_coupling, disallow, edge_clearance, footprint_checks, hole_size, hole_to_hole, library_parity, matched_length, misc, physical_clearance, schematic_parity, silk_clearance, sliver_checker, solder_mask, text_dims, text_mirroring, track_angle, track_segment_length, track_width, via_diameter, via_stack, zone_connections,
 };
 
 pub struct ProviderEntry {
@@ -115,6 +115,12 @@ pub const PROVIDERS: &[ProviderEntry] = &[
         run: Some(zone_connections::run),
         codes: &[StarvedThermal],
         phase: Some("Checking thermal reliefs..."),
+    },
+    ProviderEntry {
+        name: "microvia_stack",
+        run: Some(via_stack::run),
+        codes: &DrcCode::VIA_STACKS,
+        phase: Some("Checking hole aspect ratios and microvia stacks..."),
     },
     ProviderEntry { name: "via_diameter", run: Some(via_diameter::run), codes: &[ViaDiameter], phase: Some("Checking via diameters...") },
     ProviderEntry {

@@ -84,6 +84,9 @@ impl BoardDesignSettings {
             (TextThickness, Severity::Warning),
             (LineWidth, Severity::Warning),
             (CopperOutsideBoard, Severity::Warning),
+            (MicroviaCrossesCore, Severity::Warning),
+            (MicroviaSpansDielectrics, Severity::Warning),
+            (MicroviaStackNotFilled, Severity::Warning),
             (FootprintTypeMismatch, Severity::Ignore),
             (LibFootprintIssues, Severity::Warning),
             (LibFootprintMismatch, Severity::Warning),
@@ -242,7 +245,7 @@ impl BoardDesignSettings {
             if let Some(value) = severities.get("hole_near_hole") {
                 self.drc_severities.insert(DrcCode::DrilledHolesTooClose, severity_from_string(value));
             }
-            for code in DrcCode::WITH_SEVERITIES.into_iter().chain(DrcCode::NET_CHAINS) {
+            for code in DrcCode::WITH_SEVERITIES.into_iter().chain(DrcCode::NET_CHAINS).chain(DrcCode::VIA_STACKS) {
                 if let Some(value) = severities.get(code.settings_key()) {
                     self.drc_severities.insert(code, severity_from_string(value));
                 }

@@ -38,7 +38,7 @@ const MEMOISED_ANSWERS: usize = 4;
 pub const ERROR_LIMIT: i32 = 199;
 pub const EXTENDED_ERROR_LIMIT: i32 = 499;
 
-const CONSTRAINT_TYPE_COUNT: usize = DrcConstraintType::NetChainReturnPath as usize + 1;
+const CONSTRAINT_TYPE_COUNT: usize = DrcConstraintType::HoleAspectRatio as usize + 1;
 const DRC_CODE_COUNT: usize = DrcCode::ALL.len() + 1;
 
 pub type ErrorLimits = [i32; DRC_CODE_COUNT];

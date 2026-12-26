@@ -27,7 +27,7 @@ impl crate::shell::State {
             return;
         }
         if let Some(open) = self.preferences.as_mut() {
-            open.professional = on;
+            open.professional.0 = on;
         }
     }
 

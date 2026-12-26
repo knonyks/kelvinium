@@ -17,6 +17,8 @@ mod body_tests;
 #[cfg(test)]
 mod chain_tests;
 #[cfg(test)]
+mod via_stack_tests;
+#[cfg(test)]
 mod thieving_tests;
 #[cfg(test)]
 mod drill_tests;
@@ -329,6 +331,8 @@ pub(crate) fn refuse_in_kicad10(item: &BoardItem, kicad11: impl FnOnce() -> bool
         "This is a KiCad 10 file, which cannot hold copper thieving zones. Add the item to a KiCad 11 file instead."
     } else if drawings.iter().any(|drawing| matches!(drawing, Drawing::Table(table) if table.cells.iter().any(|cell| cell.textbox.knockout))) {
         "This is a KiCad 10 file, which cannot hold knockout table cells. Add the item to a KiCad 11 file instead."
+    } else if drawings.iter().any(|drawing| matches!(drawing, Drawing::DrillMap(_))) {
+        "This is a KiCad 10 file, which cannot hold drill maps. Add the item to a KiCad 11 file instead."
     } else if drawings.iter().any(|drawing| matches!(drawing, Drawing::ReferenceImage(image) if image.rotation != 0.0 || image.opacity < 1.0)) {
         NO_TURNED_IMAGES
     } else {

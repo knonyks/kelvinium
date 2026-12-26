@@ -89,8 +89,7 @@ pub struct Preferences {
     pub stock_absent: usize,
     pub appearance_before: appearance::Choice,
     pub appearance: appearance::Choice,
-    pub professional: bool,
-    pub professional_running: bool,
+    pub professional: (bool, bool),
     pub move_keeps_wires: bool,
     pub preset_before: crate::shell::keymap::Preset,
     pub work_like: Option<crate::shell::keymap::Preset>,
@@ -221,8 +220,7 @@ impl State {
         let Some(page) = self.preferences.as_ref().map(|p| &PAGES[p.page]).filter(|page| page.group == "Colors") else { return };
         let file = page.file;
         let board = || {
-            let view = ViewOptions { palette: self.ui.layer_colors.board(), theme: self.board_theme(), ..ViewOptions::default() };
-            color_preview(view, COLOR_PREVIEW_SIZE)
+            color_preview(ViewOptions { palette: self.ui.layer_colors.board(), theme: self.board_theme(), ..ViewOptions::default() }, COLOR_PREVIEW_SIZE)
         };
         let shown = if file == File::Eeschema {
             let colors = sheet_colors(self.ui.layer_colors, &self.theme.c, self.ui.user_theme.as_deref());
@@ -261,8 +259,7 @@ impl State {
                 })
                 .or_else(board)
         } else if file == File::FootprintEditor {
-            let view = ViewOptions { palette: self.footprint_palette().board(), theme: self.footprint_theme_chosen(), ..ViewOptions::default() };
-            color_preview(view, COLOR_PREVIEW_SIZE)
+            color_preview(ViewOptions { palette: self.footprint_palette().board(), theme: self.footprint_theme_chosen(), ..ViewOptions::default() }, COLOR_PREVIEW_SIZE)
         } else if file == File::Gerbview && self.preferences.as_ref().is_some_and(|p| p.gerbview.values.base.params.appearance_color_theme == "_builtin_classic") {
             color_preview(ViewOptions { palette: LayerPalette::KiCadClassic.board(), ..ViewOptions::default() }, COLOR_PREVIEW_SIZE)
         } else {
@@ -628,8 +625,7 @@ impl State {
             stock_absent: kelvin_engine::pcb::model3d::stock::cache_dir().map_or(0, |dir| kelvin_engine::pcb::model3d::stock::read_manifest(&dir).absent.len()),
             appearance_before: self.appearance_choice(),
             appearance: self.appearance_choice(),
-            professional: professional::session_settings_professional(self.professional),
-            professional_running: self.professional,
+            professional: (professional::session_settings_professional(self.professional), self.professional),
             move_keeps_wires: self.ui.move_keeps_wires,
             preset_before: self.keymap.preset,
             work_like: None,

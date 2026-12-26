@@ -660,9 +660,6 @@ impl<'a> Commit<'a> {
                 Ok(())
             }
             Item::Sch(SchItem::Sheet(sheet)) => self.design.link_sheet(doc, sheet),
-            Item::Board(BoardItem::Drawing(Drawing::DrillMap(_))) if self.design.board.as_ref().is_some_and(|(_, board)| board.kicad11.is_none()) => {
-                Err(CommandError::Refused("KiCad 10 has no drill maps, and this board is a KiCad 10 file".to_owned()))
-            }
             Item::Sch(_) | Item::Board(_) => Ok(()),
         }
     }
@@ -781,9 +778,7 @@ impl<'a> Commit<'a> {
     }
 
     pub(super) fn finish(mut self) -> Finished {
-        if !self.pickers.is_empty() {
-            self.refresh_generated_tables();
-        }
+        if !self.pickers.is_empty() { self.refresh_generated_tables(); }
         super::pcb_commit::recalculate(self.design, &mut self.pickers);
         Finished { pickers: self.pickers, edited: self.edited, outputs: self.outputs, files: self.files }
     }

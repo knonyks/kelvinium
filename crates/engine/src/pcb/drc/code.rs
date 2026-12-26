@@ -75,12 +75,17 @@ pub enum DrcCode {
     NetChainTuningProfiles,
     LineWidth,
     CopperOutsideBoard,
+    MicroviaStackNotFilled,
+    MicroviaStackDepth,
+    HoleAspectRatio,
+    MicroviaCrossesCore,
+    MicroviaSpansDielectrics,
 }
 
 use DrcCode::*;
 
 impl DrcCode {
-    pub const ALL: [DrcCode; 73] = [
+    pub const ALL: [DrcCode; 78] = [
         UnconnectedItems,
         ShortingItems,
         AllowedItems,
@@ -154,9 +159,16 @@ impl DrcCode {
         NetChainTuningProfiles,
         LineWidth,
         CopperOutsideBoard,
+        MicroviaStackNotFilled,
+        MicroviaStackDepth,
+        HoleAspectRatio,
+        MicroviaCrossesCore,
+        MicroviaSpansDielectrics,
     ];
 
     pub const NET_CHAINS: [DrcCode; 3] = [NetChainStubTooLong, NetChainReturnPathBreak, NetChainTuningProfiles];
+
+    pub const VIA_STACKS: [DrcCode; 5] = [MicroviaStackNotFilled, MicroviaStackDepth, HoleAspectRatio, MicroviaCrossesCore, MicroviaSpansDielectrics];
 
     pub const WITH_SEVERITIES: [DrcCode; 62] = [
         ShortingItems,
@@ -294,6 +306,11 @@ impl DrcCode {
             TextHeight => ("Text height out of range", "text_height"),
             TextThickness => ("Text thickness out of range", "text_thickness"),
             LineWidth => ("Line width out of range", "line_width"),
+            MicroviaStackNotFilled => ("Microvia under microvia not filled", "microvia_stack_not_filled"),
+            MicroviaStackDepth => ("Microvia stack too deep", "microvia_stack_depth"),
+            HoleAspectRatio => ("Hole too deep for its diameter", "hole_aspect_ratio"),
+            MicroviaCrossesCore => ("Microvia crosses core material", "microvia_crosses_core"),
+            MicroviaSpansDielectrics => ("Microvia spans more than one dielectric", "microvia_spans_dielectrics"),
             CopperOutsideBoard => ("Copper outside board outline", "copper_outside_board"),
             LengthOutOfRange => ("Track length out of range", "length_out_of_range"),
             NetChainStubTooLong => ("Net chain stub length out of range", "net_chain_stub_length"),
