@@ -64,9 +64,6 @@ fn round_rect_polygon(shape: &EdaShape, max_error: i32) -> ShapePolySet {
 }
 
 pub fn shape_hit_point(shape: &EdaShape, position: V2, accuracy: i32, max_error: i32) -> bool {
-    if shape.has_line_ending() {
-        return ShapeCompound::from_shapes(shape.effective_shapes_with_endings(max_error)).collide_seg(&Seg::new(position, position), accuracy.max(0), None, None);
-    }
     let mut max_dist = f64::from(accuracy);
     if shape.width() > 0 {
         max_dist += f64::from(shape.width()) / 2.0;
@@ -140,10 +137,6 @@ pub fn shape_hit_area(shape: &EdaShape, area: Area, accuracy: i32, max_error: i3
     let mut arect = area.rect;
     arect.normalize();
     arect.inflate_by(accuracy);
-    if shape.has_line_ending() {
-        let corners = [arect.origin(), V2::new(arect.end().x, arect.origin().y), arect.end(), V2::new(arect.origin().x, arect.end().y)];
-        return shape_hit_poly(shape, &ShapeLineChain::from_points(&corners, true), area.contained, max_error);
-    }
     let bbox = shape.bounding_box(max_error);
     let half_width = shape.width() / 2;
     if area.contained && shape.shape != ShapeType::Segment {
@@ -421,8 +414,8 @@ pub fn footprint_hit_area(board: &Board, footprint: &Footprint, area: Area, accu
 }
 
 pub fn shape_hit_poly(shape: &EdaShape, poly: &ShapeLineChain, contained: bool, max_error: i32) -> bool {
-    let shapes = if shape.has_line_ending() { shape.effective_shapes_with_endings(max_error) } else { shape.make_effective_shapes(false, false, max_error) };
-    shape_hit_test(poly, ShapeRef::Compound(&ShapeCompound::from_shapes(shapes)), contained)
+    let compound = ShapeCompound::from_shapes(shape.make_effective_shapes(false, false, max_error));
+    shape_hit_test(poly, ShapeRef::Compound(&compound), contained)
 }
 
 pub fn text_hit_poly(board: &Board, footprint: Option<&Footprint>, text: &Text, poly: &ShapeLineChain, contained: bool) -> bool {

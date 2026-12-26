@@ -404,7 +404,7 @@ impl KicadIface<'_> {
         }
 
         let max_error = self.design_settings().max_error;
-        let shapes = shape.base.effective_shapes_with_endings(max_error);
+        let shapes = shape.base.make_effective_shapes(false, false, max_error);
         let compound = shapes.len() > 1;
 
         for mut geom in shapes {

@@ -47,12 +47,8 @@ pub fn flip_eda_shape(shape: &mut EdaShape, centre: V2) {
             shape.end = mirror_y(shape.end, centre.y);
             shape.arc_center = mirror_y(shape.arc_center, centre.y);
             std::mem::swap(&mut shape.start, &mut shape.end);
-            if shape.has_line_ending() {
-                let ends = (shape.start_ending, shape.end_ending);
-                (shape.end_ending, shape.start_ending) = ends;
-            }
         }
-        ShapeType::Poly if let Some(ellipse) = shape.ellipse() => shape.set_ellipse(ellipse.flipped(centre, false)),
+        ShapeType::Poly if let Some(ellipse) = shape.ellipse() => shape.set_ellipse(ellipse.flipped_y(centre.y)),
         ShapeType::Poly => {
             for chain in shape.poly.iter_mut().flatten() {
                 for point in &mut chain.points {

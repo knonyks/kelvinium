@@ -99,7 +99,7 @@ fn reference_image_bbox(image: &ReferenceImage) -> Box2I {
 pub fn drawing_bbox(board: &Board, footprint: Option<&Footprint>, drawing: &Drawing) -> Option<Box2I> {
     let max_error = board.design.max_error;
     Some(match drawing {
-        Drawing::Shape(shape) => shape.base.bounding_box_with_endings(max_error),
+        Drawing::Shape(shape) => shape.base.bounding_box(max_error),
         Drawing::Text(text) => text_bbox(board, footprint, text),
         Drawing::TextBox(text_box) => text_box.shape.bounding_box(max_error),
         Drawing::Table(table) => table_bbox(table, max_error),

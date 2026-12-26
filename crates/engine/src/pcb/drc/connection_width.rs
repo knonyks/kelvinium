@@ -283,7 +283,7 @@ pub fn run(run: &mut DrcRun) -> bool {
         let spots = run.caches.narrow_spots(key, &copper, board.design.max_error, &min_widths, epsilon, || {
             let mut poly = ShapePolySet::new();
             for &item in items {
-                board.transform_with_line_endings(item, &mut poly, key.1, 0, ARC_HIGH_DEF, ErrorLoc::Outside);
+                board.transform_shape_to_polygon(item, &mut poly, key.1, 0, ARC_HIGH_DEF, ErrorLoc::Outside);
             }
             poly.fracture(true);
             min_widths.iter().map(|&min_width| narrow_spots(&poly, min_width, epsilon)).collect()

@@ -4,7 +4,6 @@ pub mod barcode;
 pub mod barcode_geom;
 pub mod board;
 pub mod ellipse;
-pub mod line_ending;
 pub mod board_cache;
 mod board_pieces;
 pub mod board_bbox;

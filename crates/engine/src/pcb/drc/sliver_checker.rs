@@ -40,7 +40,7 @@ fn layer_copper(board: &ExprBoard, layer: PcbLayerId) -> ShapePolySet {
             }
             ItemRef::PcbText(text) => text_to_polygon(pcb, footprint, text, &mut poly, 0, ARC_LOW_DEF, ErrorLoc::Inside),
             ItemRef::PcbField(field) => text_to_polygon(pcb, footprint, &field.text, &mut poly, 0, ARC_LOW_DEF, ErrorLoc::Inside),
-            _ => board.transform_with_line_endings(item, &mut poly, layer, 0, ARC_LOW_DEF, ErrorLoc::Inside),
+            _ => board.transform_shape_to_polygon(item, &mut poly, layer, 0, ARC_LOW_DEF, ErrorLoc::Inside),
         }
         true
     });

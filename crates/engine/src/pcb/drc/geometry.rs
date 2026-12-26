@@ -412,13 +412,6 @@ impl ExprBoard<'_> {
         }
     }
 
-    pub fn transform_with_line_endings(&self, item: ItemId, buffer: &mut ShapePolySet, layer: PcbLayerId, clearance: i32, error: i32, error_loc: ErrorLoc) {
-        match item.view(self.board) {
-            ItemRef::PcbShape(shape) => shape.base.transform_with_endings_to_polygon(buffer, clearance, error, error_loc, false),
-            _ => self.transform_shape_to_polygon(item, buffer, layer, clearance, error, error_loc),
-        }
-    }
-
     pub fn transform_shape_to_polygon(&self, item: ItemId, buffer: &mut ShapePolySet, layer: PcbLayerId, clearance: i32, error: i32, error_loc: ErrorLoc) {
         let board = self.board;
         match item.view(board) {

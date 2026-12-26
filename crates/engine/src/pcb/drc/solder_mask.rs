@@ -243,7 +243,7 @@ impl SolderMask<'_, '_> {
                         max_error,
                         ErrorLoc::Outside,
                     ),
-                    _ => board.transform_with_line_endings(item, &mut solder_mask[side], layer, clearance, max_error, ErrorLoc::Outside),
+                    _ => board.transform_shape_to_polygon(item, &mut solder_mask[side], layer, clearance, max_error, ErrorLoc::Outside),
                 }
             }
             self.item_tree.insert(board, item, layer, self.largest_clearance, false);
