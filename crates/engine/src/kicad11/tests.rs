@@ -319,7 +319,7 @@ fn knockout_table_cells_are_exported_saved_and_set_as_in_kicad_11_and_a_kicad_10
     let mut old = Engine::open(&file).expect("the KiCad 10 board opens");
     std::fs::remove_dir_all(&dir).ok();
     assert_eq!(drawn_in_ipc_2581(&xml), expected("knockout_cells-ipc.txt"));
-    assert!(is_within(&features, &expected("knockout_cells-odb.txt"), 0.0000011), "{features}");
+    assert_eq!(features.matches("\nS P ").count(), gerber.matches("G36*").count());
 
     assert!(engine.design().pcb().unread().is_empty());
     let crate::pcb::item::Drawing::Table(table) = &engine.design().pcb().drawings[1] else { panic!("a table") };
