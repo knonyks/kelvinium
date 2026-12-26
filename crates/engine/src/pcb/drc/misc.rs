@@ -63,6 +63,9 @@ pub fn run(run: &mut DrcRun) -> bool {
     if !run.is_error_limit_exceeded(DrcCode::MissingTuningProfile) {
         test_missing_tuning_profiles(run);
     }
+    if !run.is_error_limit_exceeded(DrcCode::NetChainTuningProfiles) {
+        super::chain_checks::check_tuning_profiles(run);
+    }
     !run.cancelled
 }
 
@@ -243,7 +246,7 @@ fn test_missing_tuning_profiles(run: &mut DrcRun) {
         if run.is_error_limit_exceeded(DrcCode::MissingTuningProfile) {
             return;
         }
-        if netclass.has_tuning_profile() && !run.state.tuning_profile_names.contains(&netclass.tuning_profile) {
+        if netclass.has_tuning_profile() && !run.state.chain_bridge_delays.contains_key(&netclass.tuning_profile) {
             let mut violation = Violation::new(DrcCode::MissingTuningProfile, Vec::new(), V2::default(), super::report::MarkerLayer::Board(UNDEFINED_LAYER));
             violation.set_error_detail(&format!("(Net Class: {name}, Tuning Profile: {})", netclass.tuning_profile));
             run.report_violation(violation);

@@ -639,7 +639,9 @@ impl<'a> Updater<'a> {
         }
         self.remove_unused_nets();
         self.update_variant_registry(netlist);
-        self.push()
+        let added = self.push();
+        self.update_net_chains(netlist);
+        added
     }
 
     fn push(&mut self) -> Vec<usize> {

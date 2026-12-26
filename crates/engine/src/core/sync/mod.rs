@@ -13,6 +13,7 @@ pub use check::UpdateCheck;
 pub(super) mod exchange;
 mod exchange_footprints;
 mod similarity;
+mod updater_net_chains;
 mod updater_nets;
 mod updater_parameters;
 mod updater_variants;
@@ -391,6 +392,7 @@ fn stage_board(commit: &mut Commit, updated: Board) -> Result<(), CommandError> 
         replace_item(commit, old.uuid(), BoardItem::Drawing(new.clone()))?;
     }
     commit.set_board_variants(updated.variants, updated.current_variant);
+    commit.set_net_chains(updated.legacy.net_chains);
     Ok(())
 }
 
@@ -456,6 +458,7 @@ fn update_board(commit: &mut Commit, args: &Args, options: UpdateOptions, netlis
     let dry_run = args.bool("dry_run");
     let text_style = |layer| text_defaults(project, layer);
     let mut updater = Updater::new(commit.design(), options, dry_run, &text_style);
+    let whole = only.is_none();
     updater.only = only;
     let added = updater.update_netlist(netlist);
     updater.finish();
@@ -464,6 +467,9 @@ fn update_board(commit: &mut Commit, args: &Args, options: UpdateOptions, netlis
     if !dry_run {
         spread_new_footprints(&mut board, &added)?;
         stage_board(commit, board)?;
+        if whole {
+            updater_net_chains::stage_chain_classes(commit, netlist)?;
+        }
     }
     let mut report = head;
     report.extend(rows.iter().map(|row| json!(row)));

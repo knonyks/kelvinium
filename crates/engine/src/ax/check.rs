@@ -276,7 +276,7 @@ pub(super) fn canonical_order(found: &mut [Found]) {
     found.sort_by_cached_key(key);
 }
 
-pub(super) const REGION_SKIPS: [DrcCode; 18] = [
+pub(super) const REGION_SKIPS: [DrcCode; 20] = [
     DrcCode::UnconnectedItems,
     DrcCode::IsolatedCopper,
     DrcCode::Creepage,
@@ -290,6 +290,8 @@ pub(super) const REGION_SKIPS: [DrcCode; 18] = [
     DrcCode::LibFootprintIssues,
     DrcCode::LibFootprintMismatch,
     DrcCode::LengthOutOfRange,
+    DrcCode::NetChainStubTooLong,
+    DrcCode::NetChainReturnPathBreak,
     DrcCode::SkewOutOfRange,
     DrcCode::ViaCountOutOfRange,
     DrcCode::DiffPairGapOutOfRange,

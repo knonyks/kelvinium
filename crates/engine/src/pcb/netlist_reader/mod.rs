@@ -176,9 +176,19 @@ pub fn ordered_insert(map: &mut Vec<(String, String)>, name: &str, value: String
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
+pub struct NetlistChain {
+    pub name: String,
+    pub class: String,
+    pub net_class: String,
+    pub nets: Vec<String>,
+    pub ends: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Netlist {
     pub components: Vec<Component>,
     pub groups: Vec<NetlistGroup>,
+    pub net_chains: Vec<NetlistChain>,
     pub variant_names: Vec<String>,
     pub variant_descriptions: BTreeMap<String, String>,
     pub find_by_time_stamp: bool,

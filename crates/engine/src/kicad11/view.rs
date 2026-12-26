@@ -40,7 +40,7 @@ pub(super) fn is_hidden(kind: Kind, parent: &str, child: &List) -> bool {
     match kind {
         Kind::Board | Kind::Footprint => match name {
             "constraint" => matches!(parent, "kicad_pcb" | "footprint"),
-            "grid_item" | "net_chains" => parent == "kicad_pcb",
+            "grid_item" => parent == "kicad_pcb",
             "link" => parent == "placement",
             "sim_electrical_type" => parent == "pad",
             "spec_frequency" | "dielectric_model" => parent == "layer",
@@ -66,12 +66,6 @@ pub(super) fn tree(source: &str) -> Result<List<'_>, ParseError> {
         Some(error) if error.kind != ParseErrorKind::TrailingContent => Err(error),
         _ => Ok(partial.root),
     }
-}
-
-pub(super) fn net_chains(root: &List) -> Vec<Vec<String>> {
-    let chains = root.child("net_chains").into_iter().flat_map(|chains| chains.children().filter(|chain| chain.name() == "net_chain"));
-    let members = |chain: &List| chain.child("members").into_iter().flat_map(|members| members.children().filter_map(|net| Some(net.atom(0)?.text().into_owned()))).collect();
-    chains.map(members).collect()
 }
 
 pub(super) fn apply(source: &str, mut edits: Vec<(Range<usize>, String)>) -> String {

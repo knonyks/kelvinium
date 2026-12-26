@@ -13,6 +13,7 @@ mod labels;
 pub mod marker_list;
 pub(crate) mod library;
 pub mod mismatch;
+mod net_chains;
 mod pin_maps;
 mod pins;
 pub mod report;
@@ -214,6 +215,7 @@ impl Erc<'_, '_> {
         }
         if self.enabled(PinToPinError) || self.enabled(PowerpinNotDriven) || self.enabled(PinNotDriven) {
             self.test_pin_to_pin();
+            self.test_pins_across_chains();
         }
         if self.enabled(GroundPinNotGround) {
             self.test_ground_pins();

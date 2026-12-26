@@ -110,6 +110,10 @@ impl Design {
         (std::mem::replace(&mut board.variants, variants), std::mem::replace(&mut board.current_variant, current))
     }
 
+    pub(crate) fn swap_net_chains(&mut self, chains: Vec<crate::pcb::net_chain::NetChain>) -> Vec<crate::pcb::net_chain::NetChain> {
+        std::mem::replace(&mut self.pcb_mut().legacy.net_chains, chains)
+    }
+
     pub(crate) fn swap_repeat_items(&mut self, items: Vec<(SchItem, Option<LibSymbol>)>) -> Vec<(SchItem, Option<LibSymbol>)> {
         std::mem::replace(&mut self.repeat_items, items)
     }

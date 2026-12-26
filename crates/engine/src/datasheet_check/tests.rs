@@ -100,12 +100,12 @@ fn a_finding_filed_again_with_a_quote_that_checks_replaces_the_unproven_one() {
 #[test]
 fn the_check_names_what_it_could_not_read_of_a_kicad_11_board() {
     let dir = crate::test_ref::scratch("check-kicad11");
-    let chains = "(net_chains (net_chain \"N\")))";
+    let generator = "(generated (uuid \"22222222-2222-2222-2222-222222222222\") (type via_stitching)))";
     let newer = board("10k").replace("(version 20260206)", "(version 20261031)");
-    std::fs::write(dir.join("t.kicad_pcb"), format!("{}{chains}", newer.trim_end().strip_suffix(')').unwrap())).unwrap();
+    std::fs::write(dir.join("t.kicad_pcb"), format!("{}{generator}", newer.trim_end().strip_suffix(')').unwrap())).unwrap();
     let engine = open(&dir);
-    let missed = design_page(&engine, 0).unwrap().incomplete.expect("the net chains are not read");
-    assert!(missed.contains("This check is incomplete") && missed.contains("net chain settings"), "{missed}");
+    let missed = design_page(&engine, 0).unwrap().incomplete.expect("the via generator is not read");
+    assert!(missed.contains("This check is incomplete") && missed.contains("via generators"), "{missed}");
 }
 
 #[test]

@@ -9,7 +9,7 @@ use crate::sch::netlist::xnode::XNode;
 use crate::sexpr::{self, Node};
 
 use super::super::footprint::LibId;
-use super::{Component, ComponentNet, ComponentVariant, Netlist, NetlistGroup, UnitInfo, ordered_insert};
+use super::{Component, ComponentNet, ComponentVariant, Netlist, NetlistChain, NetlistGroup, UnitInfo, ordered_insert};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct NetlistError(pub String);
@@ -26,9 +26,9 @@ const KEYWORDS: &[&str] = &[
     "class", "code", "comp", "components", "component_classes", "datasheet", "date", "description", "design", "docs",
     "duplicate_pin_numbers_are_jumpers", "export", "field", "fields", "footprint", "footprints", "fp", "group", "groups",
     "jumper_pin_groups", "lib", "lib_id", "libpart", "libparts", "libraries", "library", "libsource", "member", "members",
-    "name", "names", "net", "nets", "node", "num", "part", "pin", "pins", "pinfunction", "pintype", "property", "ref",
+    "name", "names", "net", "net_chain", "net_chain_class", "net_chains", "net_class", "nets", "node", "num", "part", "pin", "pins", "pinfunction", "pintype", "property", "ref",
     "sheetpath", "source", "tool", "tstamp", "tstamps", "uri", "uuid", "value", "variant", "variants", "version",
-    "aliases", "alias", "unit", "units",
+    "aliases", "alias", "terminal_pin", "terminal_pins", "unit", "units",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,6 +175,7 @@ impl Parser {
                 Tok::Keyword("groups") => self.section("group", Parser::parse_group)?,
                 Tok::Keyword("variants") => self.section("variant", Parser::parse_variant)?,
                 Tok::Keyword("nets") => self.section("net", Parser::parse_net)?,
+                Tok::Keyword("net_chains") => self.section("net_chain", Parser::parse_net_chain)?,
                 Tok::Keyword("libparts") => self.section("libpart", Parser::parse_lib_part_list)?,
                 _ => self.skip_current(),
             }
@@ -494,6 +495,53 @@ impl Parser {
         if !name.is_empty() {
             self.netlist.add_variant(&name, &description);
         }
+        Ok(())
+    }
+
+    fn parse_net_chain(&mut self) -> Result<(), NetlistError> {
+        let mut chain = NetlistChain::default();
+        while let Some(token) = self.entry() {
+            match token {
+                Tok::Keyword("name") => chain.name = self.value()?,
+                Tok::Keyword("net_class") => chain.net_class = self.value()?,
+                Tok::Keyword("net_chain_class") => chain.class = self.value()?,
+                Tok::Keyword("members") => {
+                    while let Some(token) = self.entry() {
+                        if token != Tok::Keyword("member") {
+                            self.skip_current();
+                            continue;
+                        }
+                        while let Some(token) = self.entry() {
+                            match token {
+                                Tok::Keyword("net") => chain.nets.push(self.value()?),
+                                _ => self.skip_current(),
+                            }
+                        }
+                    }
+                }
+                Tok::Keyword("terminal_pins") => {
+                    while let Some(token) = self.entry() {
+                        if token != Tok::Keyword("terminal_pin") {
+                            self.skip_current();
+                            continue;
+                        }
+                        let mut end = (String::new(), String::new());
+                        while let Some(token) = self.entry() {
+                            match token {
+                                Tok::Keyword("ref") => end.0 = self.value()?,
+                                Tok::Keyword("pin") => end.1 = self.value()?,
+                                _ => self.skip_current(),
+                            }
+                        }
+                        if !end.0.is_empty() && !end.1.is_empty() {
+                            chain.ends.push(end);
+                        }
+                    }
+                }
+                _ => self.skip_current(),
+            }
+        }
+        self.netlist.net_chains.push(chain);
         Ok(())
     }
 

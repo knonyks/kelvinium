@@ -46,6 +46,7 @@ pub(super) enum Picker {
     SchVariants { other: SchematicVariants },
     BusAliases { other: Vec<crate::sch::items::BusAlias> },
     BoardVariants { other: (Vec<BoardVariant>, String) },
+    NetChains { other: Vec<crate::pcb::net_chain::NetChain> },
     BoardEmbeddedFiles { other: (EmbeddedFiles, bool) },
     BoardMarkers { other: Vec<crate::pcb::marker::PcbMarker> },
     RepeatItems { other: Vec<(SchItem, Option<LibSymbol>)> },
@@ -58,7 +59,7 @@ impl Picker {
     pub(super) fn doc(&self) -> Option<DocId> {
         match self {
             Picker::New { doc, .. } | Picker::Deleted { doc, .. } | Picker::Changed { doc, .. } | Picker::LibSymbol { doc, .. } => Some(*doc),
-            Picker::Nets { .. } | Picker::BoardSettings { .. } | Picker::BoardVariants { .. } | Picker::BoardEmbeddedFiles { .. } | Picker::BoardMarkers { .. } => Some(DocId::Board),
+            Picker::Nets { .. } | Picker::BoardSettings { .. } | Picker::BoardVariants { .. } | Picker::NetChains { .. } | Picker::BoardEmbeddedFiles { .. } | Picker::BoardMarkers { .. } => Some(DocId::Board),
             Picker::DrawingSheet { .. } => Some(DocId::DrawingSheet),
             Picker::Screen { index, .. } | Picker::ScreenSettings { index, .. } | Picker::SchEmbeddedFiles { index, .. } => Some(DocId::Screen(*index)),
             Picker::Target { index, .. } | Picker::PadMaster { index, .. } => Some(DocId::Footprint(*index)),
@@ -121,6 +122,7 @@ impl Picker {
             Picker::SchVariants { other } => Picker::SchVariants { other: design.swap_sch_variants(other) },
             Picker::BusAliases { other } => Picker::BusAliases { other: design.swap_bus_aliases(other) },
             Picker::BoardVariants { other } => Picker::BoardVariants { other: design.swap_board_variants(other) },
+            Picker::NetChains { other } => Picker::NetChains { other: design.swap_net_chains(other) },
             Picker::BoardEmbeddedFiles { other } => Picker::BoardEmbeddedFiles { other: design.swap_board_embedded_files(other) },
             Picker::BoardMarkers { other } => Picker::BoardMarkers { other: design.swap_board_markers(other) },
             Picker::RepeatItems { other } => Picker::RepeatItems { other: design.swap_repeat_items(other) },
@@ -576,6 +578,13 @@ impl<'a> Commit<'a> {
         }
     }
 
+    pub fn set_net_chains(&mut self, chains: Vec<crate::pcb::net_chain::NetChain>) {
+        if chains != self.design.pcb().legacy.net_chains {
+            let other = self.design.swap_net_chains(chains);
+            self.pickers.push(Picker::NetChains { other });
+        }
+    }
+
     pub fn set_repeat_items(&mut self, items: Vec<(SchItem, Option<LibSymbol>)>) {
         let other = self.design.swap_repeat_items(items);
         self.pickers.push(Picker::RepeatItems { other });
@@ -930,6 +939,7 @@ pub(super) fn diff(design: &Design, project: Option<(&str, &ProjectFile)>, picke
     for picker in pickers {
         let (doc, id) = match picker {
             Picker::BoardVariants { .. } => (DocId::Board, "variants"),
+            Picker::NetChains { .. } => (DocId::Board, "net_chains"),
             Picker::BoardEmbeddedFiles { .. } => (DocId::Board, "embedded_files"),
             Picker::SchVariants { .. } => (DocId::Screen(0), "variants"),
             Picker::BusAliases { .. } => (DocId::Screen(0), "bus_aliases"),

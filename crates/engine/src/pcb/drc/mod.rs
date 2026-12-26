@@ -34,6 +34,8 @@ pub mod job;
 pub mod library_parity;
 pub mod marker_list;
 pub mod matched_length;
+mod chain_checks;
+mod chain_topology;
 pub mod misc;
 pub mod phase;
 mod misc_outline;

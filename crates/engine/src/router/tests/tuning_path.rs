@@ -232,6 +232,7 @@ fn profile(via_overrides: Vec<DelayProfileViaOverrideEntry>) -> TuningProfile {
         track_propagation_entries_map: entries.iter().map(|e| (e.signal_layer, *e)).collect(),
         track_propagation_entries: entries,
         via_propagation_delay: 8000,
+        net_chain_bridge_delay: 0,
         via_overrides,
     }
 }

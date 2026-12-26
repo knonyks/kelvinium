@@ -1,4 +1,4 @@
-// Port of KiCad 10.0.8 pcbnew/drc/drc_test_provider_matched_length.cpp.
+// Port of KiCad 10.0.8 pcbnew/drc/drc_test_provider_matched_length.cpp; the net chain checks from KiCad 11.0.0-rc1.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -10,7 +10,6 @@ use crate::geom::shape_poly_set::ShapePolySet;
 use crate::geom::util::ki_round;
 use crate::libeval::units::EdaDataType;
 use crate::libeval::drc_rule::{ConstraintOption, DrcConstraintType, Severity};
-use crate::project::project_file::NetClass as ProjectNetClass;
 use crate::properties::ItemRef;
 use crate::router::pns_kicad_iface::length_calculation_item;
 use crate::router::pns_topology_dp::TuningBoardItems;
@@ -24,6 +23,8 @@ use super::super::length_delay::length_delay_calculation::{LengthDelayCalculatio
 use super::super::length_delay::length_delay_calculation_item::{ItemType, LengthPad, LengthVia};
 use super::super::track::Via;
 use super::geometry::flash_layer;
+use super::chain_checks::{ChainChecks, OF_CHAINS};
+use super::chain_topology::project_net_class;
 use super::code::DrcCode;
 use super::describe::item_position;
 use super::dp_suffix::match_dp_suffix;
@@ -34,15 +35,15 @@ use super::report::MeasuredBound;
 #[derive(Clone)]
 pub(crate) struct Connection {
     pub(crate) netcode: i32,
-    netname: String,
-    items: Vec<ItemId>,
+    pub(super) netname: String,
+    pub(super) items: Vec<ItemId>,
     via_count: i32,
     pub(crate) total: f64,
-    total_delay: f64,
+    pub(super) total_delay: f64,
 }
 
 impl Connection {
-    fn measure(&self, constraint: &Constraint) -> f64 {
+    pub(super) fn measure(&self, constraint: &Constraint) -> f64 {
         if is_time_domain(constraint) {
             self.total_delay
         } else {
@@ -120,7 +121,7 @@ pub(crate) fn length_records<'i>(board: &ExprBoard, items: impl Iterator<Item = 
     records
 }
 
-fn find_constraint(run: &DrcRun, rule: usize, ty: DrcConstraintType) -> Option<Constraint> {
+pub(super) fn find_constraint(run: &DrcRun, rule: usize, ty: DrcConstraintType) -> Option<Constraint> {
     let source = run.engine.rules[rule].find_constraint(ty)?;
     Some(Constraint {
         ty: source.ty,
@@ -134,11 +135,11 @@ fn find_constraint(run: &DrcRun, rule: usize, ty: DrcConstraintType) -> Option<C
     })
 }
 
-fn is_time_domain(constraint: &Constraint) -> bool {
+pub(super) fn is_time_domain(constraint: &Constraint) -> bool {
     constraint.options >> ConstraintOption::TimeDomain as u8 & 1 == 1
 }
 
-fn data_type(constraint: &Constraint) -> EdaDataType {
+pub(super) fn data_type(constraint: &Constraint) -> EdaDataType {
     if is_time_domain(constraint) {
         EdaDataType::Time
     } else {
@@ -158,7 +159,7 @@ fn report(run: &mut DrcRun, code: DrcCode, constraint: &Constraint, ent: &Connec
     run.report_violation(violation);
 }
 
-fn check_lengths(run: &mut DrcRun, constraint: &Constraint, connections: &[Connection]) {
+pub(super) fn check_lengths(run: &mut DrcRun, constraint: &Constraint, connections: &[Connection]) {
     let value = constraint.value;
     let name = constraint.name(run.engine);
     for ent in connections {
@@ -261,12 +262,7 @@ pub(crate) fn connection(board: &ExprBoard, calc: &LengthDelayCalculation, tunin
     let pcb = board.board;
     let optimisations = PathOptimisations { optimise_vias: true, merge_tracks: true, optimise_traces_in_pads: true, infer_via_in_pad: false };
     net_items.sort_by_key(file_order);
-    let effective = board.effective_net_class(net_items[0]);
-    let net_class = ProjectNetClass {
-        name: effective.name(),
-        tuning_profile: effective.has_tuning_profile().then(|| effective.tuning_profile.clone()),
-        ..ProjectNetClass::default()
-    };
+    let net_class = project_net_class(board, net_items[0]);
     let mut length_items: Vec<_> = net_items
         .iter()
         .filter_map(|&item| cn_item(item))
@@ -281,15 +277,24 @@ pub(crate) fn connection(board: &ExprBoard, calc: &LengthDelayCalculation, tunin
         LengthDelayLayerOpt::NoLayerDetail,
         LengthDelayDomainOpt::WithDelayDetail,
     );
+    if pcb.kicad11.is_some() {
+        net_items.sort_by_key(|item| item.uuid(pcb));
+    }
     let total = details.track_length as f64 + f64::from(details.via_length) + f64::from(details.pad_to_die_length);
     let total_delay = details.track_delay as f64 + details.via_delay as f64 + details.pad_to_die_delay as f64;
     Connection { netcode, netname: pcb.net_name(netcode).to_string(), items: net_items, via_count: details.num_vias, total, total_delay }
 }
 
+const OF_NETS: [DrcConstraintType; 3] = [DrcConstraintType::Length, DrcConstraintType::Skew, DrcConstraintType::ViaCount];
+
 pub(crate) fn matched_rules(engine: &DrcEngine, board: &ExprBoard, item: ItemId) -> Vec<usize> {
-    [DrcConstraintType::Length, DrcConstraintType::Skew, DrcConstraintType::ViaCount]
-        .into_iter()
-        .map(|ty| engine.eval_rules(board, ty, Some(item), None, item.layer(board.board)))
+    rules_of(engine, board, item, &OF_NETS)
+}
+
+fn rules_of(engine: &DrcEngine, board: &ExprBoard, item: ItemId, types: &[DrcConstraintType]) -> Vec<usize> {
+    types
+        .iter()
+        .map(|&ty| engine.eval_rules(board, ty, Some(item), None, item.layer(board.board)))
         .filter(|constraint| !constraint.is_null())
         .filter_map(|constraint| constraint.parent_rule)
         .collect()
@@ -299,7 +304,8 @@ pub fn run(run: &mut DrcRun) -> bool {
     let pcb = run.board.board;
     let copper = Lset::all_cu_mask(pcb.copper_layer_count);
     let mut item_sets: BTreeMap<usize, BTreeSet<ItemId>> = BTreeMap::new();
-    if [DrcConstraintType::Length, DrcConstraintType::Skew, DrcConstraintType::ViaCount].into_iter().all(|ty| !run.engine.has_rules_for_constraint_type(ty)) {
+    let types: Vec<DrcConstraintType> = OF_NETS.into_iter().chain(OF_CHAINS).filter(|&ty| run.engine.has_rules_for_constraint_type(ty)).collect();
+    if types.is_empty() {
         return run.report_progress(0, 0);
     }
     run.board.rebuild_from_to_cache();
@@ -309,7 +315,7 @@ pub fn run(run: &mut DrcRun) -> bool {
         true
     });
     let shared = &*run;
-    let item_rules: Vec<Vec<usize>> = items.par_iter().map(|&item| matched_rules(shared.engine, shared.board, item)).collect();
+    let item_rules: Vec<Vec<usize>> = items.par_iter().map(|&item| rules_of(shared.engine, shared.board, item, &types)).collect();
     for (index, (&item, rules)) in items.iter().zip(item_rules).enumerate() {
         if !run.report_progress_every(index, items.len(), 100) {
             return false;
@@ -331,11 +337,13 @@ pub fn run(run: &mut DrcRun) -> bool {
         }
     }
     let rule_count = matches.len();
+    let mut chains = ChainChecks::new(run.board, run.state);
     for (index, (rule, mut connections)) in matches.into_iter().enumerate() {
         if !run.report_progress_every(index, rule_count, 100) {
             return false;
         }
         connections.sort_by(|a, b| a.netname.cmp(&b.netname));
+        chains.lengths(run, rule, &connections);
         let checks: [(DrcConstraintType, fn(&mut DrcRun, &Constraint, &[Connection])); 3] = [
             (DrcConstraintType::Length, check_lengths),
             (DrcConstraintType::Skew, check_skews),
@@ -348,6 +356,8 @@ pub fn run(run: &mut DrcRun) -> bool {
                 }
             }
         }
+        chains.return_paths(run, rule, &connections);
+        chains.stubs(run, rule, &connections);
     }
     true
 }

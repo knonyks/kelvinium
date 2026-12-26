@@ -57,6 +57,7 @@ impl DrcEngine {
             }
             ZoneConnection => format!("Checking {name} zone connection: {}.", print_zone_connection(source.zone_connection)),
             TrackWidth | AnnularWidth | ViaDiameter | HoleSize | TextHeight | TextThickness | DiffPairGap | Length
+            | NetChainLength | NetChainStubLength | NetChainReturnPath
             | ConnectionWidth | HoleToHole => {
                 if implicit {
                     match source.ty {

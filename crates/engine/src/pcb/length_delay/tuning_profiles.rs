@@ -61,6 +61,7 @@ pub struct TuningProfile {
     pub enable_time_domain_tuning: bool,
     pub track_propagation_entries: Vec<DelayProfileTrackPropagationEntry>,
     pub via_propagation_delay: i32,
+    pub net_chain_bridge_delay: i32,
     pub via_overrides: Vec<DelayProfileViaOverrideEntry>,
     pub track_propagation_entries_map: BTreeMap<PcbLayerId, DelayProfileTrackPropagationEntry>,
 }
@@ -120,6 +121,7 @@ fn read_user_defined_profile_configuration_line(entry: &Value) -> TuningProfile 
         enable_time_domain_tuning,
         track_propagation_entries: track_entries,
         via_propagation_delay: int(entry, "via_prop_delay"),
+        net_chain_bridge_delay: int(entry, "net_chain_bridge_prop_delay"),
         via_overrides,
         track_propagation_entries_map: track_entries_map,
     }

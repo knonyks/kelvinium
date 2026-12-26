@@ -98,7 +98,7 @@ pub const PROVIDERS: &[ProviderEntry] = &[
     ProviderEntry {
         name: "misc",
         run: Some(misc::run),
-        codes: &[AssertionFailure, DisabledLayerItem, GenericError, GenericWarning, InvalidOutline, MissingTuningProfile, UnresolvedVariable],
+        codes: &[AssertionFailure, DisabledLayerItem, GenericError, GenericWarning, InvalidOutline, MissingTuningProfile, NetChainTuningProfiles, UnresolvedVariable],
         phase: Some("Checking board outline..."),
     },
     ProviderEntry { name: "text_dims", run: Some(text_dims::run), codes: &[TextHeight, TextThickness], phase: Some("Checking text dimensions...") },
@@ -132,7 +132,7 @@ pub const PROVIDERS: &[ProviderEntry] = &[
     ProviderEntry {
         name: "matched_length",
         run: Some(matched_length::run),
-        codes: &[LengthOutOfRange, SkewOutOfRange, ViaCountOutOfRange],
+        codes: &[LengthOutOfRange, SkewOutOfRange, ViaCountOutOfRange, NetChainStubTooLong, NetChainReturnPathBreak],
         phase: Some("Gathering length-constrained connections..."),
     },
     ProviderEntry {

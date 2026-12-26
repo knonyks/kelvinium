@@ -80,6 +80,9 @@ fn constraint_type(kw: Kw) -> Option<DrcConstraintType> {
         Kw::Length => C::Length,
         Kw::Skew => C::Skew,
         Kw::ViaCount => C::ViaCount,
+        Kw::NetChainLength => C::NetChainLength,
+        Kw::StubLength => C::NetChainStubLength,
+        Kw::ReturnPath => C::NetChainReturnPath,
         Kw::DiffPairGap => C::DiffPairGap,
         Kw::DiffPairUncoupled => C::MaxUncoupled,
         Kw::PhysicalClearance => C::PhysicalClearance,
@@ -446,7 +449,36 @@ impl<'h, F: EnvFamily> DrcRulesParser<'h, F> {
 
         use DrcConstraintType as C;
         let unitless = matches!(c.ty, C::ViaCount | C::MinResolvedSpokes | C::TrackAngle | C::ViaDangling | C::BridgedMask);
-        let allows_time_domain = matches!(c.ty, C::Length | C::Skew);
+        let allows_time_domain = matches!(c.ty, C::Length | C::Skew | C::NetChainLength | C::NetChainStubLength);
+
+        if c.ty == C::NetChainReturnPath {
+            let mut reference: [String; 2] = Default::default();
+            while self.next_tok()? != Tok::Right {
+                if self.lexer.cur_tok() == Tok::Left {
+                    self.next_tok()?;
+                }
+                let slot = match self.lexer.cur_tok() {
+                    Tok::Eof => {
+                        self.report_error("Missing ')'.", 0)?;
+                        return Ok(());
+                    }
+                    Tok::Keyword(Kw::Layer) => 0,
+                    Tok::Keyword(Kw::Net) => 1,
+                    _ => {
+                        while !matches!(self.next_tok()?, Tok::Right | Tok::Eof) {}
+                        continue;
+                    }
+                };
+                self.next_tok()?;
+                reference[slot] = self.lexer.cur_str().to_string();
+                if self.next_tok()? != Tok::Right {
+                    self.report_error("Missing ')'.", 0)?;
+                }
+            }
+            c.reference = Some(Box::new(reference));
+            rule.constraints.push(c);
+            return Ok(());
+        }
 
         if c.ty == C::Disallow {
             token = self.next_tok()?;

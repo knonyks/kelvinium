@@ -491,6 +491,7 @@ impl Parser<'_> {
                     self.board_mut().zones.push(Shared::new(zone));
                 }
             }
+            "net_chains" => self.parse_net_chains()?,
             "group" => {
                 let group = self.parse_group()?;
                 self.board_mut().groups.push(group);
@@ -815,6 +816,9 @@ impl Out<'_> {
         items.extend(generator_sets);
         self.format_groups(&board.groups, &items);
         self.format_generators(&board.generators, &items);
+        if self.kicad11 {
+            self.format_net_chains(board);
+        }
         let mut files_to_write: BTreeMap<&str, &EmbeddedFile> = BTreeMap::new();
         let board_files = board.embedded_files.values().filter(|file| board.embedded_fonts || file.file_type != EmbeddedFileType::Font);
         let fonts = if board.embedded_fonts { fonts_to_embed(&board.embedded_files, board.drawings.iter().filter_map(drawing_text)) } else { EmbeddedFiles::new() };

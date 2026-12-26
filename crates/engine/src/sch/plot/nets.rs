@@ -68,7 +68,8 @@ pub fn plot_connectivity(loaded: &LoadedSchematic) -> Connectivity {
     let rule_areas: Vec<_> = loaded.schematic.screens.iter().map(|screen| screen_rule_areas(&screen.screen.items)).collect();
     let net_settings = loaded.project.as_ref().map(|project| project.net_settings()).unwrap_or_default();
     let default_net_class = default_net_class_style(&net_settings);
-    let net_classes = NetClasses::new(&net_settings, label_assignments(&graph, &rule_areas));
+    let mut net_classes = NetClasses::new(&net_settings, label_assignments(&graph, &rule_areas));
+    net_classes.assign_chains(&crate::sch::connectivity::net_chain::net_chains(&graph));
     let mut styles: HashMap<String, (String, String, NetClassStyle)> = HashMap::new();
     let mut items = HashMap::new();
     let mut ids_of_screen: Vec<Vec<usize>> = vec![Vec::new(); loaded.schematic.screens.len()];

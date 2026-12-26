@@ -2020,3 +2020,15 @@ KiCad 10.0.8 rebuilds net classes, stackup and board finish from the dialog cont
 - Test: `kicad11::drill_tests::a_drill_map_plots_as_kicad_11_draws_it` plots `Eco1.User` of a board with charts on two other layers.
 - Outputs: every plot of a board with a drill chart on a layer that is not plotted.
 - Decided: orchestrator, 2026-12-26.
+
+### The end pads of a net chain are kept after a board is read
+
+- Lane: orchestrator, KiCad 11
+- Reason class: loses work
+- KiCad source: 11.0.0-rc1 `pcbnew/netinfo_list.cpp`, `NETINFO_LIST::buildListOfNets`; `BOARD::ResolveTerminalPads` is not called again after it.
+- KiCad does: the first rebuild of the net list after the load clears the end pads of every net. The checks then measure a chain without its trunk, so each net counts as a stub over its whole length, and a save drops the `terminal_pad` lines from the file.
+- Kelvin does: `NetChain::pads` (`crates/engine/src/pcb/net_chain.rs`) keeps them. The checks measure the trunk between the end pads as `drc_chain_topology.cpp` describes, and a save writes them back.
+- Why: opening and saving a board loses the ends of its chains, and the stub check reports routing that has no stub.
+- Test: `kicad11::chain_tests::net_chains_with_end_pads_are_measured_along_the_trunk_and_saved_whole`.
+- Outputs: the chain length and stub findings of a KiCad 11 board whose chains have end pads, and its saved file. Without end pads the findings are those of KiCad.
+- Decided: orchestrator, 2026-12-26.

@@ -31,7 +31,7 @@ impl Erc<'_, '_> {
         let graph = &self.netlist.graph;
         let design = self.netlist.design;
         let mut markers = Vec::new();
-        for (_, subgraphs) in graph.net_map.iter() {
+        for ((net_name, _), subgraphs) in graph.net_map.iter() {
             let mut pins: Vec<PinContext> = Vec::new();
             let mut has_noconnect = false;
             for &sg in subgraphs {
@@ -174,6 +174,7 @@ impl Erc<'_, '_> {
             if let Some(needs) = needs_driver
                 && !has_driver
                 && !has_noconnect
+                && !(power_net && self.is_driven_through_chain(net_name))
             {
                 let code = if power_net { ErcCode::PowerpinNotDriven } else { ErcCode::PinNotDriven };
                 if self.settings.is_test_enabled(code) {

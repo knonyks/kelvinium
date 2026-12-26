@@ -24,13 +24,15 @@ pub struct NetSettings {
     pub net_classes: BTreeMap<String, NetClass>,
     pub label_assignments: BTreeMap<String, BTreeSet<String>>,
     patterns: Vec<(Matcher, String)>,
+    chain_assignments: Vec<(String, String)>,
+    pub chain_classes: BTreeMap<String, String>,
 }
 
 impl Default for NetSettings {
     fn default() -> NetSettings {
         let mut default_net_class = NetClass::new(DEFAULT, true);
         default_net_class.priority = i32::MAX;
-        NetSettings { default_net_class, net_classes: BTreeMap::new(), label_assignments: BTreeMap::new(), patterns: Vec::new() }
+        NetSettings { default_net_class, net_classes: BTreeMap::new(), label_assignments: BTreeMap::new(), patterns: Vec::new(), chain_assignments: Vec::new(), chain_classes: BTreeMap::new() }
     }
 }
 
@@ -50,6 +52,19 @@ impl NetSettings {
         }
         if let Some(loaded) = &legacy.loaded_net_settings {
             settings.take_loaded(loaded);
+        }
+        let of_chains = |key: &str| -> BTreeMap<String, String> {
+            let found = project.and_then(|project| project.get(key)).and_then(Value::as_object).into_iter().flatten();
+            found.filter_map(|(chain, class)| Some((chain.clone(), class.as_str().filter(|class| !class.is_empty())?.to_owned()))).collect()
+        };
+        settings.chain_classes = of_chains("net_settings.net_chain_classes");
+        let net_classes = of_chains("net_settings.net_chain_netclasses");
+        for chain in legacy.net_chains.iter().filter(|chain| !chain.name.is_empty()) {
+            if let Some(class) = net_classes.get(&chain.name).filter(|class| settings.net_class_by_name(class).is_some()) {
+                for net in &chain.nets {
+                    for_each_bus_member(net, &mut |member| settings.chain_assignments.push((member.to_owned(), class.clone())));
+                }
+            }
         }
         settings
     }
@@ -168,6 +183,11 @@ impl NetSettings {
         let term: Vec<char> = net_name.chars().collect();
         for (matcher, name) in &self.patterns {
             if matcher.starts_with(net_name, &term) {
+                resolve(self.explicit_or_implicit(name));
+            }
+        }
+        for (net, name) in &self.chain_assignments {
+            if net == net_name {
                 resolve(self.explicit_or_implicit(name));
             }
         }

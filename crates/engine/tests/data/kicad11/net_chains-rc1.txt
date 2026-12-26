@@ -1,0 +1,87 @@
+[length_out_of_range]: Track length out of range (rule 'len' max length 50.0000 mm; actual 71.0349 mm)
+    Rule: len; error
+    @(65.0000 mm, 20.0000 mm): Via [A_3] on F.Cu - B.Cu
+    @(31.0000 mm, 20.0000 mm): Pad 2 [A_2] of RA1 on F.Cu
+[length_out_of_range]: Track length out of range (rule 'lenC' max length 15.0000 mm; actual 21.8749 mm)
+    Rule: lenC; error
+    @(40.0000 mm, 60.0000 mm): Track [C_2] on F.Cu, length 9.0000 mm
+    @(49.0000 mm, 60.0000 mm): Pad 1 [C_2] of RC2 on F.Cu
+[length_out_of_range]: Track length out of range (rule 'lenC' max length 15.0000 mm; actual 22.1600 mm)
+    Rule: lenC; error
+    @(51.0000 mm, 60.0000 mm): Track [C_3] on F.Cu, length 9.0000 mm
+    @(51.0000 mm, 60.0000 mm): Pad 2 [C_3] of RC2 on F.Cu
+[length_out_of_range]: Track length out of range (rule 'lenC' max length 15.0000 mm; actual 23.0000 mm)
+    Rule: lenC; error
+    @(10.0000 mm, 60.0000 mm): Pad 1 [C_1] of JC1 on F.Cu
+    @(29.0000 mm, 60.0000 mm): Pad 1 [C_1] of RC1 on F.Cu
+[length_out_of_range]: Track length out of range (rule 'lenC' max length 50.0000 mm; actual 71.0349 mm)
+    Rule: lenC; error
+    @(10.0000 mm, 60.0000 mm): Pad 1 [C_1] of JC1 on F.Cu
+    @(40.0000 mm, 60.0000 mm): Track [C_2] on F.Cu, length 9.0000 mm
+[length_out_of_range]: Track length out of range (rule 'tdelay' max length 100.00 ps; actual 378.12 ps)
+    Rule: tdelay; error
+    @(51.0000 mm, 40.0000 mm): Track [B_3] on F.Cu, length 9.0000 mm
+    @(51.0000 mm, 40.0000 mm): Pad 2 [B_3] of RB2 on F.Cu
+[net_chain_return_path]: Net chain '/bus/C' has no copper return path on reference layer 'In1.Cu'. (net 'GND')
+    Rule: ret; error
+    @(10.0000 mm, 60.0000 mm): Track [C_1] on F.Cu, length 19.0000 mm
+    @(20.0000 mm, 60.0000 mm): Track [C_1] on F.Cu, length 4.0000 mm
+[net_chain_return_path]: Net chain '/bus/C' has no copper return path on reference layer 'In1.Cu'. (net 'GND')
+    Rule: ret; error
+    @(31.0000 mm, 60.0000 mm): Track [C_2] on F.Cu, length 9.0000 mm
+    @(40.0000 mm, 60.0000 mm): Track [C_2] on F.Cu, length 9.0000 mm
+[net_chain_return_path]: Net chain '/bus/C' has no copper return path on reference layer 'In1.Cu'. (net 'GND')
+    Rule: ret; error
+    @(51.0000 mm, 60.0000 mm): Track [C_3] on F.Cu, length 9.0000 mm
+    @(60.0000 mm, 60.0000 mm): Track [C_3] on B.Cu, length 5.0000 mm
+[net_chain_return_path]: Net chain 'CLK_A' has no copper return path on reference layer 'In1.Cu'. (net 'GND')
+    Rule: ret; error
+    @(40.0000 mm, 20.0000 mm): Track [A_2] on F.Cu, length 9.0000 mm
+[net_chain_return_path]: Net chain 'CLK_A' has no copper return path on reference layer 'In1.Cu'. (net 'GND')
+    Rule: ret; error
+    @(51.0000 mm, 20.0000 mm): Track [A_3] on F.Cu, length 9.0000 mm
+    @(60.0000 mm, 20.0000 mm): Track [A_3] on B.Cu, length 5.0000 mm
+[net_chain_stub_length]: Stub length (18.0000 mm) out of range for net chain 'CLK_B' on net 'B_2'.
+    Rule: stub; error
+    @(31.0000 mm, 40.0000 mm): Pad 2 [B_2] of RB1 on F.Cu
+    @(31.0000 mm, 40.0000 mm): Track [B_2] on F.Cu, length 9.0000 mm
+[net_chain_stub_length]: Stub length (19.0000 mm) out of range for net chain 'CLK_B' on net 'B_1'.
+    Rule: stub; error
+    @(29.0000 mm, 40.0000 mm): Pad 1 [B_1] of RB1 on F.Cu
+    @(10.0000 mm, 40.0000 mm): Track [B_1] on F.Cu, length 19.0000 mm
+[net_chain_stub_length]: Stub length (21.8749 mm) out of range for net chain '/bus/C' on net 'C_2'.
+    Rule: stub; error
+    @(40.0000 mm, 60.0000 mm): Track [C_2] on F.Cu, length 9.0000 mm
+    @(49.0000 mm, 60.0000 mm): Pad 1 [C_2] of RC2 on F.Cu
+[net_chain_stub_length]: Stub length (21.8749 mm) out of range for net chain 'CLK_A' on net 'A_2'.
+    Rule: stub; error
+    @(31.0000 mm, 20.0000 mm): Pad 2 [A_2] of RA1 on F.Cu
+    @(37.3939 mm, 20.0084 mm): Track (arc) [A_2] on F.Cu, length 3.8749 mm
+[net_chain_stub_length]: Stub length (22.1600 mm) out of range for net chain '/bus/C' on net 'C_3'.
+    Rule: stub; error
+    @(51.0000 mm, 60.0000 mm): Track [C_3] on F.Cu, length 9.0000 mm
+    @(51.0000 mm, 60.0000 mm): Pad 2 [C_3] of RC2 on F.Cu
+[net_chain_stub_length]: Stub length (22.1600 mm) out of range for net chain 'CLK_A' on net 'A_3'.
+    Rule: stub; error
+    @(65.0000 mm, 20.0000 mm): Via [A_3] on F.Cu - B.Cu
+    @(65.0000 mm, 20.0000 mm): Track [A_3] on F.Cu, length 5.0000 mm
+[net_chain_stub_length]: Stub length (22.1600 mm) out of range for net chain 'CLK_B' on net 'B_3'.
+    Rule: stub; error
+    @(51.0000 mm, 40.0000 mm): Track [B_3] on F.Cu, length 9.0000 mm
+    @(51.0000 mm, 40.0000 mm): Pad 2 [B_3] of RB2 on F.Cu
+[net_chain_stub_length]: Stub length (23.0000 mm) out of range for net chain '/bus/C' on net 'C_1'.
+    Rule: stub; error
+    @(10.0000 mm, 60.0000 mm): Pad 1 [C_1] of JC1 on F.Cu
+    @(29.0000 mm, 60.0000 mm): Pad 1 [C_1] of RC1 on F.Cu
+[net_chain_stub_length]: Stub length (23.0000 mm) out of range for net chain 'CLK_A' on net 'A_1'.
+    Rule: stub; error
+    @(20.0000 mm, 20.0000 mm): Track [A_1] on F.Cu, length 4.0000 mm
+    @(10.0000 mm, 20.0000 mm): Track [A_1] on F.Cu, length 19.0000 mm
+[net_chain_tuning_profiles]: Net chain /bus/C nets have multiple tuning profiles assigned
+    Local override; warning
+[skew_out_of_range]: Skew between tracks out of range (rule 'delay' max skew 1.00 ps; actual -22.12 ps; target net length 136.12 ps (from B_3); actual 114.00 ps)
+    Rule: delay; error
+    @(10.0000 mm, 40.0000 mm): Pad 1 [B_1] of JB1 on F.Cu
+[skew_out_of_range]: Skew between tracks out of range (rule 'delay' max skew 1.00 ps; actual -28.12 ps; target net length 136.12 ps (from B_3); actual 108.00 ps)
+    Rule: delay; error
+    @(49.0000 mm, 40.0000 mm): Pad 1 [B_2] of RB2 on F.Cu

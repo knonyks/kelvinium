@@ -10,6 +10,7 @@ use crate::project::project_file::{NetClass, NetSettings};
 use crate::sch::connectivity::connection::{parse_bus_group, parse_bus_vector};
 use crate::sch::connectivity::graph::{ConnectionGraph, SgId, wx_cmp};
 use crate::sch::connectivity::items::ItemId;
+use crate::sch::connectivity::net_chain::NetChain;
 use crate::sch::connectivity::rule_area::RuleArea;
 use crate::sch::field::FieldParent;
 use crate::sch::label::{Label, LabelKind};
@@ -149,6 +150,7 @@ pub struct NetClasses {
     classes: BTreeMap<String, Class>,
     patterns: Vec<(Matcher, String)>,
     label_assignments: BTreeMap<String, BTreeSet<String>>,
+    chain_assignments: BTreeMap<String, String>,
 }
 
 impl NetClasses {
@@ -171,7 +173,20 @@ impl NetClasses {
                 }
             });
         }
-        NetClasses { default, classes, patterns, label_assignments }
+        NetClasses { default, classes, patterns, label_assignments, chain_assignments: BTreeMap::new() }
+    }
+
+    pub fn assign_chains(&mut self, chains: &[NetChain]) {
+        for chain in chains {
+            if self.explicit(&chain.net_class).is_none() {
+                continue;
+            }
+            for net in chain.named_nets() {
+                for_each_bus_member(net, &mut |member| {
+                    self.chain_assignments.insert(member.to_owned(), chain.net_class.clone());
+                });
+            }
+        }
     }
 
     fn explicit(&self, name: &str) -> Option<&Class> {
@@ -202,6 +217,9 @@ impl NetClasses {
             if matcher.starts_with(net_name, &term) {
                 resolve(name);
             }
+        }
+        if let Some(name) = self.chain_assignments.get(net_name) {
+            resolve(name);
         }
         if resolved.is_empty() {
             return vec![self.bus_member_class(net_name).unwrap_or_else(|| self.default.name.clone())];

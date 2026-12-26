@@ -1,0 +1,14 @@
+[pin_to_pin]: Pins of type Output and Output are connected via net chain CLK
+    ; error
+    @(30.48 mm, 25.40 mm): Symbol J1 Pin 1 [~, Output, Line]
+    @(96.52 mm, 25.40 mm): Symbol J2 Pin 1 [~, Output, Line]
+[pin_to_pin]: Pins of type Power output and Output are connected via net chain HIER
+    ; error
+    @(30.48 mm, 198.12 mm): Symbol J13 Pin 1 [~, Power output, Line]
+    @(91.44 mm, 50.80 mm): Symbol J14 Pin 1 [~, Output, Line]
+[power_pin_not_driven]: Input Power pin not driven by any Output Power pins
+    ; error
+    @(30.48 mm, 76.20 mm): Symbol J5 Pin 1 [~, Power input, Line]
+[power_pin_not_driven]: Input Power pin not driven by any Output Power pins
+    ; error
+    @(91.44 mm, 162.56 mm): Symbol #PWR01 Pin 1 [~, Power input, Line]

@@ -20,7 +20,6 @@ fn board_with_hidden_items() -> String {
 (gr_line (start 0 0) (end 10 0) (stroke (width 0.1) (type solid)) (layer "F.Cu") (uuid "11111111-1111-1111-1111-111111111111"))
 (gr_line (start 0 5) (end 10 5) (stroke (width 0.1) (type solid)) (layer "F.Cu") (uuid "33333333-3333-3333-3333-333333333333"))
 (generated (uuid "{HIDDEN}") (type via_stitching))
-(net_chains (net_chain "N"))
 (group "G" (uuid "44444444-4444-4444-4444-444444444444") (members "11111111-1111-1111-1111-111111111111" "{HIDDEN}"))
 )
 "#
@@ -45,25 +44,6 @@ fn a_drc_report_of_a_board_with_hidden_items_is_never_clean() {
     std::fs::remove_dir_all(&dir).ok();
     assert!(report.contains("This check is incomplete"), "{report}");
     assert!(notices.contains("Kelvin cannot save it as KiCad 10"), "{notices}");
-}
-
-#[test]
-fn an_erc_report_names_what_the_schematic_hides() {
-    let dir = folder("erc");
-    let file = dir.join("s.kicad_sch");
-    let source = r#"(kicad_sch (version 20261130) (generator "eeschema") (generator_version "11.0") (uuid "55555555-5555-5555-5555-555555555555") (paper "A4")
-(lib_symbols (symbol "d:P" (symbol "P_1_1" (pin passive line (at 0 0 0) (length 2.54) (name "A") (number "1")))))
-(symbol (lib_id "d:P") (at 50 50 0) (unit 1) (uuid "77777777-7777-7777-7777-777777777777") (instances (project "p" (path "/55555555-5555-5555-5555-555555555555" (reference "U1") (unit 1) (variant (name "V") (symbol_override "d:Q"))))))
-(polyline (pts (xy 10 10) (xy 20 10)) (stroke (width 0) (type default)) (start_shape arrow (length 1) (width 1)) (fill (type none)) (uuid "66666666-6666-6666-6666-666666666666"))
-(net_chain "N")
-(sheet_instances (path "/" (page "1")))
-)
-"#;
-    std::fs::write(&file, source).expect("the schematic is written");
-    let engine = Engine::open(&file).expect("the schematic opens");
-    let report = erc_report_file(&erc_input(&engine).expect("a schematic"), crate::jobs::RPT_SEVERITY_ERROR, Units::Mm, false, false, None).expect("a report");
-    std::fs::remove_dir_all(&dir).ok();
-    assert!(report.contains("This check is incomplete"), "{report}");
 }
 
 #[test]

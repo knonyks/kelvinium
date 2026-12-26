@@ -1,0 +1,7 @@
+(version 1)
+(rule "len" (condition "A.inNetChain('CLK_*')") (constraint net_chain_length (min 10mm) (max 50mm)))
+(rule "lenC" (condition "A.inNetChainClass('BUS')") (constraint net_chain_length (max 50mm)) (constraint length (max 15mm)))
+(rule "delay" (condition "A.NetClass == 'Fast'") (constraint skew (max 1ps)))
+(rule "stub" (condition "A.hasNetChain()") (constraint stub_length (max 3mm)))
+(rule "ret" (condition "A.inNetChain('*A') || A.inNetChain('/bus/*')") (constraint return_path (layer "In1.Cu") (net "GND")))
+(rule "tdelay" (condition "A.inNetChain('CLK_B')") (constraint net_chain_length (max 100ps)))

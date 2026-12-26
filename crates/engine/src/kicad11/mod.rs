@@ -2,6 +2,7 @@ mod alternate;
 mod bold;
 mod library;
 mod merge;
+mod net_chain;
 mod pin_map;
 mod property;
 mod rule_area;
@@ -10,6 +11,8 @@ mod scale;
 mod tests;
 #[cfg(test)]
 mod body_tests;
+#[cfg(test)]
+mod chain_tests;
 #[cfg(test)]
 mod thieving_tests;
 #[cfg(test)]
@@ -26,6 +29,7 @@ pub const SEXPR_BOARD_FILE_VERSION_11: i32 = 20261217;
 pub const SEXPR_SCHEMATIC_FILE_VERSION_11: i32 = 20261130;
 pub const SEXPR_SYMBOL_LIB_FILE_VERSION_11: i32 = 20261130;
 
+pub use net_chain::{Passthrough, SavedChain, SavedChains};
 pub use pin_map::{Mode as PinMapMode, Override as PinMapOverride, PinMaps};
 pub use unseen::{Gap, Output, Unseen, incomplete_check, notice, refusal};
 pub(crate) use alternate::resolve as resolve_variants;
@@ -55,6 +59,7 @@ struct Marks {
     custom: Custom,
     locked: std::collections::HashSet<crate::kiid::Kiid>,
     pin_maps: PinMaps,
+    net_chains: SavedChains,
     rule_areas: std::collections::HashMap<crate::kiid::Kiid, Vec<crate::sch::items::RuleAreaVariant>>,
 }
 
@@ -110,6 +115,7 @@ impl View {
         let mut marks = Marks::default();
         read_marks(&tree, &mut marks);
         marks.pin_maps = PinMaps::read(&tree);
+        marks.net_chains = SavedChains::read(&tree);
         marks.rule_areas = rule_area::read(&tree);
         Ok(Some(View { text, kind, unwrapped, renamed, bold, unseen, marks }))
     }
@@ -132,16 +138,16 @@ impl Origin {
         &self.marks.pin_maps
     }
 
+    pub fn net_chains(&self) -> &SavedChains {
+        &self.marks.net_chains
+    }
+
     pub fn is_locked(&self, uuid: crate::kiid::Kiid) -> bool {
         self.marks.locked.contains(&uuid)
     }
 
     pub fn custom_property(&self, uuid: crate::kiid::Kiid, key: &str) -> Option<&str> {
         self.marks.custom.get(&uuid)?.iter().find(|(name, _)| name.eq_ignore_ascii_case(key)).map(|(_, value)| value.as_str())
-    }
-
-    pub(crate) fn net_chains(&self) -> Vec<Vec<String>> {
-        view::tree(&self.renamed).map(|root| view::net_chains(&root)).unwrap_or_default()
     }
 
     pub(crate) fn save(&self, written: String, mode: FormatMode) -> String {

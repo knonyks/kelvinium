@@ -52,6 +52,7 @@ pub mod length_delay;
 pub mod lexer;
 pub mod marker;
 pub mod model3d;
+pub mod net_chain;
 pub mod net_settings;
 pub mod netclass;
 pub mod netlist_reader;

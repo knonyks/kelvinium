@@ -57,6 +57,9 @@ const FUNCTIONS: &[(&str, Func, bool)] = &[
     ("hasnetclass", has_netclass, false),
     ("hasexactnetclass", has_exact_netclass, false),
     ("hascomponentclass", has_component_class, false),
+    ("innetchain", in_net_chain, false),
+    ("hasnetchain", has_net_chain, false),
+    ("innetchainclass", in_net_chain_class, false),
     ("customproperty", custom_property, false),
     ("hascustomproperty", has_custom_property, false),
 ];
@@ -90,6 +93,9 @@ pub const SIGNATURES: &[&str] = &[
     "hasNetclass('x')",
     "hasExactNetclass('x')",
     "hasComponentClass('x')",
+    "inNetChain('x')",
+    "hasNetChain()",
+    "inNetChainClass('x')",
     "customProperty('x')",
     "hasCustomProperty('x')",
 ];
@@ -674,7 +680,7 @@ fn is_coupled_diff_pair(ctx: &mut PcbContext, _vref: Option<&dyn VarRef<PcbExpr>
             return Some(false);
         }
         let constraint = ctx.env.constraint;
-        let pair_constraint = [DrcConstraintType::DiffPairGap, DrcConstraintType::Length, DrcConstraintType::Skew]
+        let pair_constraint = [DrcConstraintType::DiffPairGap, DrcConstraintType::Length, DrcConstraintType::NetChainLength, DrcConstraintType::Skew]
             .iter()
             .any(|&ty| constraint == ty as i32);
         if pair_constraint && board.board.nets.iter().any(|name| *name == coupled_net) {
@@ -732,6 +738,28 @@ fn has_exact_netclass(ctx: &mut PcbContext, vref: Option<&dyn VarRef<PcbExpr>>) 
     let Some(name) = string_argument(ctx, "Missing netclass name argument to hasExactNetclass()") else { return };
     let result = board_and_item(ctx, vref)
         .is_some_and(|(board, item)| is_connected(board.board, item) && board.effective_net_class(item).shared_name() == *name);
+    push_number(ctx, result);
+}
+
+fn chain_matches(ctx: &PcbContext, vref: Option<&dyn VarRef<PcbExpr>>, test: impl Fn(&ExprBoard, &str) -> bool) -> bool {
+    let chain = board_and_item(ctx, vref).and_then(|(board, item)| Some((board, board.board.net_chain(item.net(board.board)?)?)));
+    chain.is_some_and(|(board, chain)| test(board, &chain.name))
+}
+
+fn in_net_chain(ctx: &mut PcbContext, vref: Option<&dyn VarRef<PcbExpr>>) {
+    let Some(name) = string_argument(ctx, "Missing net-chain name argument to inNetChain()") else { return };
+    let result = chain_matches(ctx, vref, |_, chain| wild_compare_string(&name, chain, true));
+    push_number(ctx, result);
+}
+
+fn has_net_chain(ctx: &mut PcbContext, vref: Option<&dyn VarRef<PcbExpr>>) {
+    let result = chain_matches(ctx, vref, |_, _| true);
+    push_number(ctx, result);
+}
+
+fn in_net_chain_class(ctx: &mut PcbContext, vref: Option<&dyn VarRef<PcbExpr>>) {
+    let Some(name) = string_argument(ctx, "Missing netclass name argument to inNetChainClass()") else { return };
+    let result = chain_matches(ctx, vref, |board, chain| board.net_settings.chain_classes.get(chain).is_some_and(|class| wild_compare_string(&name, class, true)));
     push_number(ctx, result);
 }
 

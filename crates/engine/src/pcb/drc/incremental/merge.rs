@@ -169,6 +169,7 @@ fn misc_phase(violation: &Violation) -> Option<u8> {
         DrcCode::UnresolvedVariable | DrcCode::GenericWarning | DrcCode::GenericError => 2,
         DrcCode::AssertionFailure => 4,
         DrcCode::MissingTuningProfile => 5,
+        DrcCode::NetChainTuningProfiles => 6,
         _ => return None,
     })
 }

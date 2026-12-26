@@ -9,6 +9,7 @@ mod erc_checks;
 pub mod grid;
 pub mod graph;
 pub mod items;
+pub mod net_chain;
 pub mod netclass;
 mod propagate;
 pub mod rule_area;

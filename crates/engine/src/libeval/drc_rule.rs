@@ -60,6 +60,9 @@ pub enum DrcConstraintType {
     ViaDangling,
     BridgedMask,
     SolderMaskSliver,
+    NetChainLength,
+    NetChainStubLength,
+    NetChainReturnPath,
 }
 
 pub const DRC_DISALLOW_THROUGH_VIAS: i32 = 1 << 0;
@@ -273,6 +276,7 @@ pub struct DrcConstraint<F: EnvFamily> {
     pub zone_connection: ZoneConnection,
     pub test: Option<DrcRuleCondition<F>>,
     pub implicit_min: bool,
+    pub reference: Option<Box<[String; 2]>>,
     name: String,
     options: u8,
 }
@@ -286,6 +290,7 @@ impl<F: EnvFamily> DrcConstraint<F> {
             zone_connection: ZoneConnection::Inherited,
             test: None,
             implicit_min: false,
+            reference: None,
             name: String::new(),
             options: 0,
         }

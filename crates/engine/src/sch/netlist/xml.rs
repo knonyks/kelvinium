@@ -87,6 +87,9 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
         }
         if ctl & GNL_NETS != 0 {
             root.add(self.make_list_of_nets(ctl));
+            if ctl & GNL_OPT_KICAD != 0 && !self.n.net_chains.is_empty() {
+                root.add(self.make_net_chains());
+            }
         }
         root
     }
@@ -677,6 +680,33 @@ impl<'n, 'a> XmlExporter<'n, 'a> {
             parts.add_formatted(part, self.syntax);
         }
         (parts, libraries)
+    }
+
+    fn make_net_chains(&self) -> XNode {
+        let classes = self.n.loaded.project.as_ref().and_then(|project| project.get("net_settings.net_chain_classes"));
+        let mut xchains = XNode::new("net_chains", "");
+        for chain in &self.n.net_chains {
+            let xchain = xchains.add(XNode::new("net_chain", ""));
+            xchain.attr("name", &chain.name);
+            if !chain.net_class.is_empty() {
+                xchain.attr("net_class", &chain.net_class);
+            }
+            if let Some(class) = classes.and_then(|classes| classes.get(&chain.name)?.as_str()).filter(|class| !class.is_empty()) {
+                xchain.attr("net_chain_class", class);
+            }
+            if let Some([red, green, blue, alpha]) = chain.color {
+                xchain.attr("color", &format!("#{red:02X}{green:02X}{blue:02X}{alpha:02X}"));
+            }
+            let members = xchain.add(XNode::new("members", ""));
+            for net in chain.named_nets() {
+                members.add(XNode::new("member", "")).attr("net", net);
+            }
+            let ends = xchain.add(XNode::new("terminal_pins", ""));
+            for (reference, pin) in &chain.ends {
+                ends.add(XNode::new("terminal_pin", "")).attr("ref", reference).attr("pin", pin);
+            }
+        }
+        xchains
     }
 
     fn make_list_of_nets(&self, ctl: u32) -> XNode {

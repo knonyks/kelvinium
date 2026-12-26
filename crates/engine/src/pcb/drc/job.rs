@@ -227,13 +227,13 @@ impl DrcBoard {
         let profiles = project.as_ref().map(read_tuning_profiles).unwrap_or_default();
         let mut length_calculation = LengthDelayCalculation::new(length_board(&board, &design));
         length_calculation.synchronize_tuning_profile_properties(&profiles);
-        let tuning_profile_names = profiles.into_iter().map(|profile| profile.profile_name).filter(|name| !name.is_empty()).collect();
+        let chain_bridge_delays = profiles.into_iter().map(|profile| (profile.profile_name, profile.net_chain_bridge_delay)).filter(|(name, _)| !name.is_empty()).collect();
         let state = BoardState {
             isolated_islands: BTreeMap::new(),
             unconnected: Vec::new(),
             netlist: None,
             footprint_libraries,
-            tuning_profile_names,
+            chain_bridge_delays,
             board_uuid: Kiid::random(),
             length_calculation,
             drawing_sheet: None,
@@ -250,7 +250,7 @@ impl DrcBoard {
             unconnected: Vec::new(),
             netlist: None,
             footprint_libraries: FootprintLibraries::default(),
-            tuning_profile_names: Default::default(),
+            chain_bridge_delays: Default::default(),
             board_uuid: Kiid::random(),
             length_calculation: LengthDelayCalculation::new(length_board(&board, &design)),
             drawing_sheet: None,

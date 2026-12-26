@@ -30,7 +30,7 @@ use super::refuse_unknown;
 const PROFILES: &str = "tuning_profiles.tuning_profiles_impedance_geometric";
 const RHO: f64 = 1.72e-8;
 const FREQUENCY: f64 = 1_000_000_000.0;
-const PROFILE_FIELDS: [&str; 7] = ["name", "type", "target_impedance", "enable_time_domain_tuning", "via_prop_delay", "tracks", "via_overrides"];
+const PROFILE_FIELDS: [&str; 8] = ["name", "type", "target_impedance", "enable_time_domain_tuning", "via_prop_delay", "net_chain_bridge_prop_delay", "tracks", "via_overrides"];
 const TRACK_FIELDS: [&str; 6] = ["signal_layer", "top_reference_layer", "bottom_reference_layer", "width", "diff_pair_gap", "delay"];
 const VIA_FIELDS: [&str; 5] = ["signal_layer_from", "signal_layer_to", "via_layer_from", "via_layer_to", "delay"];
 
@@ -76,6 +76,7 @@ fn profile_value(profile: &TuningProfile) -> Value {
         "target_impedance": profile.target_impedance,
         "enable_time_domain_tuning": profile.enable_time_domain_tuning,
         "via_prop_delay": profile.via_propagation_delay,
+        "net_chain_bridge_prop_delay": profile.net_chain_bridge_delay,
         "tracks": tracks,
         "via_overrides": vias,
     })
@@ -96,7 +97,7 @@ pub const TUNING_PROFILES: CommandDef = CommandDef {
     description: "Replaces the project's tuning profiles, as the Tuning Profiles page of Board Setup does. A \
                   profile has name, type (single or differential), target_impedance in ohms, \
                   enable_time_domain_tuning, via_prop_delay (the global via unit delay, in attoseconds per \
-                  millimetre), tracks, and via_overrides. A track row has signal_layer, top_reference_layer and \
+                  millimetre), net_chain_bridge_prop_delay (the same through a series part of a KiCad 11 net chain), tracks, and via_overrides. A track row has signal_layer, top_reference_layer and \
                   bottom_reference_layer (a copper layer such as F.Cu or In1.Cu, or null for none), width and \
                   diff_pair_gap in nanometres, and delay. A via override has signal_layer_from, signal_layer_to, \
                   via_layer_from, via_layer_to, and delay. renames maps an old profile name to its new name, so \
@@ -105,7 +106,7 @@ pub const TUNING_PROFILES: CommandDef = CommandDef {
                   a via override delay is in attoseconds. An omitted number is 0, and a profile or row that is not \
                   sent is removed. Unknown fields are refused.",
     args: &[
-        ArgDef::new("profiles", ArgKind::Json, "All profiles in order: {name (required, unique), type \"single\" (default) or \"differential\", target_impedance (ohms), enable_time_domain_tuning, via_prop_delay, tracks: [{signal_layer (required, one row per layer), top_reference_layer, bottom_reference_layer (copper name or null), width, diff_pair_gap, delay}], via_overrides: [{signal_layer_from, signal_layer_to, via_layer_from, via_layer_to (all required), delay}]}. Omitted numbers are 0. Example: [{\"name\":\"50R\",\"target_impedance\":50,\"tracks\":[{\"signal_layer\":\"F.Cu\",\"bottom_reference_layer\":\"B.Cu\",\"width\":300000}]}].").required(),
+        ArgDef::new("profiles", ArgKind::Json, "All profiles in order: {name (required, unique), type \"single\" (default) or \"differential\", target_impedance (ohms), enable_time_domain_tuning, via_prop_delay, net_chain_bridge_prop_delay, tracks: [{signal_layer (required, one row per layer), top_reference_layer, bottom_reference_layer (copper name or null), width, diff_pair_gap, delay}], via_overrides: [{signal_layer_from, signal_layer_to, via_layer_from, via_layer_to (all required), delay}]}. Omitted numbers are 0. Example: [{\"name\":\"50R\",\"target_impedance\":50,\"tracks\":[{\"signal_layer\":\"F.Cu\",\"bottom_reference_layer\":\"B.Cu\",\"width\":300000}]}].").required(),
         ArgDef::new("renames", ArgKind::Json, "Object of old profile name to new name, e.g. {\"50R\":\"50R-outer\"}; updates net classes. Default {}.").default("{}"),
     ],
     kicad_actions: &[],
@@ -191,7 +192,7 @@ fn profile_entry(profile: &Value, arg: &str, layers: &[PcbLayerId]) -> Result<Va
             "delay": int(via, "delay", &arg)?,
         }));
     }
-    Ok(json!({
+    let mut stored = json!({
         "profile_name": profile.get("name").and_then(Value::as_str).unwrap_or_default(),
         "type": profile_type,
         "target_impedance": target_impedance,
@@ -199,7 +200,12 @@ fn profile_entry(profile: &Value, arg: &str, layers: &[PcbLayerId]) -> Result<Va
         "layer_entries": tracks,
         "via_prop_delay": int(profile, "via_prop_delay", arg)?,
         "via_overrides": vias,
-    }))
+    });
+    let bridge = int(profile, "net_chain_bridge_prop_delay", arg)?;
+    if bridge != 0 {
+        stored["net_chain_bridge_prop_delay"] = json!(bridge);
+    }
+    Ok(stored)
 }
 
 fn validate(profiles: &[Value]) -> Result<(), CommandError> {

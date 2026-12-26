@@ -228,10 +228,6 @@ fn free_letter(used: &BTreeSet<String>) -> String {
         .unwrap_or_else(|| "?".to_owned())
 }
 
-pub fn drill_spans(board: &Board) -> Vec<DrillSpan> {
-    GendrillWriterBase::new(board, BoardFile::new(Path::new(""))).get_unique_layer_pairs()
-}
-
 pub fn drill_operations(board: &Board) -> Vec<(DrillSpan, Vec<HoleInfo>)> {
     let mut writer = GendrillWriterBase::new(board, BoardFile::new(Path::new("")));
     writer.merge_pth_npth = true;

@@ -239,7 +239,7 @@ impl BoardDesignSettings {
             if let Some(value) = severities.get("hole_near_hole") {
                 self.drc_severities.insert(DrcCode::DrilledHolesTooClose, severity_from_string(value));
             }
-            for code in DrcCode::WITH_SEVERITIES {
+            for code in DrcCode::WITH_SEVERITIES.into_iter().chain(DrcCode::NET_CHAINS) {
                 if let Some(value) = severities.get(code.settings_key()) {
                     self.drc_severities.insert(code, severity_from_string(value));
                 }

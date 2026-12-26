@@ -43,7 +43,7 @@ impl Gap {
             Gap::PinMap => "pin-to-pad maps (shown and used by netlists and checks; Kelvin cannot edit them)",
             Gap::VariantOverride => "symbol replacements in variants (shown and used by netlists and checks; Kelvin cannot edit them)",
             Gap::Constraint => "geometric constraints",
-            Gap::NetChain => "net chain settings",
+            Gap::NetChain => "net chains (used by netlists and checks; Kelvin cannot edit them)",
             Gap::PadSimulation => "pad simulation settings",
             Gap::Dielectric => "frequency-dependent dielectric settings",
             Gap::Generator => "via generators",
@@ -54,7 +54,7 @@ impl Gap {
     }
 
     fn matters_to_checks(self) -> bool {
-        matches!(self, Gap::NetChain | Gap::PinMap)
+        self == Gap::Generator
     }
 }
 
@@ -145,7 +145,7 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
             "constraint" => Gap::Constraint,
             "link" => Gap::LinkedPlacement,
             "grid_item" => Gap::GridItem,
-            "net_chains" | "net_chain" | "passthrough" => Gap::NetChain,
+            "net_chain" | "passthrough" => Gap::NetChain,
             "sim_electrical_type" => Gap::PadSimulation,
             "instances" => return None,
             "generated" => Gap::Generator,

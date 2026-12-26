@@ -47,6 +47,7 @@ pub struct LegacySettings {
     pub net_classes: Vec<LegacyNetClass>,
     pub project_via_drills: HashMap<String, (i32, i32)>,
     pub loaded_net_settings: Option<LoadedNetSettings>,
+    pub net_chains: Vec<super::net_chain::NetChain>,
     pub visible_layers: Option<Lset>,
     pub visible_items: Option<BTreeSet<i32>>,
     pub track_widths: Vec<i32>,

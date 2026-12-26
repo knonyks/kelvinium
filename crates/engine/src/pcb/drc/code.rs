@@ -69,12 +69,15 @@ pub enum DrcCode {
     TrackOnPostMachinedLayer,
     TrackNotCenteredOnVia,
     SchematicFieldsParity,
+    NetChainStubTooLong,
+    NetChainReturnPathBreak,
+    NetChainTuningProfiles,
 }
 
 use DrcCode::*;
 
 impl DrcCode {
-    pub const ALL: [DrcCode; 67] = [
+    pub const ALL: [DrcCode; 70] = [
         UnconnectedItems,
         ShortingItems,
         AllowedItems,
@@ -142,7 +145,12 @@ impl DrcCode {
         TrackOnPostMachinedLayer,
         TrackNotCenteredOnVia,
         SchematicFieldsParity,
+        NetChainStubTooLong,
+        NetChainReturnPathBreak,
+        NetChainTuningProfiles,
     ];
+
+    pub const NET_CHAINS: [DrcCode; 3] = [NetChainStubTooLong, NetChainReturnPathBreak, NetChainTuningProfiles];
 
     pub const WITH_SEVERITIES: [DrcCode; 62] = [
         ShortingItems,
@@ -279,6 +287,9 @@ impl DrcCode {
             TextHeight => ("Text height out of range", "text_height"),
             TextThickness => ("Text thickness out of range", "text_thickness"),
             LengthOutOfRange => ("Track length out of range", "length_out_of_range"),
+            NetChainStubTooLong => ("Net chain stub length out of range", "net_chain_stub_length"),
+            NetChainReturnPathBreak => ("Net chain routed without continuous copper on the required reference layer", "net_chain_return_path"),
+            NetChainTuningProfiles => ("Net chain nets do not have consistent tuning profile assignment", "net_chain_tuning_profiles"),
             SkewOutOfRange => ("Skew between tracks out of range", "skew_out_of_range"),
             ViaCountOutOfRange => ("Too many or too few vias on a connection", "too_many_vias"),
             DiffPairGapOutOfRange => ("Differential pair gap out of range", "diff_pair_gap_out_of_range"),

@@ -19,6 +19,7 @@ use crate::project::library_table::{LibraryTable, LibraryTableType};
 use crate::sch::connectivity::design::Design;
 use crate::sch::connectivity::graph::ConnectionGraph;
 use crate::sch::connectivity::items::{build_items, symbol_pins};
+use crate::sch::connectivity::net_chain::{NetChain, net_chains};
 use crate::sch::connectivity::netclass::{NetClasses, label_assignments};
 use crate::sch::connectivity::rule_area::{RuleArea, screen_rule_areas};
 use crate::sch::connectivity::xref::pin_nets;
@@ -44,6 +45,7 @@ pub struct Netlist<'a> {
     pub loaded: &'a LoadedSchematic,
     pub design: &'a Design<'a>,
     pub graph: ConnectionGraph<'a>,
+    pub net_chains: Vec<NetChain>,
     pub date: String,
     lib_table: Option<LibraryTable>,
     net_classes: NetClasses,
@@ -146,10 +148,12 @@ impl<'a> Netlist<'a> {
         let lib_table = LibraryTable::read(&loaded.project_dir.join("sym-lib-table"), LibraryTableType::Symbol).ok();
         let net_settings = loaded.project.as_ref().map(|p| p.net_settings()).unwrap_or_default();
         let rule_areas: Vec<Vec<RuleArea<'a>>> = loaded.schematic.screens.iter().map(|s| screen_rule_areas(&s.screen.items)).collect();
-        let net_classes = NetClasses::new(&net_settings, label_assignments(&graph, &rule_areas));
+        let mut net_classes = NetClasses::new(&net_settings, label_assignments(&graph, &rule_areas));
+        let net_chains = net_chains(&graph);
+        net_classes.assign_chains(&net_chains);
         design.set_pin_nets(pin_nets(design, &graph, &net_classes));
         crate::trace::mark("netlist: pin_nets");
-        Netlist { loaded, design, graph, date: iso8601_now(), lib_table, net_classes, rule_areas, item_orders: Vec::new(), trees, load_exclusions }
+        Netlist { loaded, design, graph, net_chains, date: iso8601_now(), lib_table, net_classes, rule_areas, item_orders: Vec::new(), trees, load_exclusions }
     }
 
     pub fn load_trees(&self) -> Vec<RTree<usize, i32, 3>> {

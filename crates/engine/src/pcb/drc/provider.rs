@@ -2,7 +2,7 @@
 // reportViolation) and the violation path of pcbnew/drc/drc_engine.cpp (ReportViolation).
 
 use crate::pcb::board::indices;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -55,7 +55,7 @@ pub struct BoardState {
     pub unconnected: Vec<UnconnectedEdge>,
     pub netlist: Option<Arc<Netlist>>,
     pub footprint_libraries: FootprintLibraries,
-    pub tuning_profile_names: BTreeSet<String>,
+    pub chain_bridge_delays: BTreeMap<String, i32>,
     pub board_uuid: Kiid,
     pub length_calculation: LengthDelayCalculation,
     pub drawing_sheet: Option<DrawingSheet>,
