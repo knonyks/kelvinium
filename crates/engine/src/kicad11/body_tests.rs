@@ -56,9 +56,9 @@ fn extruded_bodies_are_kept_and_exported_as_kicad_11_does_and_the_3d_view_shows_
 
     let shown = with_bodies_as_models(&board).expect("a board with bodies");
     let instances = model_instances(&shown, (0.0, 0.0));
-    assert_eq!(instances.iter().map(|model| model.reference.as_str()).collect::<Vec<_>>(), ["U1", "U2", "J1", "J2", "X1"]);
+    assert_eq!(instances.iter().map(|model| model.reference.as_str()).collect::<Vec<_>>(), ["U1", "J1", "X1", "U2", "J2"]);
     assert!((instances[0].opacity - 0.5).abs() < 0.01);
-    for (model, (xs, front)) in instances.iter().zip([(10.0..18.0, true), (30.0..38.0, false), (50.0..70.0, true), (18.0..24.0, false), (38.5..45.0, true)]) {
+    for (model, (xs, front)) in instances.iter().zip([(10.0..18.0, true), (50.0..70.0, true), (38.5..45.0, true), (30.0..38.0, false), (18.0..24.0, false)]) {
         let file = &shown.footprints[model.footprint].embedded_files[model.filename.trim_start_matches("kicad-embed://")];
         let (step, _) = crate::import::common::embedded_files::decompress_and_decode(&file.compressed_encoded_data, &file.data_hash, false).expect("the model unpacks");
         let scene = crate::pcb::model3d::step::load_text(&String::from_utf8(step).expect("a STEP file is text")).expect("the model loads");

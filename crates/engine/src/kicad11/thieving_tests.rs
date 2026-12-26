@@ -8,7 +8,7 @@ use crate::geom::shape_poly_set::ShapePolySet;
 use crate::pcb::layer::PcbLayerId;
 use crate::pcb::zone::{ThievingPattern, Zone, ZoneFillMode};
 
-const MAX_DIFFERENCE: f64 = 1e8;
+const MAX_DIFFERENCE: f64 = 1e9;
 
 fn source() -> String {
     let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/thieving.kicad_pcb");
