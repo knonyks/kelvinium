@@ -55,7 +55,7 @@ pub fn groups(s: &State, q: &str) -> Vec<Group> {
         .map(|menu| {
             let mut hits = Vec::new();
             walk(s, q, "", menu.1, &mut hits);
-            Group { title: s.tr(menu.0).to_owned(), hits }
+            Group { title: s.menu_title(menu.0), hits }
         })
         .filter(|g| !g.hits.is_empty())
         .collect();

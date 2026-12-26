@@ -36,7 +36,7 @@ pub(in crate::shell::palette) fn path_of(s: &State, action: Action) -> Option<St
         if stale {
             let mut paths = HashMap::new();
             for menu in bar(s) {
-                collect_paths(s, &format!("{}{STEP}", s.tr(menu.0)), menu.1, &mut paths);
+                collect_paths(s, &format!("{}{STEP}", s.menu_title(menu.0)), menu.1, &mut paths);
             }
             *cell = Some((view, stamp, Rc::new(paths)));
         }

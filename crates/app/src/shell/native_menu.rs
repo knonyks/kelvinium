@@ -11,6 +11,7 @@ use super::palette::Target;
 use super::State;
 
 // Forced by AppKit: a disabled item swallows its key equivalent, so a text field never sees it.
+const STANDARD_EDIT: &str = "Edit";
 const SYSTEM_EDIT_KEYS: [&str; 6] = ["mod+a", "mod+c", "mod+v", "mod+x", "mod+z", "shift+mod+z"];
 
 #[derive(Default)]
@@ -96,12 +97,13 @@ fn walk(s: &State, rows: &[Row], path: &mut Vec<String>, out: &mut Vec<MenuItem<
             }
             Row::Project(_) | Row::Heading(_) => {}
             Row::Submenu { title, rows } => {
-                path.push(s.tr(title).to_owned());
+                let standard = path.is_empty() && *title == STANDARD_EDIT;
+                path.push(if standard { STANDARD_EDIT.to_owned() } else { s.menu_title(title) });
                 walk(s, rows, path, out, next);
                 path.pop();
             }
             Row::Item { label, keys, pick, disabled, checked } => {
-                if path.len() == 1 && path[0] == s.tr("Edit") && a_standard_edit_row(pick) {
+                if path.len() == 1 && path[0] == STANDARD_EDIT && a_standard_edit_row(pick) {
                     continue;
                 }
                 let leaves_its_key_to_window_close = disabled.is_some() && matches!(pick, Pick::Run(Target::Command(Action::CloseProject)));
@@ -222,5 +224,33 @@ mod tests {
         start.manager.shown = true;
         let close = items(&start).into_iter().find(|item| item.title() == "Close Project").unwrap();
         assert!(!close.is_enabled() && close.equivalent().is_none(), "with no project open Close Project is grey and leaves Cmd+W to Window > Close");
+    }
+
+    fn catalogue(pairs: &[(&str, &str)]) -> Vec<u8> {
+        let count = pairs.len() as u32;
+        let mut tables = Vec::new();
+        let mut strings = Vec::new();
+        let start = 28 + 16 * count;
+        for text in pairs.iter().map(|pair| pair.0).chain(pairs.iter().map(|pair| pair.1)) {
+            tables.extend([text.len() as u32, start + strings.len() as u32]);
+            strings.extend(text.bytes().chain([0]));
+        }
+        let header = [0x9504_12de, 0, count, 28, 28 + 8 * count, 0, 0];
+        header.into_iter().chain(tables).flat_map(u32::to_le_bytes).chain(strings).collect()
+    }
+
+    #[test]
+    fn a_translated_bar_keeps_one_edit_menu_and_finds_a_title_stored_with_its_accelerator() {
+        let dir = std::env::temp_dir().join(format!("kelvin-menu-titles-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("pl")).unwrap();
+        std::fs::write(dir.join("pl").join("kicad.mo"), catalogue(&[("Edit", "Edycja"), ("&Place", "&Umie\u{15b}\u{107}")])).unwrap();
+        let mut s = State::blank();
+        s.ui.view = View::Board;
+        let loaded = s.translations.set_language("Polski", std::slice::from_ref(&dir), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+        loaded.unwrap();
+        let tops: Vec<String> = items(&s).iter().filter_map(|item| item.menu_path().first().cloned()).collect();
+        assert!(tops.iter().any(|top| top == "Edit") && !tops.iter().any(|top| top == "Edycja"), "the app's editing commands join the system Edit menu: {tops:?}");
+        assert!(tops.iter().any(|top| top == "Umie\u{15b}\u{107}") && !tops.iter().any(|top| top == "Place"), "{tops:?}");
     }
 }

@@ -38,6 +38,18 @@ impl State {
         self.translations.gettext(text)
     }
 
+    pub fn menu_title(&self, title: &str) -> String {
+        let plain = self.tr(title);
+        if plain != title {
+            return plain.to_owned();
+        }
+        title
+            .char_indices()
+            .map(|(at, _)| format!("{}&{}", &title[..at], &title[at..]))
+            .find_map(|marked| Some(self.tr(&marked)).filter(|found| *found != marked).map(|found| found.replace('&', "")))
+            .unwrap_or_else(|| title.to_owned())
+    }
+
     pub fn action_name(&self, action: super::keymap::Action) -> String {
         self.tr(&self.keymap.binding(action).name).to_owned()
     }
