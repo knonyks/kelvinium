@@ -69,7 +69,7 @@ pub(super) const EDIT: CommandDef = CommandDef {
         ArgDef::new("exclude", ArgKind::Ids, "Vias of the area whose places stay empty."),
         ArgDef::new("clear_exclusions", ArgKind::Bool, "Fill the places that were left empty.").default("false"),
     ],
-    kicad_actions: &["pcbnew.Generator.excludeStitchVia", "pcbnew.Generator.clearStitchViaExclusions"],
+    kicad_actions: &["pcbnew.InteractiveEdit.properties", "pcbnew.Generator.excludeStitchVia", "pcbnew.Generator.clearStitchViaExclusions"],
     run: edit,
 };
 

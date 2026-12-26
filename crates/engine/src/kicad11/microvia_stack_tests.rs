@@ -77,8 +77,9 @@ fn a_microvia_stack_is_placed_edited_moved_joined_from_vias_and_deleted_as_one_o
     let hops = vias(&engine, &id);
     assert_eq!(hops.iter().map(|via| via.pos).collect::<Vec<_>>(), [20_000_000, 20_500_000, 21_000_000].map(|y| V2::new(60_000_000, y)));
     assert_eq!(engine.design().pcb().generators.last().map(|stack| stack.members.len()), Some(5));
-    let on_top = json!({ "start_layer": "F.Cu", "end_layer": "In2.Cu", "at": [60_100_000, 20_000_000] });
-    run(&mut engine, "board.place_via_stack", on_top).expect("copper without a net is no obstacle");
+    let on_top = |allow: bool| json!({ "start_layer": "F.Cu", "end_layer": "In2.Cu", "at": [60_100_000, 20_000_000], "allow_drc_violations": allow });
+    assert!(run(&mut engine, "board.place_via_stack", on_top(false)).is_err());
+    run(&mut engine, "board.place_via_stack", on_top(true)).expect("the check can be passed over");
     let count = engine.design().pcb().tracks.len();
     run(&mut engine, "board_item.delete", json!({ "ids": [id] })).expect("the stack is deleted");
     assert_eq!(engine.design().pcb().tracks.len(), count - 5);

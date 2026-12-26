@@ -32,13 +32,13 @@ fn local_grids_are_kept_snapped_to_turned_and_dragged_as_kicad_11_does() {
     assert_eq!(grid(&engine, TURNED).snap(mm(41.2, 39.9)), V2::new(41_116_025, 39_933_013));
     assert_eq!(grid(&engine, POLAR).snap(mm(64.3, 40.1)), mm(64.0, 40.0));
     let snapped = |at: V2| snap_to_grids(board, at, V2::ZERO, 300_000, |_| false);
-    assert_eq!([mm(41.2, 39.9), mm(60.0, 28.1), mm(5.0, 5.0)].map(snapped), [V2::new(41_116_025, 39_933_013), mm(60.0, 28.0), V2::ZERO]);
+    assert_eq!([mm(41.2, 39.9), mm(72.1, 40.0), mm(5.0, 5.0)].map(snapped), [V2::new(41_116_025, 39_933_013), mm(72.0, 40.0), V2::ZERO]);
     assert_eq!([(35.0, 40.0), (41.0, 40.0), (64.0, 40.0), (10.0, 10.0)].map(|(x, y)| frame_angle_at(board, mm(x, y)) + 0.0), [30.0, 0.0, 0.0, 0.0]);
     assert_eq!([frame_turn(0.0, 30.0, 90.0), frame_turn(0.0, 80.0, 90.0), frame_turn(0.0, 100.0, 45.0)], [30.0, -10.0, 10.0]);
 
     let mut run = |command: &str, args: Value| engine.apply_batch(&[Call { command: command.to_owned(), args }]).map(|_| ()).expect("the command runs");
     run("board_item.rotate", json!({ "ids": [TURNED], "angle": 90.0 }));
-    run("board_item.flip", json!({ "ids": [SMALL] }));
+    run("board_item.flip", json!({ "ids": [SMALL], "direction": "left_right" }));
     run("item.set", json!({ "id": SMALL, "property": "Grid Type", "value": "Polar" }));
     run("item.set", json!({ "id": SMALL, "property": "Priority", "value": 0 }));
     run("item.set", json!({ "id": POLAR, "property": "Locked", "value": false }));

@@ -120,7 +120,7 @@ fn schematic_annotation_set(commit: &mut Commit, args: &Args) -> Result<(), Comm
         if let Some(value) = reuse_given {
             reuse().store(&value, &mut schematic);
         }
-        if let Some(value) = suffixes_given {
+        if let Some(value) = suffixes_given.filter(|on| *on || file.get("schematic.annotation.reused_sheet_suffixes").is_some()) {
             reused_sheet_suffixes().store(&value, &mut schematic);
         }
         file.set(SCHEMATIC, schematic);

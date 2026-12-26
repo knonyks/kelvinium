@@ -77,7 +77,7 @@ pub(super) const EDIT: CommandDef = CommandDef {
     description: "Changes the settings of a microvia stack and builds its vias anew, as KiCad 11's Microvia Stack Properties \
                   dialog does. Settings that are not given stay. The output gives the number of vias.",
     args: &[ArgDef::new("id", ArgKind::Id, "The microvia stack.").required(), START, END, STAGGERED, PITCH, DIAMETER, DRILL, NETCLASS, FILLED, CAPPED],
-    kicad_actions: &[],
+    kicad_actions: &["pcbnew.InteractiveEdit.properties"],
     run: edit,
 };
 
