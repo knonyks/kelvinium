@@ -540,10 +540,6 @@ fn rotate_zone(zone: &mut Zone, centre: V2, angle: EdaAngle) {
 }
 
 fn mirror_zone(zone: &mut Zone, centre: V2, direction: FlipDirection) {
-    if let Some(settings) = zone.thieving_mut() {
-        let turned = if direction == FlipDirection::LeftRight { 180.0 } else { 360.0 };
-        settings.orientation = (turned - settings.orientation).rem_euclid(360.0);
-    }
     for chain in &mut zone.outline {
         mirror_chain(chain, centre, direction);
     }

@@ -5,7 +5,7 @@ use kelvin_engine::kiid::Kiid;
 use kelvin_engine::pcb::layer::Lset;
 use kelvin_engine::pcb::polyline::LineChain;
 use kelvin_engine::pcb::trigo::EdaAngle;
-use kelvin_engine::pcb::zone::{CornerSmoothing, HatchStyle, IslandRemovalMode, PlacementSource, TeardropType, ThievingPattern, Zone, ZoneConnection, ZoneFill, ZoneFillMode};
+use kelvin_engine::pcb::zone::{CornerSmoothing, HatchStyle, IslandRemovalMode, PlacementSource, TeardropType, Zone, ZoneConnection, ZoneFill, ZoneFillMode};
 
 use super::{pack_layer_set, unpack_layer_set, BoardCtx, Nets};
 use crate::enums::{layer_from_proto, layer_to_proto};
@@ -166,7 +166,6 @@ pub fn pack_zone(ctx: &BoardCtx, zone: &Zone, footprint: Option<Kiid>) -> bt::Zo
             fill_mode: match zone.fill_mode {
                 ZoneFillMode::Polygons => bt::ZoneFillMode::ZfmSolid,
                 ZoneFillMode::HatchPattern => bt::ZoneFillMode::ZfmHatched,
-                ZoneFillMode::Thieving(_) => bt::ZoneFillMode::ZfmCopperThieving,
             } as i32,
             hatch_settings: Some(bt::HatchFillSettings {
                 thickness: pack_distance(zone.hatch_thickness),
@@ -178,18 +177,6 @@ pub fn pack_zone(ctx: &BoardCtx, zone: &Zone, footprint: Option<Kiid>) -> bt::Zo
             }),
             net: ctx.pack_net(zone.net),
             teardrop: Some(bt::ZoneTeardropSettings { r#type: teardrop_type_to_proto(zone.teardrop_type) as i32 }),
-            thieving_settings: zone.thieving().map(|settings| bt::ThievingFillSettings {
-                pattern: match settings.pattern {
-                    ThievingPattern::Dots => bt::ThievingPattern::TpDots,
-                    ThievingPattern::Squares => bt::ThievingPattern::TpSquares,
-                    ThievingPattern::Hatch => bt::ThievingPattern::TpCrosshatch,
-                } as i32,
-                element_size: pack_distance(settings.element_size),
-                gap: pack_distance(settings.gap),
-                line_width: pack_distance(settings.line_width),
-                stagger: settings.stagger,
-                orientation: pack_angle(EdaAngle(settings.orientation)),
-            }),
             corner_smoothing: corner_smoothing_to_proto(zone.corner_smoothing) as i32,
             corner_radius: if zone.corner_radius != 0 { pack_distance(zone.corner_radius) } else { None },
         })
@@ -283,28 +270,6 @@ pub fn unpack_zone(msg: bt::Zone, in_footprint: bool, nets: &mut Nets) -> Result
         zone.hatch_hole_min_area = hatch.hatch_hole_min_area_ratio;
         zone.hatch_border_algorithm = if hatch.border_mode() == bt::ZoneHatchFillBorderMode::ZhfbmUseHatchThickness { 1 } else { 0 };
         zone.net = nets.unpack(copper.net.as_ref());
-        if copper.fill_mode() == bt::ZoneFillMode::ZfmCopperThieving {
-            zone.make_thieving();
-        }
-        if let (Some(settings), Some(given)) = (zone.thieving_mut(), &copper.thieving_settings) {
-            settings.pattern = match given.pattern() {
-                bt::ThievingPattern::TpSquares => ThievingPattern::Squares,
-                bt::ThievingPattern::TpCrosshatch => ThievingPattern::Hatch,
-                _ => ThievingPattern::Dots,
-            };
-            for (held, given, name) in [
-                (&mut settings.element_size, &given.element_size, "element_size"),
-                (&mut settings.gap, &given.gap, "gap"),
-                (&mut settings.line_width, &given.line_width, "line_width"),
-            ] {
-                let value = unpack_distance(given.as_ref(), name)?;
-                if value > 0 {
-                    *held = value;
-                }
-            }
-            settings.stagger = given.stagger;
-            settings.orientation = unpack_angle(given.orientation.as_ref()).degrees();
-        }
         zone.teardrop_type = teardrop_type_from_proto(copper.teardrop.unwrap_or_default().r#type());
         for properties in &msg.layer_properties {
             let offset = properties.hatching_offset.as_ref().map(|offset| unpack_vector2(Some(offset), "hatching_offset")).transpose()?;

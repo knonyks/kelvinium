@@ -50,7 +50,7 @@ const OUTLINE_CONTROLS: [Control; OUTLINE] = [
 
 const FILL_CONTROLS: [Control; FILL] = [
     length("min_width", "Minimum width", "Fill"),
-    choice("fill_mode", &["solid", "hatched", "thieving"], &["Solid fill", "Hatch pattern", "Copper thieving"], "Fill type", "Fill"),
+    choice("fill_mode", &["solid", "hatched"], &["Solid fill", "Hatch pattern"], "Fill type", "Fill"),
     Control::new(ArgDef::new("hatch_orientation", ArgKind::Number, "An angle in degrees."), "Hatch orientation", "Fill"),
     length("hatch_width", "Hatch width", "Fill"),
     length("hatch_gap", "Hatch gap", "Fill"),
@@ -271,11 +271,7 @@ fn load(s: &State, form: &mut Form) {
     });
     form.fill_length("corner_radius", i64::from(zone.corner_radius));
     form.fill_length("min_width", i64::from(zone.min_thickness));
-    form.choose("fill_mode", match zone.fill_mode {
-        ZoneFillMode::Polygons => "solid",
-        ZoneFillMode::HatchPattern => "hatched",
-        ZoneFillMode::Thieving(_) => "thieving",
-    });
+    form.choose("fill_mode", if zone.fill_mode == ZoneFillMode::HatchPattern { "hatched" } else { "solid" });
     form.fill_angle("hatch_orientation", zone.hatch_orientation);
     form.fill_length("hatch_width", i64::from(zone.hatch_thickness));
     form.fill_length("hatch_gap", i64::from(zone.hatch_gap));

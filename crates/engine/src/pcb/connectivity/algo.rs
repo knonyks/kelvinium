@@ -37,10 +37,6 @@ pub trait NetTarget {
     fn write_item_net(&mut self, item: ItemRef, net: i32);
 }
 
-fn is_thieving(board: &Board, item: ItemRef) -> bool {
-    matches!(item, ItemRef::Zone(zone) if board.zones[zone as usize].thieving().is_some())
-}
-
 impl NetTarget for Board {
     fn board(&self) -> &Board {
         self
@@ -217,11 +213,7 @@ impl ConnectivityAlgo {
             .iter()
             .filter(|&&id| items[id].valid() && items[id].kicad_type == PCB_VIA_T && items[id].can_change_net())
             .filter(|&&id| !items[id].connected_items().is_empty() && items[id].connected_items().iter().all(|&c| items[c].kicad_type == PCB_ZONE_T))
-            .map(|&id| {
-                let zones = items[id].connected_items().iter().filter(|&&c| !is_thieving(board.board(), items[c].parent));
-                (id, zones.map(|&c| items[c].net()).collect())
-            })
-            .filter(|(_, nets): &(ItemId, Vec<i32>)| !nets.is_empty())
+            .map(|&id| (id, items[id].connected_items().iter().map(|&c| items[c].net()).collect()))
             .collect();
         for (id, zone_nets) in vias {
             let parent = self.list.items[id].parent;
