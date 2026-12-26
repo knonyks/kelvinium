@@ -182,6 +182,7 @@ fn context(board: &Board, in_footprint: bool) -> Cx<'_> {
     Cx {
         nets: &board.nets,
         has_board: true,
+        kicad11: board.kicad11.is_some(),
         legacy_teardrops: board.legacy_teardrops,
         in_footprint,
         copper_layer_count: board.copper_layer_count,

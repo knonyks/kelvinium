@@ -6,9 +6,12 @@ mod net_chain;
 mod pin_map;
 mod property;
 mod rule_area;
-mod scale;
+mod scaled;
+mod untouched;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod rc1_tests;
 #[cfg(test)]
 mod body_tests;
 #[cfg(test)]
@@ -21,9 +24,17 @@ mod unseen;
 mod variants;
 mod view;
 
+use crate::sch::lib_symbol::{LibItem, LibSymbol, SymbolLib};
+use crate::sch::line_ending::has_endings;
+use crate::sch::screen::SchItem;
+use crate::pcb::shape::EdaShape;
+use crate::pcb::zone::{Zone, ZoneFillMode};
+use crate::core::pcb_item::BoardItem;
 use crate::pcb::export::{Reporter, Severity};
-use crate::sexpr::{FormatMode, ParseError};
+use crate::pcb::item::Drawing;
+use crate::sexpr::{self, FormatMode, ParseError};
 use std::borrow::Cow;
+use std::collections::HashSet;
 
 pub const SEXPR_BOARD_FILE_VERSION_11: i32 = 20261217;
 pub const SEXPR_SCHEMATIC_FILE_VERSION_11: i32 = 20261130;
@@ -50,6 +61,7 @@ pub struct Origin {
     bold: bool,
     unseen: Vec<Unseen>,
     marks: Marks,
+    scaled: Vec<String>,
 }
 
 type Custom = std::collections::HashMap<crate::kiid::Kiid, Vec<(String, String)>>;
@@ -85,6 +97,12 @@ fn lf(source: &str) -> String {
     source.replace("\r\n", "\n")
 }
 
+const EXACT_IMAGE_PPI_VERSION: i32 = 20260623;
+
+pub(crate) fn exact_image_ppi(source: &str) -> bool {
+    header_version(source).is_some_and(|version| version >= EXACT_IMAGE_PPI_VERSION)
+}
+
 pub(crate) struct View {
     pub text: String,
     kind: Kind,
@@ -93,6 +111,7 @@ pub(crate) struct View {
     bold: bool,
     unseen: Vec<Unseen>,
     marks: Marks,
+    scaled: Vec<String>,
 }
 
 impl View {
@@ -111,13 +130,14 @@ impl View {
             text = bold::bake(&text, kind);
         }
         let tree = view::tree(&renamed)?;
-        let unseen = unseen::collect(&tree, kind, version);
+        let unseen = unseen::collect(&tree, kind);
+        let scaled = view::scaled_footprints(&view::tree(source)?);
         let mut marks = Marks::default();
         read_marks(&tree, &mut marks);
         marks.pin_maps = PinMaps::read(&tree);
         marks.net_chains = SavedChains::read(&tree);
         marks.rule_areas = rule_area::read(&tree);
-        Ok(Some(View { text, kind, unwrapped, renamed, bold, unseen, marks }))
+        Ok(Some(View { text, kind, unwrapped, renamed, bold, unseen, marks, scaled }))
     }
 
     pub(crate) fn origin(self, source: &str, base: String) -> Origin {
@@ -125,7 +145,7 @@ impl View {
             Some(unwrapped) => (unwrapped, Some(lf(source))),
             None => (lf(source), None),
         };
-        Origin { kind: self.kind, library, original, renamed: self.renamed, base, bold: self.bold, unseen: self.unseen, marks: self.marks }
+        Origin { kind: self.kind, library, original, renamed: self.renamed, base, bold: self.bold, unseen: self.unseen, marks: self.marks, scaled: self.scaled }
     }
 }
 
@@ -148,6 +168,10 @@ impl Origin {
 
     pub fn custom_property(&self, uuid: crate::kiid::Kiid, key: &str) -> Option<&str> {
         self.marks.custom.get(&uuid)?.iter().find(|(name, _)| name.eq_ignore_ascii_case(key)).map(|(_, value)| value.as_str())
+    }
+
+    pub(crate) fn is_scaled(&self, footprint: &str) -> bool {
+        self.scaled.iter().any(|uuid| uuid == footprint)
     }
 
     pub(crate) fn save(&self, written: String, mode: FormatMode) -> String {
@@ -178,8 +202,8 @@ impl Origin {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ViewError {
     Syntax(ParseError),
-    ScaledFootprint,
     FootprintCount(usize),
+    ScaledFootprint(&'static str),
 }
 
 impl std::fmt::Display for ViewError {
@@ -187,7 +211,7 @@ impl std::fmt::Display for ViewError {
         match self {
             ViewError::Syntax(error) => write!(f, "syntax error: {error}"),
             ViewError::FootprintCount(count) => write!(f, "this KiCad 11 footprint file holds {count} footprints, and Kelvin reads files that hold one"),
-            ViewError::ScaledFootprint => write!(f, "this KiCad 11 file has a scaled footprint with a text box, dimension, table, barcode, ellipse, trapezoid or custom pad, or padstack, which Kelvin cannot scale yet"),
+            ViewError::ScaledFootprint(what) => write!(f, "this KiCad 11 file has a scaled footprint with {what}, which Kelvin cannot open yet. Unscale that footprint in KiCad 11 to open the file."),
         }
     }
 }
@@ -228,7 +252,92 @@ pub fn unread(origin: &Option<std::sync::Arc<Origin>>, written: impl FnOnce() ->
     }
 }
 
-pub const RULES_NOTE: &str = "Kelvin checked this KiCad 11 file with KiCad 10's rules, so KiCad 11 may report different items.";
+const NO_ELLIPSES: &str = "This is a KiCad 10 file, which cannot hold ellipses. Add the item to a KiCad 11 file instead.";
+const NO_TURNED_IMAGES: &str = "This is a KiCad 10 file, which cannot hold turned or see-through images. Add the item to a KiCad 11 file instead.";
+const NO_LINE_ENDS: &str = "This is a KiCad 10 file, which cannot hold line end shapes. Add the item to a KiCad 11 file instead.";
+
+pub(crate) fn refuse_in_kicad10_schematic(items: &[&SchItem], symbol: Option<&LibSymbol>, kicad11: impl FnOnce() -> bool) -> Option<&'static str> {
+    let shapes = items.iter().filter_map(|item| match item {
+        SchItem::Shape(shape) => Some(shape),
+        SchItem::RuleArea(area) => Some(&area.polyline),
+        _ => None,
+    });
+    let drawn = symbol.into_iter().flat_map(|symbol| &symbol.items).filter_map(|item| match item {
+        LibItem::Shape(shape) => Some(shape),
+        _ => None,
+    });
+    let shapes: Vec<_> = shapes.chain(drawn).collect();
+    let message = if shapes.iter().any(|shape| shape.is_ellipse()) {
+        NO_ELLIPSES
+    } else if shapes.iter().any(|shape| has_endings(&shape.endings)) || items.iter().any(|item| matches!(item, SchItem::Line(line) if has_endings(&line.endings))) {
+        NO_LINE_ENDS
+    } else if items.iter().any(|item| matches!(item, SchItem::Bitmap(bitmap) if bitmap.rotation != 0.0 || bitmap.opacity < 1.0)) {
+        NO_TURNED_IMAGES
+    } else {
+        return None;
+    };
+    (!kicad11()).then_some(message)
+}
+
+pub(crate) fn mark_pad_maps<'a>(source: &str, symbols: impl Iterator<Item = &'a mut LibSymbol>) {
+    if !source.contains("(pin_maps") {
+        return;
+    }
+    let Ok(root) = sexpr::parse(source) else { return };
+    let mapped: HashSet<String> = root
+        .child("lib_symbols")
+        .unwrap_or(&root)
+        .children()
+        .filter(|list| list.name() == "symbol" && list.child("pin_maps").is_some())
+        .filter_map(|list| Some(list.atom(0)?.text().replace("{slash}", "/")))
+        .collect();
+    for symbol in symbols {
+        symbol.has_pad_maps.0 = mapped.contains(&symbol.lib_id.format());
+    }
+}
+
+pub(crate) fn refuse_lost_pad_maps(symbol: &LibSymbol, held: Option<&LibSymbol>) -> Option<&'static str> {
+    (symbol.has_pad_maps.0 && !held.is_some_and(|held| held.has_pad_maps.0)).then_some(
+        "This symbol has a KiCad 11 map of its pins to pads, which Kelvin cannot copy. Without it, pins would join the wrong pads. Add this symbol in KiCad 11 instead.",
+    )
+}
+
+pub(crate) fn refuse_in_kicad10_library(library: &SymbolLib, symbol: &LibSymbol) -> Option<&'static str> {
+    refuse_lost_pad_maps(symbol, library.symbol(&symbol.name)).or_else(|| refuse_in_kicad10_schematic(&[], Some(symbol), || library.kicad11.is_some()))
+}
+
+pub(crate) fn refuse_in_kicad10(item: &BoardItem, kicad11: impl FnOnce() -> bool) -> Option<&'static str> {
+    let drawings: &[Drawing] = match item {
+        BoardItem::Drawing(drawing) => std::slice::from_ref(drawing),
+        BoardItem::Footprint(footprint) => &footprint.drawings,
+        _ => &[],
+    };
+    let zones: &[Zone] = match item {
+        BoardItem::Zone(zone) => std::slice::from_ref(zone),
+        BoardItem::Footprint(footprint) => &footprint.zones,
+        _ => &[],
+    };
+    let has = |wanted: fn(&EdaShape) -> bool| drawings.iter().any(|drawing| matches!(drawing, Drawing::Shape(shape) if wanted(&shape.base)));
+    let extruded = matches!(item, BoardItem::Footprint(footprint) if footprint.extruded.is_some());
+    let message = if extruded {
+        "This is a KiCad 10 file, which cannot hold extruded 3D bodies. Add the item to a KiCad 11 file instead."
+    } else if has(EdaShape::is_ellipse) {
+        NO_ELLIPSES
+    } else if has(EdaShape::has_line_endings) {
+        NO_LINE_ENDS
+    } else if zones.iter().any(|zone| zone.fill_mode == ZoneFillMode::CopperThieving) {
+        "This is a KiCad 10 file, which cannot hold copper thieving zones. Add the item to a KiCad 11 file instead."
+    } else if drawings.iter().any(|drawing| matches!(drawing, Drawing::Table(table) if table.cells.iter().any(|cell| cell.textbox.knockout))) {
+        "This is a KiCad 10 file, which cannot hold knockout table cells. Add the item to a KiCad 11 file instead."
+    } else if drawings.iter().any(|drawing| matches!(drawing, Drawing::ReferenceImage(image) if image.rotation != 0.0 || image.opacity < 1.0)) {
+        NO_TURNED_IMAGES
+    } else {
+        return None;
+    };
+    (!kicad11()).then_some(message)
+}
+
+pub const RULES_NOTE: &str = "Kelvin checked this KiCad 11 file with the rules that KiCad 11 changed. KiCad 11 can still report different items.";
 
 pub fn rules_note(origin: &Option<std::sync::Arc<Origin>>) -> Option<&'static str> {
     origin.is_some().then_some(RULES_NOTE)

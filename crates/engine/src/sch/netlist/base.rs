@@ -213,7 +213,8 @@ impl Design<'_> {
     pub fn pad_number(&self, screen: usize, index: usize, sheet: usize, pin: &str, variant: &str) -> Option<String> {
         let (maps, found) = self.pin_map_override(screen, index, sheet, variant)?;
         let symbol = self.symbol(screen, index);
-        let footprint = self.symbol_text(screen, symbol, field_text(symbol, FieldId::Footprint), sheet, 0);
+        let changed = if variant.is_empty() { None } else { symbol.get_field_text("Footprint", Some(&self.sheets[sheet].path), variant) };
+        let footprint = self.symbol_text_in_variant(screen, symbol, changed.as_deref().unwrap_or(field_text(symbol, FieldId::Footprint)), sheet, variant, 0);
         Some(maps.pad_number(&symbol.sch_symbol_library_name(), &found, &footprint, pin))
     }
 

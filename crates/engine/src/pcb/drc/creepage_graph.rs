@@ -152,7 +152,7 @@ fn segment_intersects_board(p1: V2, p2: V2, edges: &[BoardEdge], max_error: i32)
                 let (a, b) = d.calc_arc_angles();
                 segment_intersects_arc(p1, p2, d.shape_center(max_error), f64::from(d.radius()), geom_angle(a), geom_angle(b))
             }
-            ShapeType::Bezier => false,
+            ShapeType::Bezier | ShapeType::Ellipse | ShapeType::EllipseArc => false,
         };
         if intersects {
             return false;
@@ -313,7 +313,7 @@ impl<'g> CreepageGraph<'g> {
                         end_point: d.end,
                     }));
                 }
-                ShapeType::Bezier => {}
+                ShapeType::Bezier | ShapeType::Ellipse | ShapeType::EllipseArc => {}
             }
         }
         self.shape_collection.extend(shapes);

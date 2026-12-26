@@ -25,6 +25,7 @@ pub mod hop_over;
 pub mod items;
 pub mod bbox;
 pub mod label;
+pub mod line_ending;
 pub mod legacy_lib;
 mod lib_read;
 pub mod lib_symbol;

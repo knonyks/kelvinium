@@ -5,7 +5,7 @@ use crate::core::{Call, Engine};
 use crate::pcb::drc::provider::RunOptions;
 use crate::sch::erc::describe::Units;
 
-use super::tests::folder;
+use super::rc1_tests::folder;
 
 const CODES: [&str; 6] = ["length_out_of_range", "skew_out_of_range", "net_chain_length", "net_chain_stub_length", "net_chain_return_path", "net_chain_tuning_profiles"];
 

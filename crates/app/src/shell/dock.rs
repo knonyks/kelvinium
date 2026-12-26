@@ -336,6 +336,7 @@ pub(crate) fn checks_open(s: &State) -> bool {
 
 pub(super) fn open_checks(s: &mut State, _via: Via) {
     s.close_xray();
+    s.close_versions();
     if !checks_open(s) {
         toggle_checks(s);
     }
@@ -832,6 +833,7 @@ pub fn right(s: &State, frame: &Frame) -> Option<El> {
     let below = professional::messages_below(s);
     let body: El = match s.ui.view {
         _ if checks_open(s) && !below && s.xray_open() => super::xray::panel(s, frame.inspector, content_h),
+        View::Board | View::Schematic if checks_open(s) && !below && s.versions_open() => super::versions::panel(s, frame.inspector, content_h),
         _ if checks_open(s) && !below => checks::right_panel(s, frame.inspector, content_h),
         View::Gerber => gerbview::right(s, content_h),
         View::Symbol => symbol_editor::side(s, content_h),

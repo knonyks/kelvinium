@@ -90,7 +90,7 @@ impl<'a> Merger<'a> {
         let mut kept: Vec<(Option<&Key>, String)> = Vec::new();
         for (key, child) in o_keys.iter().zip(o.children()) {
             let text = match base.get(key) {
-                None => self.o[child.span.clone()].to_owned(),
+                None => next.get(key).map_or(&self.o[child.span.clone()], |now| &self.n[now.span.clone()]).to_owned(),
                 Some(was) => match next.get(key) {
                     None => continue,
                     Some(now) => {

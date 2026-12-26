@@ -84,6 +84,14 @@ impl New<'_> {
                 let arc = ap::Arc { common: common(layer, NO_INDEX, component), center: point(s.start - self.shift), radius: alt((s.end - s.start).euclidean_norm()), start_angle: 0.0, end_angle: 360.0, width: alt(width) };
                 self.writer.edits.arcs.items.push((None, arc));
             }
+            ShapeType::Ellipse | ShapeType::EllipseArc => {
+                let is_arc = s.shape == ShapeType::EllipseArc;
+                let mut points = s.ellipse.polyline(is_arc, crate::geom::shape::ARC_HIGH_DEF);
+                points.extend(points.first().copied().filter(|_| !is_arc));
+                for pair in points.windows(2) {
+                    self.line(pair[0], pair[1], width, layer, component);
+                }
+            }
             ShapeType::Poly => {
                 for chain in s.poly.iter().filter_map(|polygon| polygon.first()) {
                     let mut points = chain.points.clone();

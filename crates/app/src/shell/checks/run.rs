@@ -154,6 +154,8 @@ pub struct Running {
 pub struct Checks {
     pub shown: Checker,
     pub datasheets: Box<super::datasheets::Datasheets>,
+    pub signals: Box<super::signals::Signals>,
+    pub old_files: Box<super::old_files::OldFilesTab>,
     pub running: Option<Running>,
     pub(in crate::shell) fill: Option<super::super::zone_fill::Run>,
     pub(in crate::shell) after_edit: Box<super::after_edit::AfterEdit>,
@@ -190,6 +192,7 @@ impl Default for Checks {
         Checks {
             shown: Checker::Electrical,
             datasheets: Default::default(),
+            signals: Default::default(), old_files: Default::default(),
             running: None,
             fill: None,
             after_edit: Default::default(),
@@ -480,6 +483,8 @@ impl State {
 
     pub(in crate::shell) fn run_erc(&mut self) {
         super::datasheets::close(self);
+        super::signals::close(self);
+        super::old_files::close(self);
         if self.checks.running.is_some() {
             return;
         }
@@ -505,6 +510,8 @@ impl State {
 
     pub(in crate::shell) fn run_drc(&mut self) {
         super::datasheets::close(self);
+        super::signals::close(self);
+        super::old_files::close(self);
         if self.checks.running.is_some() {
             return;
         }
@@ -823,7 +830,7 @@ impl State {
     }
 
     pub(in crate::shell) fn mark_board(&mut self) {
-        let markers: Vec<(V2, Severity)> = self.checks.datasheets.board_marks().unwrap_or_else(|| {
+        let markers: Vec<(V2, Severity)> = self.checks.datasheets.board_marks().or_else(|| self.checks.signals.board_marks()).or_else(|| self.checks.old_files.board_marks()).unwrap_or_else(|| {
             self.checks.drc.iter().flat_map(|f| &f.markers.markers).filter(|m| m.drawn()).map(|m| (m.position, severity_of(&m.node))).collect()
         });
         if let Some(pcb) = self.pcb.as_mut() {

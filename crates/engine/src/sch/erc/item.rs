@@ -14,6 +14,8 @@ macro_rules! erc_codes {
         }
 
         impl ErcCode {
+    pub const KICAD11: [ErcCode; 3] = [ErcCode::EmptyLabelName, ErcCode::EmptyPowerValue, ErcCode::WiredImplicitPower];
+
             pub const ALL: &'static [ErcCode] = &[$(ErcCode::$code,)*];
 
             pub fn title(self) -> &'static str {
@@ -87,8 +89,11 @@ erc_codes! {
     PinMapUnmappedPin = 54, "Connected pin is not mapped to any footprint pad", "pin_map_unmapped_pin";
     PinMapDuplicatePad = 55, "Two symbol pins are mapped to the same footprint pad", "pin_map_duplicate_pad";
     PinMapStalePin = 56, "Pin map references a pin number that no longer exists on the symbol", "pin_map_stale_pin";
+    EmptyLabelName = 57, "Label has an empty name", "empty_label_name";
     VariantSymbolInvalid = 58, "Variant symbol not found in libraries", "variant_symbol_invalid";
     VariantSymbolIncompatible = 59, "Variant symbol is not pin-compatible", "variant_symbol_incompatible";
+    WiredImplicitPower = 60, "Wired hidden power input pin also connects globally by name", "wired_implicit_power";
+    EmptyPowerValue = 61, "Power symbol has an empty value", "empty_power_value";
 }
 
 impl ErcCode {
@@ -152,7 +157,7 @@ impl ErcCode {
             | SameLocalGlobalPower | GroundPinNotGround | LabelSinglePin | DriverConflict | BusEntryConflict | LibSymbolIssues
             | LibSymbolMismatch | FootprintLinkIssues | NoconnectConnected | NoconnectNotConnected | MissingUnit | MissingInputPin
             | MissingBidiPin | LabelMultipleWires | UnconnectedWireEndpoint | StackedPinSyntax | FieldNameWhitespace | PinMapUnmappedPin
-            | PinMapStalePin | VariantSymbolIncompatible => {
+            | PinMapStalePin | VariantSymbolIncompatible | WiredImplicitPower => {
                 RPT_SEVERITY_WARNING
             }
             SingleGlobalLabel | FootprintFilters | SimulationModel | FourWayJunction => RPT_SEVERITY_IGNORE,

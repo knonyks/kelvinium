@@ -29,6 +29,8 @@ pub const KINDS: &[&str] = &[
     "gr_circle",
     "gr_poly",
     "gr_curve",
+    "gr_ellipse",
+    "gr_ellipse_arc",
     "gr_text",
     "gr_text_box",
     "dimension",
@@ -121,6 +123,8 @@ impl BoardRef<'_> {
                     ShapeType::Circle => "gr_circle",
                     ShapeType::Poly => "gr_poly",
                     ShapeType::Bezier => "gr_curve",
+                    ShapeType::Ellipse => "gr_ellipse",
+                    ShapeType::EllipseArc => "gr_ellipse_arc",
                 },
                 Drawing::Text(_) => "gr_text",
                 Drawing::Dimension(_) => "dimension",
@@ -280,7 +284,7 @@ pub fn position(item: BoardRef) -> Option<V2> {
 
 pub(crate) fn shape_position(shape: &EdaShape) -> Option<V2> {
     match shape.shape {
-        ShapeType::Arc => Some(shape.arc_center),
+        ShapeType::Arc | ShapeType::EllipseArc => Some(shape.arc_center),
         ShapeType::Poly => shape.poly.iter().flatten().find_map(|chain| chain.points.first().copied()),
         _ => Some(shape.start),
     }

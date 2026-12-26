@@ -442,6 +442,7 @@ pub static COMMANDS: &[CommandDef] = &[
     super::fab_apply::COPY_SETUP,
     super::footprint_defaults::SET_DEFAULTS,
     super::impedance_targets::SET,
+    super::signal_type::SET,
     pcb_draw::ADD_LINE,
     pcb_draw::ADD_RECTANGLE,
     pcb_draw::ADD_CIRCLE,

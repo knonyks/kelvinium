@@ -54,11 +54,15 @@ pub fn kicad_caps(name: &str) -> Vec<String> {
 }
 
 impl Preset {
+    pub const ALL: [Preset; 4] = [Preset::Kelvin, Preset::KiCad, Preset::Altium, Preset::Eagle];
+
     pub fn name(self) -> &'static str {
         match self {
             Preset::Kelvin => "Kelvin keys",
             Preset::KiCad => "KiCad keys",
             Preset::Professional => "Professional keys",
+            Preset::Altium => "Altium keys",
+            Preset::Eagle => "Eagle keys",
         }
     }
 
@@ -67,11 +71,13 @@ impl Preset {
             Preset::Kelvin => "kelvin",
             Preset::KiCad => "kicad",
             Preset::Professional => "professional",
+            Preset::Altium => "altium",
+            Preset::Eagle => "eagle",
         }
     }
 
     fn from_key(key: &str) -> Preset {
-        if key == Preset::KiCad.key() { Preset::KiCad } else { Preset::Kelvin }
+        Preset::ALL.into_iter().find(|preset| preset.key() == key).unwrap_or(Preset::Kelvin)
     }
 }
 
@@ -115,11 +121,13 @@ impl crate::State {
     }
 
     pub(in crate::shell) fn use_keymap_in(&mut self, preset: Preset, dir: Option<&Path>) {
+        let previous = Some(self.keymap.preset);
         if let Some(dir) = dir {
             save_preset_in(dir, preset);
             self.keymap = Keymap::in_settings_dir(preset, Some(dir));
         } else {
             self.keymap = Keymap::new(preset);
         }
+        self.keymap.previous = previous;
     }
 }

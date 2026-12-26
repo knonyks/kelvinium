@@ -46,13 +46,29 @@ fn edge_shape(shape: ShapeType) -> EdaShape {
     edge
 }
 
+fn push_edge(edges: &mut Vec<BoardEdge>, shape: &EdaShape, item: ItemId, max_error: i32) {
+    if !shape.is_ellipse() {
+        edges.push(BoardEdge { shape: shape.clone(), item: Some(item) });
+        return;
+    }
+    let mut points = shape.ellipse_points(max_error);
+    if shape.shape == ShapeType::Ellipse {
+        points.extend(points.first().copied());
+    }
+    for pair in points.windows(2) {
+        let mut segment = edge_shape(ShapeType::Segment);
+        (segment.start, segment.end) = (pair[0], pair[1]);
+        edges.push(BoardEdge { shape: segment, item: Some(item) });
+    }
+}
+
 fn collect_board_edges(run: &DrcRun) -> Vec<BoardEdge> {
     let pcb = run.board.board;
     let mut edges = Vec::new();
     for (index, drawing) in (0..).zip(pcb.drawings.iter()) {
         if let Drawing::Shape(shape) = drawing {
             if shape.layer == EDGE_CUTS {
-                edges.push(BoardEdge { shape: shape.base.clone(), item: Some(ItemId::Drawing(index)) });
+                push_edge(&mut edges, &shape.base, ItemId::Drawing(index), run.board.design.max_error);
             }
         }
     }
@@ -61,7 +77,7 @@ fn collect_board_edges(run: &DrcRun) -> Vec<BoardEdge> {
             if let Drawing::Shape(shape) = drawing {
                 if shape.layer == EDGE_CUTS {
                     let item = ItemId::FpDrawing { footprint: f, drawing: index };
-                    edges.push(BoardEdge { shape: shape.base.clone(), item: Some(item) });
+                    push_edge(&mut edges, &shape.base, item, run.board.design.max_error);
                 }
             }
         }

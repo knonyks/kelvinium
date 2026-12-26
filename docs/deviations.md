@@ -1949,6 +1949,16 @@ KiCad 10.0.8 rebuilds net classes, stackup and board finish from the dialog cont
 - Outputs: none. No design file changes.
 - Decided: 2026-12-25, for this fork.
 
+## Lane 026-merge (0.2.6)
+
+### A pull joins two people's changes to a board or schematic
+
+- KiCad does: a pull whose merge conflicts is aborted, and the person resolves it outside KiCad. Plain git can also join a design file into one that does not open.
+- Kelvin does: a board, schematic, symbol or footprint file that both sides changed is joined item by item. Only items that both changed in the same place are asked. Zone fills of a joined board are made again. A pull is refused while another merge is not finished, because KiCad's hard reset after a failed merge would throw its staged files away.
+- Code: `crates/engine/src/vcs/three_way/`.
+- Outputs: the joined file holds no new tokens and KiCad 10 reads it.
+- Decided: the owner, 2026-12-25 (feature approval).
+
 ### A zone fill without area does not stop the STEP export
 
 - Lane: orchestrator, 0.2.6
@@ -1996,3 +2006,51 @@ KiCad 10.0.8 rebuilds net classes, stackup and board finish from the dialog cont
 - Test: `kicad11::chain_tests::net_chains_with_end_pads_are_measured_along_the_trunk_and_saved_whole`.
 - Outputs: the chain length and stub findings of a KiCad 11 board whose chains have end pads, and its saved file. Without end pads the findings are those of KiCad.
 - Decided: orchestrator, 2026-12-26.
+## Lane 026-import (0.2.6)
+
+### An Eagle hole without plating gets no copper ring
+
+- KiCad does: the Eagle importer widens every drilled round pad to the drill plus twice the smallest ring of the design rules, also a `<hole>`, which is unplated. A 3.0 mm hole arrives with a 3.3 mm copper disc that the old factory files do not have.
+- Kelvin does: an unplated hole keeps the size of its drill.
+- Code: `crates/engine/src/import/eagle/pcb_io_eagle_elements.rs`.
+- Outputs: an imported Eagle board has no copper ring around unplated holes, so its Gerbers differ from KiCad's.
+- Decided: the owner, 2026-12-25 (imports only, where old factory files prove it).
+
+### An Eagle board keeps its pours away from the board edge
+
+- KiCad does: the Eagle importer does not read `mdCopperDimension`, so a pour refills closer to the board edge and to holes than Eagle filled it.
+- Kelvin does: the imported project's copper to edge clearance is Eagle's `mdCopperDimension`.
+- Code: `crates/engine/src/import/eagle/pcb_io_eagle.rs`.
+- Outputs: the `.kicad_pro` holds another clearance, and refilled pours differ from KiCad's import.
+- Decided: the owner, 2026-12-25 (imports only, where old factory files prove it).
+
+### An Eagle pour keeps its distance from unplated holes
+
+- KiCad does: a pour refills up to its own gap from an unplated hole, closer than Eagle's `mdCopperDimension`.
+- Kelvin does: each unplated hole of an imported part carries that distance as its clearance.
+- Code: `crates/engine/src/import/eagle/pcb_io_eagle_elements.rs`.
+- Outputs: the board holds a pad clearance that KiCad's import does not write.
+- Decided: the owner, 2026-12-25 (imports only, where old factory files prove it).
+
+## Lane 026-kicad11 (0.2.6)
+
+### A scaled footprint with a part that cannot be scaled back saves at its real size
+
+- KiCad does: keeps the scale of every scaled footprint.
+- Kelvin does: when an edit adds a part to a scaled footprint that Kelvin cannot write at that scale (a custom-shaped pad, a dimension, a table, a barcode), the save writes the footprint with scale 1 and every part at the size it has on the board.
+- Why: the save must not fail or change the size of the copper.
+- Code: `crates/engine/src/kicad11/untouched.rs`.
+- Outputs: the same copper; the file holds scale 1 for that footprint.
+- Decided: 2026-12-25, by the orchestrator.
+
+### Schematic Save As: the new project lists the new root sheet
+
+- Lane: outside contribution
+- Reason class: loses or corrupts work
+- KiCad source: `common/settings/settings_manager.cpp`, `SaveProjectAs` and `SaveProjectCopy` (only the project file's own name changes); `eeschema/files-io.cpp`, `SCH_EDIT_FRAME::SaveProject`; `eeschema/eeschema_config.cpp`, `saveProjectSettings`; `common/project/project_file.cpp`, `PROJECT_FILE::SaveAs`.
+- KiCad does: the project file of a schematic Save As or a saved copy still names the old root sheet in `schematic.top_level_sheets`. After Save As the editor goes on with the new sheet in memory, and the next save writes the new name into the list.
+- Kelvin does: `save_schematic_copy` (`crates/engine/src/core/sch_save_as.rs`) writes the new root sheet into the list at once, and its display name when that was the old file name, as `PROJECT_FILE::SaveAs` does.
+- Why: Kelvin opens the new project from disk after Save As. Beside the old sheet it opened the old sheet, and the next save changed that file instead of the new one.
+- Test: `save_as_to_a_new_folder_writes_what_was_loaded_and_save_as_beside_the_file_leaves_it_and_its_project_opens_the_new_sheet` (`crates/engine/src/core/incomplete_sheet_tests.rs`).
+- Outputs: only that list entry of the new `.kicad_pro` differs. The sheets, the `.kicad_prl` and the files of the board's Save As are the same.
+- Decided: orchestrator, 2026-12-25.

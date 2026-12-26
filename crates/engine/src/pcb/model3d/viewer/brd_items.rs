@@ -483,6 +483,20 @@ impl BoardAdapter {
         let segment = |container: &mut Vec<Object2d>, a: V2, b: V2| {
             add_round_segment_2d(container, self.to_sfvec2f(a), self.to_sfvec2f(b), linewidth_3du)
         };
+        if base.has_line_endings() {
+            let solid = matches!(line_style, LineStyle::Default | LineStyle::Solid);
+            let mut drawn = ShapePolySet::new();
+            if solid {
+                base.transform_shape_to_polygon(&mut drawn, margin, max_error, ErrorLoc::Inside, false);
+            } else {
+                base.endings_to_polygon(&mut drawn, margin, max_error, ErrorLoc::Inside, linewidth);
+            }
+            drawn.simplify();
+            convert_polygon_to_triangles(&mut drawn, container, self.biu_to_3d_units_f32());
+            if solid {
+                return;
+            }
+        }
         if matches!(line_style, LineStyle::Default | LineStyle::Solid) || is_solid_fill {
             match base.shape {
                 ShapeType::Circle => {
@@ -529,7 +543,7 @@ impl BoardAdapter {
                     self.create_arc_segments(base.arc_center, base.start, arc_angle, seg_count as i32, linewidth, container);
                 }
                 ShapeType::Segment => segment(container, base.start, base.end),
-                ShapeType::Bezier | ShapeType::Poly if base.shape == ShapeType::Bezier || is_solid_fill => {
+                ShapeType::Bezier | ShapeType::Ellipse | ShapeType::EllipseArc | ShapeType::Poly if base.shape != ShapeType::Poly || is_solid_fill => {
                     let mut poly_list = ShapePolySet::new();
                     base.transform_shape_to_polygon(&mut poly_list, 0, max_error, ErrorLoc::Inside, false);
                     poly_list.simplify();
@@ -542,7 +556,7 @@ impl BoardAdapter {
                     }
                     convert_polygon_to_triangles(&mut poly_list, container, self.biu_to_3d_units_f32());
                 }
-                ShapeType::Bezier | ShapeType::Poly => {
+                ShapeType::Bezier | ShapeType::Ellipse | ShapeType::EllipseArc | ShapeType::Poly => {
                     let mut pts: Vec<V2> = base.poly.iter().filter_map(|polygon| polygon.first()).flat_map(|o| o.points.iter().copied()).collect();
                     while pts.len() < 4 {
                         let last = *pts.last().expect("a polygon shape has a point");
@@ -559,7 +573,10 @@ impl BoardAdapter {
             let mut settings = RenderSettings::default();
             settings.dash_length_ratio = self.board.plot_params.dashed_line_dash_ratio;
             settings.gap_length_ratio = self.board.plot_params.dashed_line_gap_ratio;
-            let geometry = if base.shape == ShapeType::Bezier {
+            let geometry = if base.is_ellipse() {
+                let chain = ShapeLineChain::from_points(&base.ellipse_points(max_error), base.shape == ShapeType::Ellipse);
+                vec![GeomShape::LineChain(Box::new(chain))]
+            } else if base.shape == ShapeType::Bezier {
                 vec![GeomShape::LineChain(Box::new(ShapeLineChain::from_points(&base.bezier_points(max_error), false)))]
             } else {
                 base.make_effective_shapes(true, false, max_error)

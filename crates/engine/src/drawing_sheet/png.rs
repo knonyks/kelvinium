@@ -5,6 +5,7 @@ pub struct PngHeader {
     pub width: u32,
     pub height: u32,
     pub ppi: u32,
+    pub exact_ppi: u32,
 }
 
 const DEFAULT_PPI: u32 = 300;
@@ -18,6 +19,7 @@ impl PngHeader {
         } else {
             DEFAULT_PPI
         };
-        Some(PngHeader { width: header.width, height: header.height, ppi })
+        let exact_ppi = header.per_metre.map_or(ppi, |per_metre| (f64::from(per_metre) / 100.0 * 2.54).round() as u32);
+        Some(PngHeader { width: header.width, height: header.height, ppi, exact_ppi })
     }
 }

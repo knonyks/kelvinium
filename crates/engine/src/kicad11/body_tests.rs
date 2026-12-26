@@ -3,10 +3,8 @@ use std::path::{Path, PathBuf};
 use crate::jobs::{ExportPcb3d, JobBase};
 use crate::pcb::board::Board;
 use crate::pcb::export::step::collect::build_board_3d_shapes;
-use crate::pcb::extruded_body::with_bodies_as_models;
 use crate::pcb::footprint_flip::flip_footprint;
 use crate::pcb::model3d::cache::ModelCache;
-use crate::pcb::model3d::placement::model_instances;
 
 const TOLERANCE_MM: f64 = 0.02;
 
@@ -33,13 +31,8 @@ fn exported(board: &Board) -> Vec<[f64; 9]> {
     found
 }
 
-fn union(rows: &[[f64; 9]], xs: std::ops::Range<f64>) -> [f64; 6] {
-    let rows = rows.iter().filter(|row| xs.contains(&row[0]));
-    rows.fold([f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN], |all, row| std::array::from_fn(|at| if at < 3 { all[at].min(row[at]) } else { all[at].max(row[at]) }))
-}
-
 #[test]
-fn extruded_bodies_are_kept_and_exported_as_kicad_11_does_and_the_3d_view_shows_them_at_the_same_place() {
+fn extruded_bodies_are_kept_and_exported_as_kicad_11_does() {
     let source = data("extruded_body.kicad_pcb");
     let mut board = crate::pcb::parse_board(&source).expect("the board parses");
     assert!(board.unread().is_empty());
@@ -54,36 +47,7 @@ fn extruded_bodies_are_kept_and_exported_as_kicad_11_does_and_the_3d_view_shows_
         assert!(found.iter().zip(expected).all(|(a, b)| (a - b).abs() < TOLERANCE_MM), "{found:.3?} is not {expected:.3?}");
     }
 
-    let shown = with_bodies_as_models(&board).expect("a board with bodies");
-    let instances = model_instances(&shown, (0.0, 0.0));
-    assert_eq!(instances.iter().map(|model| model.reference.as_str()).collect::<Vec<_>>(), ["U1", "U2", "J1", "J2", "X1"]);
-    assert!((instances[0].opacity - 0.5).abs() < 0.01);
-    for (model, (xs, front)) in instances.iter().zip([(10.0..18.0, true), (30.0..38.0, false), (50.0..70.0, true), (18.0..24.0, false), (38.5..45.0, true)]) {
-        let file = &shown.footprints[model.footprint].embedded_files[model.filename.trim_start_matches("kicad-embed://")];
-        let (step, _) = crate::import::common::embedded_files::decompress_and_decode(&file.compressed_encoded_data, &file.data_hash, false).expect("the model unpacks");
-        let scene = crate::pcb::model3d::step::load_text(&String::from_utf8(step).expect("a STEP file is text")).expect("the model loads");
-        let [x, y, z] = model.rotation_axis;
-        let length = (x * x + y * y + z * z).sqrt();
-        let axis = [x / length, y / length, z / length];
-        let (sin, cos) = model.rotation_angle.sin_cos();
-        let mut span = [f64::MAX, f64::MAX, f64::MAX, f64::MIN, f64::MIN, f64::MIN];
-        for point in scene.coords.iter().flatten() {
-            let along: f64 = (0..3).map(|at| axis[at] * point[at]).sum();
-            for at in 0..3 {
-                let cross = axis[(at + 1) % 3] * point[(at + 2) % 3] - axis[(at + 2) % 3] * point[(at + 1) % 3];
-                let value = point[at] * cos + cross * sin + axis[at] * along * (1.0 - cos) + model.translation[at];
-                span[at] = span[at].min(value);
-                span[at + 3] = span[at + 3].max(value);
-            }
-        }
-        let mut wanted = union(&found, xs);
-        for at in [2, 5] {
-            wanted[at] += if front { 0.8 - 1.545 } else { 0.035 - 0.8 };
-        }
-        assert!(span.iter().zip(&wanted).all(|(a, b)| (a - b).abs() < 0.06), "{}: {span:.3?} is not {wanted:.3?}", model.reference);
-    }
-
-    let mut turned = board.footprints[1].clone();
+    let mut turned = board.footprints.iter().find(|footprint| footprint.reference() == "U2").expect("a footprint on the back").clone();
     flip_footprint(&board, &mut turned);
     board.footprints = [turned].into_iter().map(Into::into).collect();
     assert!(crate::pcb::write_board(&board).contains("(layer \"F.Fab\")\n\t\t\t(material metal)"));

@@ -28,4 +28,6 @@ pub enum Preset {
     Kelvin,
     KiCad,
     Professional,
+    Altium,
+    Eagle,
 }

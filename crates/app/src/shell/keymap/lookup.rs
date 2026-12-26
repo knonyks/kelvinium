@@ -4,7 +4,7 @@ use kelvin_engine::action::{BoundAction, find_action};
 use kelvin_engine::i18n::ABOUT_KELVIN;
 use rune::KeyPlatform;
 
-use super::{Action, Area, Binding, Scope, Keymap, ROWS, Row, differs::{DIFFERENCES, lacks_kicad_key}, kicad_caps, kicad_chord};
+use super::{sets, Action, Area, Binding, Scope, Keymap, ROWS, Row, differs::{DIFFERENCES, lacks_kicad_key}, kicad_caps, kicad_chord};
 
 impl Scope {
     pub fn applies(self, area: Area) -> bool {
@@ -135,7 +135,8 @@ impl Keymap {
 
     pub fn caps(&self, action: Action) -> Vec<String> {
         let platform = KeyPlatform::current();
-        self.binding(action).keys.chords_on(platform).first().map(|c| c.keycaps_on(platform)).unwrap_or_default()
+        let binding = self.binding(action);
+        binding.keys.chords_on(platform).first().map(|c| c.keycaps_on(platform)).or_else(|| binding.seq.first().map(|keys| vec![sets::label(*keys, platform)])).unwrap_or_default()
     }
 
     pub(in crate::shell) fn key_hits(&self, chord: &rune::Chord) -> &[KeyHit] {

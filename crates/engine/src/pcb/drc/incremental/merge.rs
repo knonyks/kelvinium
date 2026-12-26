@@ -225,7 +225,7 @@ impl Plan {
             }
             Scope::Items | Scope::Edge => {
                 let name = PROVIDERS[usize::from(violation.provider)].name;
-                let phase = if name == "misc" { misc_phase(violation)? } else { 0 };
+                let phase = if name == "misc" { misc_phase(violation)? } else { u8::from(violation.code == DrcCode::CopperOutsideBoard) };
                 if name == "misc" && (violation.items.is_empty() || board_wide(violation)) {
                     return Some((violation.provider, phase, 0, 0, 0));
                 }

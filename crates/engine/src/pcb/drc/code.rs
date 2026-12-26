@@ -46,6 +46,7 @@ pub enum DrcCode {
     LibFootprintMismatch,
     PadThWithNoHole,
     Footprint,
+    FootprintScaledWithPads,
     UnresolvedVariable,
     AssertionFailure,
     GenericWarning,
@@ -72,12 +73,14 @@ pub enum DrcCode {
     NetChainStubTooLong,
     NetChainReturnPathBreak,
     NetChainTuningProfiles,
+    LineWidth,
+    CopperOutsideBoard,
 }
 
 use DrcCode::*;
 
 impl DrcCode {
-    pub const ALL: [DrcCode; 70] = [
+    pub const ALL: [DrcCode; 73] = [
         UnconnectedItems,
         ShortingItems,
         AllowedItems,
@@ -122,6 +125,7 @@ impl DrcCode {
         LibFootprintMismatch,
         PadThWithNoHole,
         Footprint,
+        FootprintScaledWithPads,
         UnresolvedVariable,
         AssertionFailure,
         GenericWarning,
@@ -148,6 +152,8 @@ impl DrcCode {
         NetChainStubTooLong,
         NetChainReturnPathBreak,
         NetChainTuningProfiles,
+        LineWidth,
+        CopperOutsideBoard,
     ];
 
     pub const NET_CHAINS: [DrcCode; 3] = [NetChainStubTooLong, NetChainReturnPathBreak, NetChainTuningProfiles];
@@ -275,6 +281,7 @@ impl DrcCode {
             LibFootprintMismatch => ("Footprint doesn't match copy in library", "lib_footprint_mismatch"),
             PadThWithNoHole => ("Through hole pad has no hole", "through_hole_pad_without_hole"),
             Footprint => ("Footprint is not valid", "footprint"),
+            FootprintScaledWithPads => ("Footprint with pads is scaled (physical part size unchanged)", "footprint_scaled_with_pads"),
             UnresolvedVariable => ("Unresolved text variable", "unresolved_variable"),
             AssertionFailure => ("Assertion failure", "assertion_failure"),
             GenericWarning => ("Warning", "generic_warning"),
@@ -286,6 +293,8 @@ impl DrcCode {
             SilkClearance => ("Silkscreen clearance", "silk_overlap"),
             TextHeight => ("Text height out of range", "text_height"),
             TextThickness => ("Text thickness out of range", "text_thickness"),
+            LineWidth => ("Line width out of range", "line_width"),
+            CopperOutsideBoard => ("Copper outside board outline", "copper_outside_board"),
             LengthOutOfRange => ("Track length out of range", "length_out_of_range"),
             NetChainStubTooLong => ("Net chain stub length out of range", "net_chain_stub_length"),
             NetChainReturnPathBreak => ("Net chain routed without continuous copper on the required reference layer", "net_chain_return_path"),

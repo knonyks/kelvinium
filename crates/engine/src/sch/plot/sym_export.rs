@@ -1,6 +1,5 @@
 // Port of KiCad 10.0.8 eeschema/eeschema_jobs_handler.cpp (JobSymExportSvg, doSymExportSvg).
 
-use crate::kicad11::{Output, refusal};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -254,9 +253,6 @@ pub fn run_sym_export_svg(job: &SymExportSvg) -> Result<Vec<PathBuf>, SymExportE
     let path = std::path::absolute(&job.library_path).unwrap_or_else(|_| PathBuf::from(&job.library_path));
     let text = std::fs::read_to_string(&path).map_err(|error| SymExportError::Load(error.to_string()))?;
     let lib = parse_symbol_lib(&text).map_err(|error| SymExportError::Load(error.to_string()))?;
-    if let Some(message) = refusal(crate::kicad11::unseen(&lib.kicad11), Output::SchematicPlot) {
-        return Err(SymExportError::Load(message));
-    }
     let selected = match job.symbol.as_str() {
         "" => None,
         name => Some(lib.symbol(name).ok_or(SymExportError::NoSymbol)?),
@@ -265,7 +261,10 @@ pub fn run_sym_export_svg(job: &SymExportSvg) -> Result<Vec<PathBuf>, SymExportE
     if !job.output_directory.is_empty() && !output_dir.is_dir() {
         std::fs::create_dir(&output_dir).map_err(|error| SymExportError::CreateDir { dir: output_dir.clone(), error })?;
     }
-    let plot = SymPlot::new(job);
+    let mut plot = SymPlot::new(job);
+    if let Some(screen) = plot.schematic.screens.first_mut() {
+        screen.screen.kicad11 = lib.kicad11.clone();
+    }
     let mut written = Vec::new();
     match selected {
         Some(symbol) => plot.export_symbol(&lib, symbol, &output_dir, &mut written)?,

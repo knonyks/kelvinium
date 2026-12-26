@@ -88,6 +88,14 @@ impl Sheet {
                 self.points(&mut props, &shape.points.iter().map(|&p| map(p)).collect::<Vec<_>>());
                 props
             }
+            ShapeKind::Ellipse | ShapeKind::EllipseArc => {
+                let is_arc = shape.kind == ShapeKind::EllipseArc;
+                let mut points = shape.ellipse.polyline(is_arc, 200);
+                points.extend(points.first().copied().filter(|_| !is_arc));
+                let mut props = record(if solid { 7 } else { 6 }, owner);
+                self.points(&mut props, &points.into_iter().map(map).collect::<Vec<_>>());
+                props
+            }
             ShapeKind::Circle => {
                 let mut props = self.located(8, owner, map(shape.start));
                 let radius = (shape.end - shape.start).euclidean_norm() as f64 / 2540.0;

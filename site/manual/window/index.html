@@ -22,6 +22,7 @@
 <p><strong>Close Project</strong> (<code>Cmd+W</code> on macOS) asks to save and then shows the next tab or the start screen. With a dialog or palette open, <code>Cmd+W</code> closes only that layer. With no project open it closes the window.</p>
 <h3 id="when-a-push-is-refused">When a push is refused</h3>
 <p>If the remote has commits that you do not have, Kelvin offers <strong>Pull first</strong>. It brings them in and keeps yours, and you push again. If the remote only has the old version of commits you rewrote, Kelvin offers <strong>Force push</strong>. It replaces only those old versions, so it cannot delete someone else&#39;s commits.</p>
+<p>When you and someone else changed the same board or schematic, a pull joins the two item by item. Kelvin asks only about items you both changed in the same way, for example the same part&#39;s value. It shows yours and theirs on the canvas: <strong>Keep yours</strong>, <strong>Keep theirs</strong>, <strong>All yours</strong> or <strong>All theirs</strong>, then <strong>Join</strong>. Nothing changes until you join. After joining, Kelvin fills the zones again and lists design problems that neither version had.</p>
 <ul class="dots">
 <li>To open another project in a new tab, run <strong>Open Another Project</strong> (<code>Ctrl+Alt+T</code>).</li>
 <li>To switch to the next or previous project tab, press <code>Ctrl+Shift+]</code> or <code>Ctrl+Shift+[</code>.</li>
@@ -116,7 +117,7 @@
 <p>Kelvin never sends file names, folder names, designs, prompts, error messages or anything you type. The numbers go to <code>trykelvin.app</code>, which passes them without your network address to PostHog, the service that adds them up. Without a network Kelvin keeps the numbers and sends them later. What it has kept is in <code>kelvin-usage.json</code> in Kelvin&#39;s settings folder.</p>
 <h3 id="whats-new">What&#39;s new</h3>
 <p>After an update, choose <strong>See what&#39;s new</strong> above the canvas. The notice appears once and goes away when you start working. You can reopen it from <strong>Help &gt; What&#39;s new</strong> or <a href="#search-and-the-command-palette">Search</a>.</p>
-<p>The buttons take you to each new feature. Which ones are available depends on your editor and selection: in 0.2.5, for example, <strong>Crosstalk</strong> needs an open board. Press <code>Esc</code> or click the close button to dismiss the panel.</p>
+<p>The buttons take you to each new feature. Which ones are available depends on your editor and selection: in 0.2.6, for example, <strong>Edit selection</strong> needs a selected item on a board. Press <code>Esc</code> or click the close button to dismiss the panel.</p>
 <h2 id="view-controls">View controls</h2>
 <div class="table-wrap"><table class="dt dt--wide"><thead><tr><th scope="col">Action</th><th scope="col">Input</th></tr></thead><tbody>
 <tr><th scope="row">Zoom to fit the board or sheet</th><td><code>Ctrl+0</code> or <code>Shift+1</code></td></tr>

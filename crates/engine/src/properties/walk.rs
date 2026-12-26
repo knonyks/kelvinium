@@ -160,6 +160,7 @@ pub fn walk_board_with(board: &mut Board, net_classes: &[String], mut visit: imp
             nets: &nets,
             legacy: Some(&legacy),
             has_board: true,
+            kicad11: board.kicad11.is_some(),
             legacy_teardrops: board.legacy_teardrops,
             parent: &parent,
             net_classes,

@@ -25,7 +25,8 @@ The original gets hundreds of commits a day, so take them in every day or two, a
 1. `scripts/sync-upstream.sh` shows the new commits and the files that would conflict. It changes nothing.
 2. `scripts/sync-upstream.sh merge` starts the merge on `plan/upstream-sync`. Git records each resolution (`rerere`) and applies it again when the same conflict returns.
 3. In a conflict, keep the structure and names of the original and put our behaviour into them. A test that the original deleted stays deleted unless it covers our code.
-4. Check by hand: `counts()` in `crates/engine/src/usage.rs` stays `false`, so no copy of Kelvinium reports to the original's server; the update address and `PUBLIC_KEY` stay ours.
-5. Run the engine tests and the five gates, merge into the plan branch, then push.
+4. When the original brings a KiCad 11 feature that we already have, revert our commits of that feature first and take theirs. Keep our references from KiCad 11 (`crates/engine/tests/data/kicad11`) and our tests (`kicad11/rc1_tests.rs` and its neighbours): they check their code. Then put back only what they lack.
+5. Check by hand: `counts()` in `crates/engine/src/usage.rs` stays `false`, so no copy of Kelvinium reports to the original's server; the update address and `PUBLIC_KEY` stay ours.
+6. Run the engine tests and the five gates, merge into the plan branch, then push.
 
 Merge, never rebase: a rebase brings every old conflict back once per commit. Put our code into files of its own (`crates/engine/src/kicad11`, `vendor/ecad-format`) and change files of the original in as few lines as possible.

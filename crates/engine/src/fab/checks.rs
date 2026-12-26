@@ -84,6 +84,8 @@ fn shape_label(shape: &Shape) -> String {
         ShapeType::Circle => "gr_circle",
         ShapeType::Poly => "gr_poly",
         ShapeType::Bezier => "gr_curve",
+        ShapeType::Ellipse => "gr_ellipse",
+        ShapeType::EllipseArc => "gr_ellipse_arc",
     };
     format!("{kind} at ({}, {})", millimetres(shape.base.start.x), millimetres(shape.base.start.y))
 }

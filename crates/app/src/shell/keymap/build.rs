@@ -1,9 +1,10 @@
+use super::sets;
 use super::*;
 
 impl Keymap {
     pub(in crate::shell) fn with_hotkeys(preset: Preset, user: Option<UserHotkeys>) -> Keymap {
         let (kicad, bound) = user.map(|user| (Some(user.keys), user.bound)).unwrap_or_default();
-        let applied = kicad.filter(|_| preset == Preset::KiCad);
+        let applied = kicad.clone().filter(|_| preset == Preset::KiCad);
         let mut taken = professional::popup_chords();
         taken.extend(professional::KEYS.iter().flat_map(|(_, spec)| Keybind::new(spec).chords().to_vec()));
         let binds: Vec<Binding> = ROWS
@@ -34,11 +35,12 @@ impl Keymap {
                     keys = keys.on(KeyPlatform::Mac, "none");
                 }
                 let keys = platform::mac_keys(action, keys);
-                Binding { action, id, name, group, scope, keys }
+                Binding { action, id, name, group, scope, keys, seq: Vec::new() }
             })
             .collect();
+        let binds = sets::apply(preset, binds, kicad.as_ref());
         let by_chord = lookup::index(&binds, &bound);
         let user = if preset == Preset::KiCad { bound } else { Vec::new() };
-        Keymap { preset, binds, user, by_chord }
+        Keymap { preset, binds, user, by_chord, pending: None, previous: None }
     }
 }

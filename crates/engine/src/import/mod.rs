@@ -2,6 +2,7 @@ pub mod allegro;
 pub mod altium;
 pub mod autotrax;
 pub mod cadstar;
+pub mod check;
 pub mod common;
 pub mod eagle;
 pub mod easyeda;

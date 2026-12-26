@@ -6,10 +6,10 @@ use crate::font::{Metrics, TextItem};
 use crate::geom::box2::Box2I;
 use crate::geom::util::ki_round;
 use crate::geom::vector2d::V2L;
-use crate::geom::V2;
 use crate::project::local_settings::{visible_user_layers, LocalSettings};
-use crate::sch::bounding_box::png_size;
-use crate::sch::items::{base64_decode, png_ppi};
+use crate::drawing_sheet::PngHeader;
+use crate::pcb::image::bounding_size;
+use crate::sch::items::base64_decode;
 use crate::settings::layer_ids::{LAYER_ANCHOR, LAYER_AUX_ITEMS, LAYER_CONFLICTS_SHADOW, LAYER_CURSOR, LAYER_DRAW_BITMAPS, LAYER_DRAWINGSHEET, LAYER_DRC_ERROR, LAYER_DRC_SHAPES, LAYER_DRC_WARNING, LAYER_FILLED_SHAPES, LAYER_FOOTPRINTS_BK, LAYER_FOOTPRINTS_FR, LAYER_FP_REFERENCES, LAYER_FP_TEXT, LAYER_FP_VALUES, LAYER_GP_OVERLAY, LAYER_GRID, LAYER_GRID_AXES, LAYER_LOCKED_ITEM_SHADOW, LAYER_NON_PLATEDHOLES, LAYER_PAD_HOLEWALLS, LAYER_PAD_PLATEDHOLES, LAYER_PADS, LAYER_PCB_BACKGROUND, LAYER_POINTS, LAYER_RATSNEST, LAYER_SELECT_OVERLAY, LAYER_TRACKS, LAYER_VIA_BLIND, LAYER_VIA_BURIED, LAYER_VIA_HOLES, LAYER_VIA_HOLEWALLS, LAYER_VIA_MICROVIA, LAYER_VIA_THROUGH, LAYER_VIAS, LAYER_ZONES};
 use crate::settings::layer_settings_utils::VISIBILITY_LAYERS;
 
@@ -202,11 +202,10 @@ pub fn footprint_bbox(board: &Board, visibility: &BoardVisibility, footprint: &F
 }
 
 pub fn reference_image_bbox(image: &ReferenceImage) -> Box2I {
-    let data = base64_decode(&image.data).unwrap_or_default();
-    let pixels = png_size(&data).unwrap_or(V2::ZERO);
-    let scaling = 25_400_000.0 / png_ppi(&data) as f64 * image.scale;
-    let size = V2L::new(ki_round(pixels.x as f64 * scaling) as i64, ki_round(pixels.y as f64 * scaling) as i64);
-    Box2I::by_center(image.pos, size)
+    let Some(header) = base64_decode(&image.data).and_then(|data| PngHeader::read(&data)) else { return Box2I::by_center(image.pos, V2L::new(0, 0)) };
+    let side = |pixels: u32| f64::from(ki_round(f64::from(pixels) * 25_400_000.0 / f64::from(image.ppi(&header)) * image.scale));
+    let (width, height) = bounding_size(side(header.width), side(header.height), image.rotation);
+    Box2I::by_center(image.pos, V2L::new(i64::from(ki_round(width)), i64::from(ki_round(height))))
 }
 
 pub fn compute_bounding_box(board: &Board, visibility: &BoardVisibility, board_edges_only: bool, physical_layers_only: bool) -> Box2I {

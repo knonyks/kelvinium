@@ -100,14 +100,18 @@ fn walk(s: &State, rows: &[Row], path: &mut Vec<String>, out: &mut Vec<MenuItem<
                 walk(s, rows, path, out, next);
                 path.pop();
             }
-            Row::Item { label, pick, disabled, checked, .. } => {
+            Row::Item { label, keys, pick, disabled, checked } => {
                 if path.len() == 1 && path[0] == s.tr("Edit") && a_standard_edit_row(pick) {
                     continue;
                 }
                 let leaves_its_key_to_window_close = disabled.is_some() && matches!(pick, Pick::Run(Target::Command(Action::CloseProject)));
                 let shortcut = equivalent(s, pick).filter(|_| !leaves_its_key_to_window_close);
                 let pick = pick.clone();
-                let mut item = MenuItem::new(label.clone(), noop)
+                let title = match keys.as_slice() {
+                    [keys] if keys.contains(", ") => format!("{label}    {keys}"),
+                    _ => label.clone(),
+                };
+                let mut item = MenuItem::new(title, noop)
                     .id(format!("m{next}"))
                     .path(path.iter().cloned())
                     .enabled(disabled.is_none())

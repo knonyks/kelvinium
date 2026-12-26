@@ -19,6 +19,7 @@ mod secrets;
 pub mod sha256;
 mod ssh;
 mod status;
+pub mod three_way;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

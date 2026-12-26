@@ -69,6 +69,7 @@ pub fn offered(list: Map, current: Option<i32>) -> Map {
 
 pub const NON_COMPONENT: i32 = 4;
 pub static PAD_ATTRIB: Map = &[(0, "Through-hole"), (1, "SMD"), (2, "Edge connector"), (3, "NPTH, mechanical"), (NON_COMPONENT, "Non-component")];
+pub static LINE_ENDING_STYLE: Map = &[(0, "None"), (1, "Arrow"), (4, "Open Arrow"), (2, "Circle"), (3, "Square")];
 pub static PAD_DRILL_POST_MACHINING_MODE: Map = &[(1, "Not post-machined"), (2, "Counterbore"), (3, "Countersink")];
 pub static PAD_DRILL_SHAPE: Map = &[(0, "Undefined"), (1, "Round"), (2, "Oblong")];
 pub static PAD_PROP: Map = &[
@@ -94,7 +95,7 @@ pub static PAD_SHAPE: Map = &[
 pub static PIN_ORIENTATION: Map = &[(0, "Right"), (1, "Left"), (2, "Up"), (3, "Down")];
 pub static PLACEMENT_SOURCE_T: Map = &[(0, "Sheet Name"), (1, "Component Class"), (2, "Group")];
 pub static PNS_MEANDER_SIDE: Map = &[(0, "Left"), (1, "Right"), (2, "Default")];
-pub static SHAPE_T: Map = &[(0, "Segment"), (1, "Rectangle"), (2, "Arc"), (3, "Circle"), (4, "Polygon"), (5, "Bezier")];
+pub static SHAPE_T: Map = &[(0, "Segment"), (1, "Rectangle"), (2, "Arc"), (3, "Circle"), (4, "Polygon"), (5, "Bezier"), (6, "Ellipse"), (7, "Elliptical Arc")];
 pub static SYMBOL_ORIENTATION_PROP: Map = &[(0, "0"), (1, "90"), (2, "180"), (3, "270")];
 pub static UI_FILL_MODE: Map = &[(0, "None"), (1, "Solid"), (2, "Hatch"), (3, "Reverse Hatch"), (4, "Cross-hatch")];
 pub static UNCONNECTED_LAYER_MODE: Map = &[
@@ -106,7 +107,7 @@ pub static UNCONNECTED_LAYER_MODE: Map = &[
 pub static VIATYPE: Map = &[(4, "Through"), (2, "Blind"), (3, "Buried"), (1, "Micro")];
 pub static WIRE_STYLE: Map = &[(-1, "Default"), (0, "Solid"), (1, "Dashed"), (2, "Dotted"), (3, "Dash-Dot"), (4, "Dash-Dot-Dot")];
 pub static ZONE_CONNECTION: Map = &[(-1, "Inherited"), (0, "None"), (1, "Thermal reliefs"), (2, "Solid"), (3, "Thermal reliefs for PTH")];
-pub static ZONE_FILL_MODE: Map = &[(0, "Solid fill"), (1, "Hatch pattern")];
+pub static ZONE_FILL_MODE: Map = &[(0, "Solid fill"), (1, "Hatch pattern"), (2, "Copper thieving")];
 pub static TABLE_UNITS: Map = &[(0, "Millimeters"), (1, "Inches"), (2, "Mils")];
 
 pub static KICAD_T: Map = &[

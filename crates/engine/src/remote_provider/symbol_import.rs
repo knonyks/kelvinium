@@ -187,6 +187,9 @@ pub fn save_remote_symbol_to_library(library_file: &Path, symbol: LibSymbol) -> 
     } else {
         SymbolLib { version: SEXPR_SYMBOL_LIB_FILE_VERSION, generator_version: GENERATOR_VERSION.to_owned(), symbols: Vec::new(), kicad11: None }
     };
+    if let Some(why) = crate::kicad11::refuse_in_kicad10_library(&library, &symbol) {
+        return Err(IoError::new(why));
+    }
     match library.symbols.iter_mut().find(|existing| existing.name == symbol.name) {
         Some(existing) => *existing = symbol,
         None => library.symbols.push(symbol),

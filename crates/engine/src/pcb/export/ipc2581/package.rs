@@ -97,6 +97,7 @@ pub(super) fn normalized_shell(board: &crate::pcb::board::Board, footprint: &Foo
         stackup_mode: footprint.stackup_mode,
         stackup_layers: footprint.stackup_layers,
         pads: footprint.pads.clone(),
+        extruded: None,
         models: footprint.models.clone(),
         embedded_fonts: footprint.embedded_fonts,
         embedded_files: footprint.embedded_files.clone(),

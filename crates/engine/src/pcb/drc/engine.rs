@@ -116,7 +116,8 @@ pub struct DrcEngine {
     rule_memo_size: std::sync::atomic::AtomicUsize,
     pub(crate) has_diff_pair_clearance_overrides: bool,
     pub has_geometry_dependent_rules: bool,
-    pub(crate) netclass_clearances: HashMap<String, i32>,
+    pub(crate) netclass_clearances: HashMap<String, (i32, Option<usize>)>,
+    pub(crate) kicad11: bool,
     pub(crate) own_clearance_cache: ShardedMap<(Kiid, PcbLayerId), i32>,
     error_limits: Mutex<ErrorLimits>,
     unlimited_errors: bool,
@@ -147,6 +148,7 @@ impl DrcEngine {
 
     pub fn with_rules_text(board: &ExprBoard, rules: Option<&str>, source: &str) -> (DrcEngine, Option<RulesError>) {
         let expanded = rules.map(|text| expand_rules_text(board.board, text));
+        let expanded = if board.board.kicad11.is_some() { expanded.map(|text| text.replace("(constraint line_width", "(constraint text_thickness")) } else { expanded };
         DrcEngine::with_unexpanded_rules_text(board, expanded.as_deref(), source)
     }
 
@@ -161,6 +163,7 @@ impl DrcEngine {
             has_diff_pair_clearance_overrides: false,
             has_geometry_dependent_rules: false,
             netclass_clearances: HashMap::new(),
+            kicad11: board.board.kicad11.is_some(),
             own_clearance_cache: ShardedMap::default(),
             error_limits: Mutex::new([ERROR_LIMIT; DRC_CODE_COUNT]),
             unlimited_errors: false,
@@ -219,7 +222,11 @@ impl DrcEngine {
         for (name, constraint) in [
             ("board setup constraints silk", min(SilkClearance, bds.silk_clearance)),
             ("board setup constraints silk text height", min(TextHeight, bds.min_silk_text_height)),
-            ("board setup constraints silk text thickness", min(TextThickness, bds.min_silk_text_thickness)),
+            if self.kicad11 {
+                ("board setup constraints silk line width", min(TextThickness, bds.min_silk_text_thickness))
+            } else {
+                ("board setup constraints silk text thickness", min(TextThickness, bds.min_silk_text_thickness))
+            },
         ] {
             self.rules.push(DrcRule { layer_condition: silk, ..setup(name, vec![constraint]) });
         }
@@ -241,7 +248,7 @@ impl DrcEngine {
             ..DrcRule::default()
         });
 
-        let mut netclass_rules = NetclassRules::default();
+        let mut netclass_rules = NetclassRules { kicad11: self.kicad11, ..NetclassRules::default() };
         netclass_rules.make(&board.net_settings.default_net_class, bds);
         for nc in board.net_settings.net_classes.values() {
             netclass_rules.make(nc, bds);
@@ -250,6 +257,14 @@ impl DrcEngine {
             netclass_rules.make(nc, bds);
         }
         netclass_rules.clearance.sort_by_key(|rule| rule.constraints[0].value.min());
+        let base = self.rules.len();
+        let parents: HashMap<String, usize> = netclass_rules
+            .clearance
+            .iter()
+            .enumerate()
+            .filter(|(_, rule)| self.kicad11 && rule.constraints[0].ty == DrcConstraintType::Clearance)
+            .filter_map(|(at, rule)| Some((rule.condition.as_ref()?.expression().to_string(), base + at)))
+            .collect();
         self.rules.append(&mut netclass_rules.clearance);
         self.rules.append(&mut netclass_rules.item_specific);
         let mut tuning_rules = Vec::new();
@@ -260,7 +275,11 @@ impl DrcEngine {
             tuning_profile_rules(&mut tuning_rules, nc, bds);
         }
         self.rules.append(&mut tuning_rules);
-        self.netclass_clearances = netclass_rules.clearances;
+        self.netclass_clearances = netclass_rules
+            .clearances
+            .into_iter()
+            .map(|(name, (clearance, expression))| (name, (clearance, parents.get(&expression).copied())))
+            .collect();
         self.has_diff_pair_clearance_overrides = netclass_rules.diff_pair_clearance_overrides;
 
         let footprint_zones = (0..).zip(board.board.footprints.iter()).flat_map(|(footprint, fp)| {
@@ -715,8 +734,9 @@ pub(crate) fn expand_rules_text(board: &Board, text: &str) -> String {
 struct NetclassRules {
     clearance: Vec<DrcRule<PcbExpr>>,
     item_specific: Vec<DrcRule<PcbExpr>>,
-    clearances: HashMap<String, i32>,
+    clearances: HashMap<String, (i32, String)>,
     diff_pair_clearance_overrides: bool,
+    kicad11: bool,
 }
 
 impl NetclassRules {
@@ -734,21 +754,24 @@ impl NetclassRules {
         let plain = |parent: &str| format!("netclass '{parent}'");
         if let Some(clearance) = nc.clearance.value {
             self.clearance.push(rule(plain(&nc.clearance.parent), exact.clone(), min(Clearance, clearance)));
-            self.clearances.insert(nc.name(), clearance);
+            self.clearances.insert(nc.name(), (clearance, exact.clone()));
         }
         if let Some(width) = nc.track_width.value {
             self.clearance.push(rule(plain(&nc.track_width.parent), exact.clone(), min_opt(TrackWidth, bds.track_min_width, width)));
         }
+        let kicad11 = self.kicad11;
+        let suffixed = |parent: &str, suffix: &str| if kicad11 { format!("netclass '{parent}' {suffix}") } else { format!("netclass '{parent}' ({suffix})") };
         if let Some(width) = nc.diff_pair_width.value {
             self.item_specific.push(rule(
-                format!("netclass '{}' (diff pair)", nc.diff_pair_width.parent),
+                suffixed(&nc.diff_pair_width.parent, "diff pair"),
                 format!("{exact} && A.inDiffPair('*')"),
                 min_opt(TrackWidth, bds.track_min_width, width),
             ));
         }
         if let Some(gap) = nc.diff_pair_gap.value {
-            let name = format!("netclass '{}' (diff pair)", nc.diff_pair_gap.parent);
-            self.item_specific.push(rule(name.clone(), exact.clone(), min_opt(DiffPairGap, bds.min_clearance, gap)));
+            let name = suffixed(&nc.diff_pair_gap.parent, "diff pair");
+            let gap_name = if kicad11 { plain(&nc.diff_pair_gap.parent) } else { name.clone() };
+            self.item_specific.push(rule(gap_name, exact.clone(), min_opt(DiffPairGap, bds.min_clearance, gap)));
             if gap < nc.clearance.value.unwrap_or(-1) {
                 self.item_specific.push(rule(name, format!("{exact} && AB.isCoupledDiffPair()"), min(Clearance, gap)));
                 self.diff_pair_clearance_overrides = true;
@@ -763,11 +786,12 @@ impl NetclassRules {
             self.item_specific.push(rule(plain(&nc.via_drill.parent), not_micro, min_opt(HoleSize, bds.min_through_drill, drill)));
         }
         if let Some(diameter) = nc.uvia_diameter.value {
-            self.item_specific.push(rule(format!("netclass '{}' (uvia)", nc.uvia_diameter.parent), micro.clone(), min(ViaDiameter, diameter)));
+            let constraint = if kicad11 { min_opt(ViaDiameter, bds.micro_vias_min_size, diameter) } else { min(ViaDiameter, diameter) };
+            self.item_specific.push(rule(suffixed(&nc.uvia_diameter.parent, "uvia"), micro.clone(), constraint));
         }
         if let Some(drill) = nc.uvia_drill.value {
             self.item_specific.push(rule(
-                format!("netclass '{}' (uvia)", nc.uvia_drill.parent),
+                suffixed(&nc.uvia_drill.parent, "uvia"),
                 micro,
                 min_opt(HoleSize, bds.micro_vias_min_drill, drill),
             ));

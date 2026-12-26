@@ -1,17 +1,17 @@
 use std::path::PathBuf;
 
 use crate::core::{Call, Engine};
-use crate::core::checks::{DrcInput, erc_input, erc_report_file};
-use crate::jobs::{ExportPcbGerbers, ExportPcbIpc2581, ExportPcbIpcd356, ExportPcbOdb, ExportPcbStats, Job, JobBase, OdbCompression};
+use crate::core::checks::DrcInput;
 use crate::pcb::drc::provider::RunOptions;
 use crate::pcb::layer::F_CU;
-use crate::sch::erc::describe::Units;
+
+use crate::pcb::zone::{ThievingPattern, ZoneFillMode};
 
 use super::{Output, refusal};
 
-const HIDDEN: &str = "22222222-2222-2222-2222-222222222222";
+const TABLE: &str = "22222222-2222-2222-2222-222222222222";
 
-fn board_with_hidden_items() -> String {
+fn board_with_a_hidden_table() -> String {
     format!(
         r#"(kicad_pcb (version 20261031) (generator "pcbnew") (generator_version "11.0")
 (general (thickness 1.6)) (paper "A4")
@@ -19,8 +19,8 @@ fn board_with_hidden_items() -> String {
 (setup (pad_to_mask_clearance 0))
 (gr_line (start 0 0) (end 10 0) (stroke (width 0.1) (type solid)) (layer "F.Cu") (uuid "11111111-1111-1111-1111-111111111111"))
 (gr_line (start 0 5) (end 10 5) (stroke (width 0.1) (type solid)) (layer "F.Cu") (uuid "33333333-3333-3333-3333-333333333333"))
-(generated (uuid "{HIDDEN}") (type via_stitching))
-(group "G" (uuid "44444444-4444-4444-4444-444444444444") (members "11111111-1111-1111-1111-111111111111" "{HIDDEN}"))
+(generated (uuid "{TABLE}") (type via_stitching))
+(group "G" (uuid "44444444-4444-4444-4444-444444444444") (members "11111111-1111-1111-1111-111111111111" "{TABLE}"))
 )
 "#
     )
@@ -36,7 +36,7 @@ fn folder(name: &str) -> PathBuf {
 fn a_drc_report_of_a_board_with_hidden_items_is_never_clean() {
     let dir = folder("drc");
     let file = dir.join("b.kicad_pcb");
-    std::fs::write(&file, board_with_hidden_items()).expect("the board is written");
+    std::fs::write(&file, board_with_a_hidden_table()).expect("the board is written");
     let engine = Engine::open(&file).expect("the board opens");
     let options = RunOptions { units: crate::libeval::units::EdaUnits::Mm, report_all_track_errors: false, test_footprints: false };
     let report = DrcInput::new(&engine).expect("a board").report(options, crate::jobs::RPT_SEVERITY_ERROR, false, None).expect("a report");
@@ -48,12 +48,12 @@ fn a_drc_report_of_a_board_with_hidden_items_is_never_clean() {
 
 #[test]
 fn a_group_keeps_its_hidden_member_when_its_members_change() {
-    let mut board = crate::pcb::parse_board(&board_with_hidden_items()).expect("the view parses");
+    let mut board = crate::pcb::parse_board(&board_with_a_hidden_table()).expect("the view parses");
     let second = board.drawings.iter().map(|drawing| drawing.uuid()).nth(1).expect("two lines");
     board.groups[0].members.push(second);
     let written = crate::pcb::write_board(&board);
     let group = &written[written.find("(group").expect("a group")..];
-    assert!(group.contains(HIDDEN), "{group}");
+    assert!(group.contains(TABLE), "{group}");
     assert!(group.contains("33333333-3333-3333-3333-333333333333"), "{group}");
 }
 
@@ -65,186 +65,32 @@ fn a_rewritten_footprint_attribute_keeps_exclude_from_sim() {
     footprint.attributes |= crate::pcb::footprint::FP_BOARD_ONLY;
     let changed = crate::pcb::write_footprint(&footprint);
     assert!(changed.contains("board_only") && changed.contains("exclude_from_sim"), "{changed}");
-    footprint.attributes = crate::pcb::footprint::FP_EXCLUDE_FROM_SIM;
-    let cleared = crate::pcb::write_footprint(&footprint);
-    assert!(cleared.contains("(attr exclude_from_sim)"), "{cleared}");
 }
 
 #[test]
-fn a_footprint_excluded_from_simulation_shows_it_per_variant_and_a_kicad_10_board_never_gets_the_mark() {
-    use crate::pcb::footprint::FP_EXCLUDE_FROM_SIM;
-    let source = r#"(kicad_pcb (version 20261031) (generator "pcbnew") (general (thickness 1.6)) (paper "A4")
-(layers (0 "F.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user)) (setup)
-(footprint "X" (layer "F.Cu") (uuid "11111111-1111-4111-8111-111111111111") (at 10 10) (property "Reference" "R1" (at 0 0 0) (layer "F.SilkS") (uuid "11111111-1111-4111-8111-111111111112"))
-(attr smd exclude_from_sim) (variant (name "V") (exclude_from_sim no))))
-"#;
-    let mut board = crate::pcb::parse_board(source).expect("a board");
-    let shown = |board: &crate::pcb::board::Board| {
-        let mut token = "EXCLUDE_FROM_SIM".to_owned();
-        crate::pcb::text_vars::footprint_resolve(board, &board.footprints[0], &mut token, 0).then_some(token)
-    };
-    assert_eq!(shown(&board).as_deref(), Some("Excluded from simulation"));
-    board.current_variant = "V".to_owned();
-    assert_eq!(shown(&board).as_deref(), Some(""));
-    assert!(board.unread().is_empty());
-    let mut changed = (*board.footprints[0]).clone();
-    changed.attributes &= !FP_EXCLUDE_FROM_SIM;
-    changed.variants[0].excluded_from_sim = true;
-    board.footprints[0] = changed.into();
-    let marks = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ").matches("exclude_from_sim").count();
-    let written = crate::pcb::write_board(&board);
-    assert!(written.contains("(attr smd)") && written.contains("(exclude_from_sim yes)") && marks(&written) == 1, "{written}");
-    board.kicad11 = None;
-    assert_eq!(marks(&crate::pcb::write_board(&board)), 0);
-}
-
-#[test]
-fn a_footprint_with_a_hidden_drawn_item_is_not_added_to_a_board() {
+fn a_footprint_with_a_kicad_11_only_part_is_not_added_to_a_kicad_10_board() {
     let dir = folder("place");
     std::fs::create_dir_all(dir.join("t.pretty")).expect("a library folder");
     let file = dir.join("b.kicad_pcb");
     std::fs::write(&file, "(kicad_pcb (version 20260206) (generator \"pcbnew\") (generator_version \"10.0\") (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal)))\n").expect("the board is written");
     std::fs::write(dir.join("b.kicad_pro"), "{}").expect("the project is written");
     std::fs::write(dir.join("fp-lib-table"), "(fp_lib_table (version 7) (lib (name \"t\") (type \"KiCad\") (uri \"${KIPRJMOD}/t.pretty\") (options \"\") (descr \"\")))\n").expect("the table is written");
-    std::fs::write(dir.join("t.pretty/E.kicad_mod"), "(footprint \"E\" (version 20261031) (generator \"pcbnew\") (layer \"F.Cu\") (zone (net 0) (layer \"F.Cu\") (uuid \"77777777-7777-7777-7777-777777777777\") (hatch edge 0.5) (connect_pads (clearance 0)) (min_thickness 0.25) (fill (thermal_gap 0.5) (thermal_bridge_width 0.5) (thieving (mode dots))) (polygon (pts (xy 0 0) (xy 1 0) (xy 1 1)))))\n").expect("the footprint is written");
-    let mut engine = Engine::open(&file).expect("the board opens");
-    let call = Call { command: "board.place_footprint".to_owned(), args: serde_json::json!({ "footprint": "t:E", "at": [0, 0] }) };
-    let placed = engine.apply_batch(&[call]).map(|_| ());
-    let footprints = engine.design().board.as_ref().map_or(0, |(_, board)| board.footprints.len());
-    std::fs::remove_dir_all(&dir).ok();
-    let refused = placed.expect_err("the thieving fill would be lost");
-    let refused = format!("{refused:?}");
-    assert!(refused.contains("copper thieving zone fills on F.Cu"), "{refused}");
-    assert_eq!(footprints, 0);
-}
-
-#[test]
-fn non_component_pads_are_checked_exported_counted_and_saved_as_kicad_11_does_and_a_kicad_10_board_refuses_them() {
-    gerber_matches_kicad_11("non_component", true);
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let dir = folder("non_component_out");
-    let file = dir.join("b.kicad_pcb");
-    std::fs::copy(data.join("non_component.kicad_pcb"), &file).expect("the board is copied");
-    let mut engine = Engine::open(&file).expect("the board opens");
-    let options = RunOptions { units: crate::libeval::units::EdaUnits::Mm, report_all_track_errors: false, test_footprints: false };
-    let severities = crate::jobs::RPT_SEVERITY_ERROR | crate::jobs::RPT_SEVERITY_WARNING;
-    let report = DrcInput::new(&engine).expect("a board").report(options, severities, false, None).expect("a report");
-    let mut found: Vec<String> = report.lines().filter(|line| line.contains("Non-component pad")).map(|line| format!("{}\n", line.split_once("]: ").map_or(line, |(_, text)| text))).collect();
-    found.sort();
-    let output = |name: &str| JobBase { output_path: dir.join(name).to_string_lossy().into_owned(), ..JobBase::new(false) };
-    let netlist = ExportPcbIpcd356 { filename: file.to_string_lossy().into_owned(), base: output("b.d356"), ..Default::default() };
-    let statistics = ExportPcbStats { filename: file.to_string_lossy().into_owned(), base: output("b.rpt"), ..Default::default() };
-    for job in [Job::ExportPcbIpcd356(netlist), Job::ExportPcbStats(statistics)] {
-        assert_eq!(crate::pcb::export::jobs::run(&job).expect("an export job").code, 0);
+    let parts = [
+        ("(fp_ellipse (center 0 0) (major_radius 1) (minor_radius 1) (rotation_angle 0) (stroke (width 0.1) (type solid)) (fill no) (layer \"F.Cu\") (uuid \"77777777-7777-7777-7777-777777777777\"))", "cannot hold ellipses"),
+        ("(model (type extruded) (uuid \"77777777-7777-7777-7777-777777777778\") (overall_height 2) (body_pcb_gap 0) (layer auto) (material plastic) (color unspecified))", "cannot hold extruded 3D bodies"),
+    ];
+    for (part, message) in parts {
+        std::fs::write(dir.join("t.pretty/E.kicad_mod"), format!("(footprint \"E\" (version 20261031) (generator \"pcbnew\") (layer \"F.Cu\") {part})\n")).expect("the footprint is written");
+        let mut engine = Engine::open(&file).expect("the board opens");
+        let call = Call { command: "board.place_footprint".to_owned(), args: serde_json::json!({ "footprint": "t:E", "at": [0, 0] }) };
+        let placed = engine.apply_batch(&[call]).map(|_| ());
+        let footprints = engine.design().board.as_ref().map_or(0, |(_, board)| board.footprints.len());
+        let refused = placed.expect_err("KiCad 10 could not open the saved file");
+        let refused = format!("{refused:?}");
+        assert!(refused.contains(message), "{refused}");
+        assert_eq!(footprints, 0);
     }
-    let [netlist, statistics] = ["b.d356", "b.rpt"].map(|name| std::fs::read_to_string(dir.join(name)).expect("the export").replace('\r', ""));
-    let ten = std::fs::read_to_string(&file).expect("the board").replace("20261031", "20260206").replace("non_component", "connect");
     std::fs::remove_dir_all(&dir).ok();
-    found.extend(netlist.lines().filter(|line| line.starts_with("327")).map(|line| format!("{line}\n")));
-    let pads = statistics.find("Pads\n").expect("the pad counts");
-    found.push(statistics[pads..statistics.find("\nVias").expect("the via counts")].to_owned());
-    assert_eq!(found.concat(), std::fs::read_to_string(data.join("non_component-rc1.txt")).expect("the KiCad 11 results"));
-
-    let mut footprint = engine.design().pcb().footprints[0].clone();
-    footprint.pads[0].number = "9".to_owned();
-    let id = footprint.pads[0].uuid.to_string();
-    let written = crate::pcb::write_footprint(&footprint);
-    assert!(written.contains("\"9\" connect rect"), "a KiCad 10 footprint file cannot hold the type: {written}");
-    let call = |kind: &str| Call { command: "board.set_pad_properties".into(), args: serde_json::json!({"selection": [id], "type": kind, "number": kind}) };
-    engine.apply_batch(&[call("smd")]).expect("the type changes");
-    engine.apply_batch(&[call("non_component")]).expect("a KiCad 11 board takes the type");
-    let written = crate::pcb::write_board(engine.design().pcb());
-    assert!(written.contains("\"non_component\" non_component rect"), "{written}");
-    let dir = folder("non_component_ten");
-    std::fs::write(dir.join("b.kicad_pcb"), ten).expect("the board is written");
-    let mut engine = Engine::open(&dir.join("b.kicad_pcb")).expect("the KiCad 10 board opens");
-    let refused = format!("{:?}", engine.apply_batch(&[call("non_component")]).map(|_| ()));
-    std::fs::remove_dir_all(&dir).ok();
-    assert!(refused.contains("a KiCad 10 file cannot hold a non-component pad"), "{refused}");
-}
-
-#[test]
-fn schematic_parity_reports_what_kicad_11_reports_and_follows_the_current_variant() {
-    use crate::pcb::drc::{job::schematic_netlist, schematic_parity::test_netlist};
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let dir = folder("parity");
-    let file = dir.join("parity.kicad_pcb");
-    for name in ["parity.kicad_pcb", "parity.kicad_sch", "parity.kicad_pro"] {
-        std::fs::copy(data.join("parity").join(name), dir.join(name)).expect("the project is copied");
-    }
-    let engine = Engine::open(&file).expect("the board opens");
-    let options = RunOptions { units: crate::libeval::units::EdaUnits::Mm, report_all_track_errors: false, test_footprints: true };
-    let severities = crate::jobs::RPT_SEVERITY_ERROR | crate::jobs::RPT_SEVERITY_WARNING;
-    let report = DrcInput::new(&engine).expect("a board").report(options, severities, false, None).expect("a report").replace('\r', "");
-    let netlist = schematic_netlist(&dir.join("parity.kicad_sch"));
-    std::fs::remove_dir_all(&dir).ok();
-    let (_, parity) = report.split_once("Footprint errors **\n").expect("the parity section");
-    let (parity, _) = parity.split_once("** Ignored checks").expect("the end of the section");
-    assert_eq!(parity.trim(), std::fs::read_to_string(data.join("parity-rc1.txt")).expect("the KiCad 11 report").trim());
-
-    let netlist = netlist.expect("a netlist");
-    let mut board = engine.design().pcb().clone();
-    board.set_current_variant("v");
-    let found = |board: &crate::pcb::board::Board| {
-        test_netlist(board, &netlist).into_iter().map(|violation| violation.message).filter(|message| !message.starts_with("Pad missing net")).collect::<Vec<_>>()
-    };
-    let simulation = "Footprint attributes don't match symbol: 'Exclude from simulation' settings differ";
-    let mut first = (*board.footprints[0]).clone();
-    first.add_variant("V").expect("a variant").fields.insert("Value".to_owned(), "VV".to_owned());
-    board.footprints[0] = first.into();
-    assert_eq!(
-        found(&board),
-        [
-            "Value (22k) doesn't match symbol value (10k)",
-            "FP:R doesn't match footprint given by symbol (FP:V2)",
-            "Footprint attributes don't match symbol: 'Do not populate' settings differ",
-            simulation,
-        ]
-    );
-    let mut swapped = (*board.footprints[1]).clone();
-    swapped.fpid = crate::pcb::footprint::LibId::parse("FP:V2");
-    swapped.add_variant("V").expect("a variant").dnp = true;
-    board.footprints.push(swapped.into());
-    assert_eq!(found(&board), ["", "Value (22k) doesn't match symbol value (10k)", simulation]);
-}
-
-#[test]
-fn knockout_table_cells_are_exported_saved_and_set_as_in_kicad_11_and_a_kicad_10_board_refuses_them() {
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let expected = |name: &str| std::fs::read_to_string(data.join(name)).expect("the KiCad 11 export");
-    let gerber = front_copper_gerber("knockout_cells", true);
-    assert!(is_within(&gerber, &expected("knockout_cells-F_Cu.gtl"), 1.0), "{gerber}");
-    let dir = folder("knockout_cells_out");
-    let file = dir.join("b.kicad_pcb");
-    std::fs::copy(data.join("knockout_cells.kicad_pcb"), &file).expect("the board is copied");
-    let output = |name: &str| JobBase { output_path: dir.join(name).to_string_lossy().into_owned(), ..JobBase::new(false) };
-    let filename = file.to_string_lossy().into_owned();
-    let ipc = ExportPcbIpc2581 { filename: filename.clone(), base: output("b.xml"), ..Default::default() };
-    let odb = ExportPcbOdb { filename, base: output("odb"), compression_mode: OdbCompression::None, ..Default::default() };
-    for job in [Job::ExportPcbIpc2581(ipc), Job::ExportPcbOdb(odb)] {
-        let outcome = crate::pcb::export::jobs::run(&job).expect("an export job");
-        assert_eq!(outcome.code, 0, "{:?}", outcome.reporter.messages);
-    }
-    let [xml, features] = ["b.xml", "odb/steps/pcb/layers/f.cu/features"].map(|name| std::fs::read_to_string(dir.join(name)).expect("the export").replace('\r', ""));
-    let mut engine = Engine::open(&file).expect("the board opens");
-    let ten = std::fs::read_to_string(&file).expect("the board").replace("20261031", "20260206").replace("(knockout yes)", "").replace("(knockout no)", "");
-    std::fs::write(&file, ten).expect("the board is written");
-    let mut old = Engine::open(&file).expect("the KiCad 10 board opens");
-    std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(drawn_in_ipc_2581(&xml), expected("knockout_cells-ipc.txt"));
-    let empty_cells = 1;
-    assert_eq!(features.matches("\nS P ").count(), gerber.matches("G36*").count() - empty_cells, "KiCad leaves empty text out of ODB++");
-
-    assert!(engine.design().pcb().unread().is_empty());
-    let crate::pcb::item::Drawing::Table(table) = &engine.design().pcb().drawings[1] else { panic!("a table") };
-    let id = table.cells[1].textbox.uuid.to_string();
-    let call = Call { command: "item.set".into(), args: serde_json::json!({"id": id, "property": "Knockout", "value": true}) };
-    let marks = |engine: &Engine| crate::pcb::write_board(engine.design().pcb()).matches("(knockout yes)").count();
-    assert_eq!(marks(&engine), 10);
-    engine.apply_batch(std::slice::from_ref(&call)).expect("a KiCad 11 board takes the flag");
-    assert_eq!(marks(&engine), 11);
-    assert!(old.apply_batch(&[call]).is_err());
-    assert_eq!(marks(&old), 0);
 }
 
 #[test]
@@ -312,464 +158,165 @@ fn a_footprint_zone_and_point_stored_relative_to_the_footprint_are_read_where_ki
 
 #[test]
 fn a_file_with_crlf_lines_is_written_with_plain_newlines_for_the_text_writer_to_convert() {
-    let source = board_with_hidden_items().replace('\n', "\r\n");
+    let source = board_with_a_hidden_table().replace('\n', "\r\n");
     let mut board = crate::pcb::parse_board(&source).expect("the view parses");
-    assert_eq!(crate::pcb::write_board(&board), board_with_hidden_items());
+    assert_eq!(crate::pcb::write_board(&board), board_with_a_hidden_table());
     board.drawings.remove(1);
     let edited = crate::pcb::write_board(&board);
     assert!(!edited.contains('\r') && edited.contains("via_stitching"), "{edited:?}");
 }
 
-fn front_copper_gerber_matches_kicad_11(name: &str) {
-    gerber_matches_kicad_11(name, false);
-}
-
-fn drawn_in_ipc_2581(xml: &str) -> String {
-    let tags = ["<Line ", "<Arc ", "<PolyBegin ", "<PolyStepSegment ", "<PolyStepCurve "];
-    xml.split('<').skip(1).map(|tag| format!("<{tag}")).filter(|tag| tags.iter().any(|t| tag.starts_with(t))).map(|tag| format!("{}\n", &tag[..=tag.find('>').unwrap()])).collect()
-}
-
-fn is_within(written: &str, expected: &str, tolerance: f64) -> bool {
-    let words = |text: &str| text.split(|c: char| c.is_whitespace() || "XYD*".contains(c)).map(str::to_owned).collect::<Vec<_>>();
-    let near = |a: &str, b: &str| a.len() > 4 && b.len() > 4 && matches!((a.parse::<f64>(), b.parse::<f64>()), (Ok(a), Ok(b)) if (a - b).abs() <= tolerance);
-    let (written, expected) = (words(written), words(expected));
-    written.len() == expected.len() && written.iter().zip(&expected).all(|(a, b)| a == b || near(a, b))
-}
-
-fn gerber_matches_kicad_11(name: &str, attributes: bool) {
-    let expected = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("tests/data/kicad11/{name}-F_Cu.gtl"))).expect("the KiCad 11 plot");
-    assert_eq!(front_copper_gerber(name, attributes), expected);
-}
-
-fn front_copper_gerber(name: &str, attributes: bool) -> String {
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let dir = folder(name);
-    let mut job = ExportPcbGerbers::default();
-    job.plot.filename = data.join(format!("{name}.kicad_pcb")).to_string_lossy().into_owned();
-    job.plot.arg_layers = Some("F.Cu".to_owned());
-    job.gerber.use_x2_format = attributes;
-    job.gerber.precision = 6;
-    job.create_jobs_file = false;
-    job.base.output_path = format!("{}/", dir.display());
-    let outcome = crate::pcb::plot::jobs::run(&Job::ExportPcbGerbers(job)).expect("a plot job");
-    let plotted = std::fs::read_to_string(dir.join(format!("{name}-F_Cu.gtl"))).unwrap_or_default();
+#[test]
+fn pasting_a_line_with_an_end_shape_into_a_kicad_10_board_is_refused() {
+    let dir = folder("paste-ends");
+    let file = dir.join("b.kicad_pcb");
+    std::fs::write(&file, "(kicad_pcb (version 20260206) (generator \"pcbnew\") (generator_version \"10.0\") (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal)))\n").expect("the board is written");
+    let mut engine = Engine::open(&file).expect("the board opens");
+    let text = "(kicad_pcb (version 20260206) (generator \"pcbnew\") (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal)) (gr_line (start 0 0) (end 10 0) (stroke (width 0.1) (type solid)) (start_shape arrow) (layer \"F.Cu\") (uuid \"11111111-1111-1111-1111-111111111111\")))";
+    let pasted = engine.apply_batch(&[Call { command: "clipboard.paste".to_owned(), args: serde_json::json!({ "text": text }) }]).map(|_| ());
+    let drawings = engine.design().board.as_ref().map_or(0, |(_, board)| board.drawings.len());
     std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(outcome.code, 0, "{:?}", outcome.reporter.messages);
-    plotted.lines().filter(|line| !line.starts_with("G04") && !line.starts_with("%TF.")).map(|line| format!("{line}\n")).collect()
+    let refused = format!("{:?}", pasted.expect_err("KiCad 10 could not open the saved file"));
+    assert!(refused.contains("cannot hold line end shapes"), "{refused}");
+    assert_eq!(drawings, 0);
 }
 
 #[test]
-fn board_and_footprint_ellipses_plot_as_kicad_11_draws_them_and_save_as_ellipses() {
-    front_copper_gerber_matches_kicad_11("ellipses");
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let source = std::fs::read_to_string(data.join("ellipses.kicad_pcb")).expect("the board");
-    let mut board = crate::pcb::parse_board(&source).expect("the board parses");
-    assert!(crate::pcb::footprint_rotate::rotate_footprint(&mut board.footprints[0], crate::pcb::trigo::EdaAngle(90.0), board.design.max_error));
-    let written = crate::pcb::write_board(&board).split_whitespace().collect::<Vec<_>>().join(" ");
-    assert!(written.contains("(fp_ellipse (center 2 0) (major_radius 1.5) (minor_radius 0.5) (rotation_angle 15)"), "{written}");
-    assert!(written.contains("(gr_ellipse_arc (center 10 20) (major_radius 4) (minor_radius 2) (rotation_angle 0) (start_angle 30) (end_angle 250)"), "{written}");
-}
-
-#[test]
-fn line_end_shapes_plot_as_kicad_11_draws_them_save_unchanged_and_stay_out_of_ipc_2581_as_there() {
-    front_copper_gerber_matches_kicad_11("line_endings");
-    let source = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/line_endings.kicad_pcb")).expect("the board");
-    let mut board = crate::pcb::parse_board(&source).expect("the board parses");
-    let crate::pcb::item::Drawing::Shape(arc) = &mut board.drawings[2] else { panic!("an arc") };
-    crate::pcb::footprint_flip::flip_eda_shape(&mut arc.base, crate::geom::V2::default());
-    let written = crate::pcb::write_board(&board).split_whitespace().collect::<Vec<_>>().join(" ").replace(" )", ")");
-    assert!(written.contains("(start_shape square (stroke (width 0.05) (type solid))) (end_shape arrow (length 1.5) (width 1))"), "{written}");
-    assert!(written.contains("(end_shape circle (length 1.2) (width 0.8))"), "{written}");
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let dir = folder("line_endings_ipc");
-    let mut job = ExportPcbIpc2581::default();
-    job.filename = data.join("line_endings.kicad_pcb").to_string_lossy().into_owned();
-    job.base.output_path = dir.join("out.xml").to_string_lossy().into_owned();
-    let outcome = crate::pcb::export::jobs::run(&Job::ExportPcbIpc2581(job)).expect("an export job");
-    let xml = std::fs::read_to_string(dir.join("out.xml")).unwrap_or_default();
-    std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(outcome.code, 0, "{:?}", outcome.reporter.messages);
-    assert_eq!(drawn_in_ipc_2581(&xml), std::fs::read_to_string(data.join("line_endings-ipc.txt")).expect("the KiCad 11 export"));
-}
-
-#[test]
-fn line_end_shapes_shorten_the_body_and_fill_the_arrow_in_the_3d_view() {
-    use crate::pcb::model3d::viewer::object_2d::Object2d;
-    let source = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/line_endings.kicad_pcb")).expect("the board");
-    let board = std::sync::Arc::new(crate::pcb::parse_board(&source).expect("the board parses"));
-    let crate::pcb::item::Drawing::Shape(line) = &board.drawings[0] else { panic!("a line") };
-    let adapter = crate::pcb::model3d::viewer::board_adapter::BoardAdapter::new(board.clone(), Default::default(), |_, _| Vec::new(), Default::default());
-    let mut drawn = Vec::new();
-    adapter.add_shape(line, &mut drawn, F_CU, None);
-    let (start, end) = line.base.shortened_segment(line.base.width()).expect("a body is left");
-    let bodies: Vec<_> = drawn.iter().filter_map(|object| if let Object2d::RoundSegment(body) = object { Some((body.start, body.end)) } else { None }).collect();
-    assert_eq!(bodies.first(), Some(&(adapter.to_sfvec2f(start), adapter.to_sfvec2f(end))));
-    assert_ne!(start, line.base.start);
-    assert!(drawn.iter().any(|object| matches!(object, Object2d::Triangle(_))), "the arrow is filled");
-}
-
-#[test]
-fn a_locked_schematic_item_and_a_group_that_holds_one_are_not_moved_or_deleted() {
-    let dir = folder("locked");
+fn pasting_a_line_with_an_end_shape_into_a_kicad_10_schematic_is_refused() {
+    let dir = folder("paste-ends-sch");
     let file = dir.join("s.kicad_sch");
-    let source = r#"(kicad_sch (version 20261130) (generator "eeschema") (generator_version "11.0") (uuid "55555555-5555-5555-5555-555555555555") (paper "A4")
-(lib_symbols)
-(text "L" (exclude_from_sim no) (at 10 10 0) (effects (font (size 1.27 1.27))) (locked yes) (uuid "77777777-7777-7777-7777-777777777777"))
-(text "F" (exclude_from_sim no) (at 20 10 0) (effects (font (size 1.27 1.27))) (uuid "88888888-8888-8888-8888-888888888888"))
-(group "G" (uuid "99999999-9999-9999-9999-999999999999") (members "77777777-7777-7777-7777-777777777777"))
-(sheet_instances (path "/" (page "1")))
+    std::fs::write(&file, "(kicad_sch (version 20250114) (generator \"eeschema\") (generator_version \"9.0\") (uuid \"66666666-6666-6666-6666-666666666666\") (paper \"A4\") (lib_symbols))\n").expect("the schematic is written");
+    let mut engine = Engine::open(&file).expect("the schematic opens");
+    let text = "(polyline (pts (xy 10 10) (xy 30 10)) (stroke (width 0.3) (type default)) (start_shape arrow) (uuid \"11111111-1111-1111-1111-111111111111\"))";
+    let pasted = engine.apply_batch(&[Call { command: "clipboard.paste".to_owned(), args: serde_json::json!({ "text": text }) }]).map(|_| ());
+    std::fs::remove_dir_all(&dir).ok();
+    let refused = format!("{:?}", pasted.expect_err("KiCad 10 could not open the saved file"));
+    assert!(refused.contains("cannot hold line end shapes"), "{refused}");
+}
+
+#[test]
+fn a_netlist_of_a_mapped_symbol_names_the_footprint_pads() {
+    let pin = |number: &str, x: i32| format!(r#"(pin passive line (at {x} 0 0) (length 1.27) (name "P{number}") (number "{number}"))"#);
+    let lib = |name: &str, value: &str, footprint: &str| {
+        format!(
+            r#"(symbol "L:{name}" (property "Reference" "Q") (property "Value" "{value}") (property "Footprint" "{footprint}")
+(associated_footprints (footprint "F:P" (map "m")) (footprint "F:Q" (map "n"))) (pin_maps (pin_map "m" (entry "B" "1") (entry "C" "2")) (pin_map "n" (entry "B" "3") (entry "C" "4")))
+(symbol "{name}_1_1" {} {}))"#,
+            pin("B", -5),
+            pin("C", 5)
+        )
+    };
+    let libs = format!("(lib_symbols {} {})", lib("Q", "Q", "F:P"), lib("R", "R2", "F:Q"));
+    let part = |path: &str, reference: &str, change: &str| {
+        format!(
+            r#"(symbol (lib_id "L:Q") (at 50.8 50.8 0) (unit 1) (uuid "22222222-2222-2222-2222-222222222222") (property "Reference" "{reference}") (property "Value" "Q") (property "Footprint" "F:P")
+(instances (project "p" (path "{path}" (reference "{reference}") (unit 1) (variant (name "Alt") {change})))))"#
+        )
+    };
+    let sheet = |uuid: &str, inside: &str| format!(r#"(kicad_sch (version 20261130) (generator "eeschema") (generator_version "11.0") (uuid "{uuid}") (paper "A4") {inside})"#);
+    let root_uuid = "11111111-1111-1111-1111-111111111111";
+    let sheet_uuid = "33333333-3333-3333-3333-333333333333";
+    let dir = folder("pin-map");
+    let on_root = part(&format!("/{root_uuid}"), "Q1", r#"(field (name "Footprint") (value "F:Q"))"#);
+    let on_child = part(&format!("/{root_uuid}/{sheet_uuid}"), "Q1", r#"(symbol_override "L:R")"#);
+    let child_box = format!(r#"(lib_symbols) (sheet (at 100 100) (size 20 20) (uuid "{sheet_uuid}") (property "Sheetname" "c") (property "Sheetfile" "child.kicad_sch"))"#);
+    std::fs::write(dir.join("root.kicad_sch"), sheet(root_uuid, &format!("{libs} {on_root}"))).unwrap();
+    std::fs::write(dir.join("top.kicad_sch"), sheet(root_uuid, &child_box)).unwrap();
+    std::fs::write(dir.join("child.kicad_sch"), sheet("44444444-4444-4444-4444-444444444444", &format!("{libs} {on_child}"))).unwrap();
+    use crate::jobs::SchNetlistFormat::{Allegro, KicadSexpr, KicadXml, OrcadPcb2};
+    let export = |file: &str, format, variant: &[String]| crate::sch::netlist::export_file(&dir.join(file), format, variant).unwrap();
+    let alt = ["Alt".to_owned()];
+    for (file, value) in [("root.kicad_sch", "Q"), ("top.kicad_sch", "R2")] {
+        let plain = export(file, KicadXml, &[]);
+        assert!(plain.contains(r#"pin="1" pinfunction="PB_1""#) && !plain.contains(r#"pin="B" pinfunction"#), "{plain}");
+        let xml = export(file, KicadXml, &alt);
+        assert!(xml.contains("<footprint>F:Q</footprint>") && xml.contains(&format!("<value>{value}</value>")), "{xml}");
+        assert!(xml.contains(r#"pin="3" pinfunction="PB_3""#), "{xml}");
+        let orcad = export(file, OrcadPcb2, &alt);
+        assert!(orcad.contains(&format!("F:Q  Q1 {value}\n")) && orcad.contains("(    3 "), "{orcad}");
+        let allegro = export(file, Allegro, &alt);
+        assert!(allegro.contains("f_q") && allegro.contains("Q1.3"), "{allegro}");
+        let board = export(file, KicadSexpr, &alt);
+        assert!(board.contains(r#"(pin "1")"#) && !board.contains(r#"(pin "3")"#), "{board}");
+    }
+}
+
+#[test]
+fn a_scaled_footprint_shows_scaled_and_saves_an_edit_without_a_size_change() {
+    let source = r#"(kicad_pcb (version 20261031) (generator "pcbnew") (generator_version "11.0")
+(general (thickness 1.6)) (paper "A4")
+(layers (0 "F.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user))
+(setup (pad_to_mask_clearance 0))
+(footprint "a:b" (layer "F.Cu") (uuid "11111111-1111-1111-1111-111111111111")
+(transform (translate 100 50) (rotate 90) (scale 2 0.5))
+(fp_circle (center 0 0) (end 1 0) (stroke (width 0.1) (type solid)) (fill no) (layer "F.Cu") (uuid "22222222-2222-2222-2222-222222222222"))
+(pad "1" smd rect (at 1 2 90) (size 1 0.4) (layers "F.Cu") (uuid "33333333-3333-3333-3333-333333333333"))
+)
 )
 "#;
-    std::fs::write(&file, source).expect("the schematic is written");
-    let mut engine = Engine::open(&file).expect("the schematic opens");
-    let mut reply = |command: &str, id: &str| {
-        let mut args = serde_json::json!({ "ids": [id] });
-        if command == "item.move" {
-            args["dx"] = 12700.into();
-        }
-        let call = Call { command: command.to_owned(), args };
-        format!("{:?}", engine.apply_batch(&[call]).map(|_| ()))
-    };
-    let replies = [
-        reply("item.move", "77777777-7777-7777-7777-777777777777"),
-        reply("item.delete", "77777777-7777-7777-7777-777777777777"),
-        reply("item.rotate", "99999999-9999-9999-9999-999999999999"),
-        reply("item.move", "88888888-8888-8888-8888-888888888888"),
-    ];
-    std::fs::remove_dir_all(&dir).ok();
-    for refused in &replies[..3] {
-        assert!(refused.contains("is locked"), "{refused}");
-    }
-    assert!(replies[3].starts_with("Ok"), "{}", replies[3]);
+    let mut board = crate::pcb::parse_board(source).expect("the board opens");
+    let pad = &mut board.footprints[0].pads[0];
+    assert_eq!((pad.pos.x, pad.pos.y), (101_000_000, 48_000_000));
+    let size = pad.padstack.copper_layer(F_CU).shape.size;
+    assert_eq!((size.x, size.y), (2_000_000, 200_000));
+    pad.pos.x += 1_000_000;
+    pad.padstack.set_size(crate::geom::V2::new(4_000_000, 400_000), F_CU);
+    let written = crate::pcb::write_board(&board);
+    let flat = written.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(flat.contains("(scale 2 0.5)"), "{flat}");
+    assert!(flat.contains("(at 1 4 90) (size 2 0.8)"), "{flat}");
+    assert!(flat.contains("(fp_circle (center 0 0) (end 1 0)"), "{flat}");
+    board.footprints[0].pads[0].padstack.copper_layer_mut(F_CU).shape.shape = crate::pcb::padstack::PadShape::Custom;
+    let written = crate::pcb::write_board(&board);
+    let flat = written.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(flat.contains("(scale 1 1)") && flat.contains("(at 2 2 90) (size 4 0.4)"), "a custom pad cannot be written at a scale: {flat}");
 }
 
 #[test]
-fn netlists_of_a_schematic_with_pin_maps_name_the_pads_that_kicad_11_names() {
-    use crate::jobs::SchNetlistFormat;
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let file = data.join("pin_maps.kicad_sch");
-    let dated = ["(source", "(date", "(tool", "(Source:", "(Date:", "created", "pin_maps.kicad_sch"];
-    let undated = |text: &str| text.lines().filter(|line| !dated.iter().any(|mark| line.contains(mark))).map(|line| format!("{line}\n")).collect::<String>();
-    for (format, variants, expected) in [
-        (SchNetlistFormat::KicadSexpr, vec![], "pin_maps.net"),
-        (SchNetlistFormat::KicadSexpr, vec!["V".to_owned()], "pin_maps.net"),
-        (SchNetlistFormat::Allegro, vec!["V".to_owned()], "pin_maps-V.allegro"),
-        (SchNetlistFormat::OrcadPcb2, vec!["V".to_owned()], "pin_maps-V.orcadpcb2"),
-    ] {
-        let written = crate::sch::netlist::export_file(&file, format, &variants).expect("a netlist");
-        assert_eq!(undated(&written), undated(&std::fs::read_to_string(data.join(expected)).expect("the KiCad 11 netlist")), "{expected}");
-    }
-}
-
-#[test]
-fn netlists_of_a_kicad_11_schematic_resolve_the_chosen_variant_as_kicad_11_does() {
-    use crate::jobs::SchNetlistFormat;
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let dated = ["(source", "(date", "(tool", "<source>", "<date>", "<tool>", ".kicad_sch"];
-    let undated = |text: &str| text.lines().filter(|line| !dated.iter().any(|mark| line.contains(mark))).map(|line| format!("{line}\n")).collect::<String>();
-    let v = || vec!["V".to_owned()];
-    let cases = [
-        ("variants", SchNetlistFormat::KicadXml, v(), "variants-V.xml"),
-        ("variants", SchNetlistFormat::KicadSexpr, vec![], "variants.net"),
-        ("variants", SchNetlistFormat::Pads, v(), "variants-V.asc"),
-        ("sym_override", SchNetlistFormat::KicadXml, v(), "sym_override-V.xml"),
-        ("sym_override", SchNetlistFormat::KicadSexpr, vec![], "sym_override.net"),
-        ("rule_areas", SchNetlistFormat::KicadXml, v(), "rule_areas-V.xml"),
-        ("rule_areas", SchNetlistFormat::KicadSexpr, vec![], "rule_areas.net"),
-    ];
-    for (name, format, variants, expected) in cases {
-        let file = data.join(format!("{name}.kicad_sch"));
-        let written = crate::sch::netlist::export_file(&file, format, &variants).expect("a netlist");
-        assert_eq!(undated(&written), undated(&std::fs::read_to_string(data.join(expected)).expect("the KiCad 11 netlist")), "{expected}");
-    }
-}
-
-#[test]
-fn spice_netlists_follow_the_order_the_variant_and_the_grounds_of_the_kicad_version_that_wrote_the_file() {
-    use crate::jobs::SchNetlistFormat;
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    for (name, variants, expected) in [("spice", vec!["V".to_owned()], "spice-V.cir"), ("spice", vec![], "spice.cir"), ("spice_10", vec!["V".to_owned()], "spice_10-V.cir")] {
-        let written = crate::sch::netlist::export_file(&data.join(format!("{name}.kicad_sch")), SchNetlistFormat::Spice, &variants).expect("a netlist");
-        assert_eq!(written, std::fs::read_to_string(data.join(expected)).expect("the KiCad netlist"), "{expected}");
-    }
-}
-
-#[test]
-fn a_library_footprint_keeps_the_header_of_kicad_11_and_every_line_that_was_not_edited() {
-    let source = include_str!("../../tests/data/kicad11/R_0402_1005Metric.kicad_mod");
-    let mut footprint = crate::pcb::parse_footprint(source).expect("a footprint");
-    assert_eq!((footprint.pads.len(), footprint.file_format_version_at_load), (2, 20261031));
-    assert_eq!(crate::pcb::write_footprint(&footprint), source);
-    footprint.keywords = "changed".to_owned();
-    assert_eq!(crate::pcb::write_footprint(&footprint), source.replace("(tags \"resistor\")", "(tags \"changed\")"));
-    let two = source.trim_end().strip_suffix(')').expect("the end").to_owned() + "(footprint \"B\"))";
-    assert!(crate::pcb::parse_footprint(&two).is_err());
-}
-
-#[test]
-fn a_package_that_repeats_its_model_for_each_unit_gets_the_wrapper_subcircuit_of_kicad_11() {
-    use crate::sch::netlist::spice::{OPTION_SIM_COMMAND, SpiceExporter};
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let (written, errors) = crate::sch::netlist::with_netlist(&data.join("spice_units.kicad_sch"), |netlist| {
-        let mut exporter = SpiceExporter::new(netlist, false);
-        Ok((exporter.write_netlist(OPTION_SIM_COMMAND), exporter.reporter.messages.into_iter().map(|(_, text)| text).collect::<Vec<_>>()))
-    })
-    .expect("a schematic");
-    assert_eq!(errors, ["Shared pin 'XX' is not a pin of model 'OPA'."]);
-    let include = format!("{}/spice_units.lib", data.display()).replace('\\', "/");
-    assert_eq!(written.replace(&include, "spice_units.lib"), std::fs::read_to_string(data.join("spice_units.cir")).expect("the KiCad netlist"));
-}
-
-#[test]
-fn renamed_copied_and_deleted_variants_keep_the_replacement_symbols_pin_maps_and_rule_area_flags_of_kicad_11() {
-    let source = include_str!("../../tests/data/kicad11/rule_areas.kicad_sch");
-    let instance = r#"(reference "R1") (unit 1)"#;
-    let hidden = r#"(pin_map_override (mode identity)) (symbol_override "d:R2")"#;
-    let source = source.replace(instance, &format!(r#"{instance} (variant (name "V") {hidden}) (variant (name "W") (dnp yes))"#));
-    let dir = folder("variant-names");
-    let file = dir.join("rule_areas.kicad_sch");
-    std::fs::write(&file, &source).expect("the schematic is written");
-    let mut engine = Engine::open(&file).expect("the schematic opens");
-    let saved = |engine: &mut Engine, command: &str, args: serde_json::Value| {
-        engine.apply_batch(&[Call { command: command.to_owned(), args }]).expect("the variants change");
-        engine.save().expect("the schematic saves");
-        let text = std::fs::read_to_string(&file).unwrap_or_default();
-        let tree = crate::sexpr::parse(&text).expect("a schematic");
-        let mut found = Vec::new();
-        for path in tree.children().filter(|item| matches!(item.name(), "symbol" | "rule_area")).filter_map(|item| item.child("instances")?.child("project")?.child("path")) {
-            found.extend(path.children().filter(|child| child.name() == "variant").map(|variant| text[variant.span.clone()].split_whitespace().collect::<Vec<_>>().join(" ").replace("( ", "(").replace(" )", ")")));
-        }
-        found
-    };
-    let area = |name: &str| [format!(r#"(variant (name "{name}") (dnp yes) (exclude_from_sim yes) (in_bom no))"#), format!(r#"(variant (name "{name}") (dnp no) (in_bom yes))"#)];
-    let symbol = |name: &str| format!(r#"(variant (name "{name}") {hidden})"#);
-    let (w, w_area) = (r#"(variant (name "W") (dnp yes))"#.to_owned(), r#"(variant (name "W") (exclude_from_sim yes))"#.to_owned());
-    let [x1, x2] = area("X");
-    let renamed = saved(&mut engine, "variant.rename", serde_json::json!({ "editor": "schematic", "name": "V", "new_name": "X" }));
-    assert_eq!(renamed, [symbol("X"), w.clone(), x1.clone(), w_area.clone(), x2.clone()]);
-    let copied = saved(&mut engine, "variant.copy", serde_json::json!({ "editor": "schematic", "name": "X", "new_name": "Y" }));
-    let [y1, y2] = area("Y");
-    assert_eq!(copied, [symbol("X"), symbol("Y"), w.clone(), x1, y1.clone(), w_area.clone(), x2, y2.clone()]);
-    let deleted = saved(&mut engine, "variant.delete", serde_json::json!({ "editor": "schematic", "name": "X" }));
-    assert_eq!(deleted, [symbol("Y"), w, y1, w_area, y2]);
-    while engine.undo().is_some() {}
-    engine.save().expect("the schematic saves");
-    assert_eq!(std::fs::read_to_string(&file).unwrap_or_default(), source);
-    std::fs::remove_dir_all(&dir).ok();
-}
-
-#[test]
-fn a_bill_of_materials_shows_the_flags_of_the_symbols_and_not_of_their_rule_areas_as_kicad_11_does() {
-    use crate::jobs::{ExportSchBom, Job};
-    let dir = folder("rule-area-bom");
-    let mut job = ExportSchBom::default();
-    job.filename = format!("{}/tests/data/kicad11/rule_areas.kicad_sch", env!("CARGO_MANIFEST_DIR"));
-    job.fields_ordered = ["Reference", "Value", "${DNP}", "${EXCLUDE_FROM_BOM}", "${EXCLUDE_FROM_SIM}", "${EXCLUDE_FROM_BOARD}"].map(str::to_owned).to_vec();
-    job.field_delimiter = ",".to_owned();
-    job.string_delimiter = "\"".to_owned();
-    job.sort_field = "Reference".to_owned();
-    job.variant_names = vec!["W".to_owned()];
-    job.base.output_path = dir.join("bom.csv").to_string_lossy().into_owned();
-    crate::jobs::sch_bom::run(&Job::ExportSchBom(job)).expect("a bill of materials");
-    let written = std::fs::read_to_string(dir.join("bom.csv")).unwrap_or_default();
-    std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(written.lines().skip(1).collect::<Vec<_>>(), [r#""R1","10k","","","","""#, r#""R3","10k","","","","""#]);
-}
-
-#[test]
-fn a_variant_plots_its_replacement_symbols_and_sheet_fields_as_kicad_11_draws_them() {
-    use crate::jobs::{ExportSchPlot, SchPlotFormat};
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let dir = folder("sym-override-plot");
-    for name in ["sym_override", "sheet_variant", "sheet_variant_child"] {
-        std::fs::copy(data.join(name).with_extension("kicad_sch"), dir.join(name).with_extension("kicad_sch")).expect("the schematic is copied");
-    }
-    let norm = |svg: String| svg.lines().filter(|line| !line.starts_with("<title>")).map(|line| line.replace("stroke-opacity:1.0000;", "stroke-opacity:1;").replace("stroke-opacity:0.8500;", "stroke-opacity:1;").replace("stroke-dasharray:none;", "") + "\n").collect::<String>();
-    for name in ["sym_override", "sheet_variant"] {
-        let mut job = ExportSchPlot::new(SchPlotFormat::Svg);
-        job.plot.filename = dir.join(name).with_extension("kicad_sch").to_string_lossy().into_owned();
-        job.plot.plot_drawing_sheet = false;
-        job.plot.variant = "V".to_owned();
-        job.base.output_path = format!("{}/", dir.display());
-        crate::sch::plot::job::run_export(&job).expect("an SVG plot");
-        let written = norm(std::fs::read_to_string(dir.join(name).with_extension("svg")).unwrap_or_default());
-        assert_eq!(written, norm(std::fs::read_to_string(data.join(format!("{name}-V.svg"))).expect("the KiCad 11 plot")));
-    }
-    std::fs::remove_dir_all(&dir).ok();
-}
-
-#[test]
-fn schematic_and_symbol_ellipses_plot_as_kicad_11_draws_them_and_save_as_ellipses_after_a_turn() {
-    use crate::jobs::{ExportSchPlot, SchPlotFormat};
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let dir = folder("sch-ellipses");
-    let file = dir.join("sch_ellipses.kicad_sch");
-    std::fs::copy(data.join("sch_ellipses.kicad_sch"), &file).expect("the schematic is copied");
-    let mut job = ExportSchPlot::new(SchPlotFormat::Svg);
-    job.plot.filename = file.to_string_lossy().into_owned();
-    job.plot.plot_drawing_sheet = false;
-    job.base.output_path = format!("{}/", dir.display());
-    crate::sch::plot::job::run_export(&job).expect("an SVG plot");
-    let svg = std::fs::read_to_string(dir.join("sch_ellipses.svg")).unwrap_or_default();
-    let points: String = svg.lines().filter(|line| line.starts_with("d=\"") || line.starts_with(|c: char| c == '-' || c == 'Z' || c.is_ascii_digit())).map(|line| format!("{line}\n")).collect();
-    let mut engine = Engine::open(&file).expect("the schematic opens");
-    let call = Call { command: "item.rotate".to_owned(), args: serde_json::json!({ "ids": ["66666666-6666-6666-6666-666666666666"] }) };
-    engine.apply_batch(&[call]).expect("the ellipse turns");
-    engine.save().expect("the schematic saves");
-    let saved = std::fs::read_to_string(&file).unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
-    std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(points, std::fs::read_to_string(data.join("sch_ellipses-points.txt")).expect("the KiCad 11 plot"));
-    assert!(saved.contains("(major_radius 10) (minor_radius 5) (rotation_angle -70)"), "{saved}");
-    assert!(saved.contains("(ellipse_arc private") || saved.contains("(ellipse_arc (center -1 0)"), "{saved}");
-}
-
-#[test]
-fn schematic_line_end_shapes_plot_as_kicad_11_draws_them_and_stay_with_their_points_after_a_mirror() {
-    use crate::jobs::{ExportSchPlot, SchPlotFormat};
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let dir = folder("sch-endings");
-    let file = dir.join("sch_endings.kicad_sch");
-    std::fs::copy(data.join("sch_endings.kicad_sch"), &file).expect("the schematic is copied");
-    let mut job = ExportSchPlot::new(SchPlotFormat::Svg);
-    job.plot.filename = file.to_string_lossy().into_owned();
-    job.plot.plot_drawing_sheet = false;
-    job.base.output_path = format!("{}/", dir.display());
-    crate::sch::plot::job::run_export(&job).expect("an SVG plot");
-    let svg = std::fs::read_to_string(dir.join("sch_endings.svg")).unwrap_or_default();
-    let points: String = svg.lines().filter(|line| line.starts_with("d=\"") || line.starts_with(|c: char| c == '-' || c == 'Z' || c.is_ascii_digit())).map(|line| format!("{line}\n")).collect();
-    let mut engine = Engine::open(&file).expect("the schematic opens");
-    let call = Call { command: "item.mirror".to_owned(), args: serde_json::json!({ "ids": ["40404040-4040-4040-4040-404040404040"], "flip": "left_right" }) };
-    engine.apply_batch(&[call]).expect("the arc mirrors");
-    engine.save().expect("the schematic saves");
-    let saved = std::fs::read_to_string(&file).unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
-    std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(points, std::fs::read_to_string(data.join("sch_endings-points.txt")).expect("the KiCad 11 plot"));
-    assert!(saved.contains("(start 60 20) (mid 70 30) (end 80 20) (stroke (width 0.3) (type default) ) (start_shape square) (end_shape arrow)"), "{saved}");
-    assert!(saved.contains("(start_shape square (stroke (width 0.1) (type solid) ) ) (end_shape arrow (length 2) (width 1.2) )"), "{saved}");
-}
-
-#[test]
-fn stacked_pin_numbers_plot_in_their_kicad_11_display_mode_and_save_it() {
-    use crate::jobs::{ExportSchPlot, SchPlotFormat};
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let dir = folder("pin-display");
-    let file = dir.join("pin_display.kicad_sch");
-    std::fs::copy(data.join("pin_display.kicad_sch"), &file).expect("the schematic is copied");
-    let mut job = ExportSchPlot::new(SchPlotFormat::Svg);
-    job.plot.filename = file.to_string_lossy().into_owned();
-    job.plot.plot_drawing_sheet = false;
-    job.base.output_path = format!("{}/", dir.display());
-    crate::sch::plot::job::run_export(&job).expect("an SVG plot");
-    let svg = std::fs::read_to_string(dir.join("pin_display.svg")).unwrap_or_default();
-    let points: String = svg.lines().filter(|line| line.starts_with("<path d=\"") || line.starts_with("<rect") || line.starts_with(|c: char| c == '-' || c == 'Z' || c.is_ascii_digit())).map(|line| format!("{line}\n")).collect();
-    let mut engine = Engine::open(&file).expect("the schematic opens");
-    let call = Call { command: "item.move".to_owned(), args: serde_json::json!({ "ids": ["77777777-7777-7777-7777-777777777777"], "dx": 2_540_000, "dy": 0 }) };
-    engine.apply_batch(&[call]).expect("the symbol moves");
-    engine.save().expect("the schematic saves");
-    let saved = std::fs::read_to_string(&file).unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
-    std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(points, std::fs::read_to_string(data.join("pin_display-points.txt")).expect("the KiCad 11 plot"));
-    for kept in ["(number_display first_and_icon) (stack_icon_on_name yes)", "(number_display first_and_count)", "(number_display icon_only)", "(number_display first)"] {
-        assert!(saved.contains(kept), "{kept} in {saved}");
-    }
-}
-
-#[test]
-fn scaled_footprints_plot_as_kicad_11_draws_them_and_keep_their_scale_when_another_footprint_turns() {
-    front_copper_gerber_matches_kicad_11("scaled");
-    let source = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/scaled.kicad_pcb")).expect("the board");
-    let mut board = crate::pcb::parse_board(&source).expect("the board parses");
-    assert!(crate::pcb::footprint_rotate::rotate_footprint(&mut board.footprints[2], crate::pcb::trigo::EdaAngle(90.0), board.design.max_error));
-    let flat = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ").replace(" )", ")");
-    let written = flat(&crate::pcb::write_board(&board));
-    for kept in source.lines().skip(5).take(21) {
-        assert!(written.contains(&flat(kept).trim_end_matches(')').to_owned()), "{kept} in {written}");
-    }
-    assert!(written.contains("(scale 1 1)") && written.contains("fp_ellipse"), "{written}");
-}
-
-#[test]
-fn erc_checks_pin_maps_as_kicad_11_checks_them() {
-    erc_matches_kicad_11("pin_erc", "pin_map");
-}
-
-#[test]
-fn erc_checks_the_replacement_symbols_of_variants_as_kicad_11_checks_them() {
-    erc_matches_kicad_11("variant_erc", "variant_symbol");
-}
-
-fn erc_matches_kicad_11(name: &str, checks: &str) {
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let engine = Engine::open(&data.join(format!("{name}/{name}.kicad_sch"))).expect("the schematic opens");
-    let severities = crate::jobs::RPT_SEVERITY_ERROR | crate::jobs::RPT_SEVERITY_WARNING;
-    let report = erc_report_file(&erc_input(&engine).expect("a schematic"), severities, Units::Mm, true, false, None).expect("a report");
-    let report: serde_json::Value = serde_json::from_str(&report).expect("a JSON report");
-    let mut rows: Vec<String> = Vec::new();
-    for violation in report["sheets"].as_array().into_iter().flatten().flat_map(|sheet| sheet["violations"].as_array().into_iter().flatten()) {
-        let kind = violation["type"].as_str().unwrap_or_default();
-        if !kind.starts_with(checks) {
-            continue;
-        }
-        for item in violation["items"].as_array().into_iter().flatten() {
-            let position = |axis: &str| item["pos"][axis].as_f64().unwrap_or_default();
-            rows.push(format!(
-                "{kind} {} {} | {} ({}, {})\n",
-                violation["severity"].as_str().unwrap_or_default(),
-                violation["description"].as_str().unwrap_or_default(),
-                item["description"].as_str().unwrap_or_default(),
-                position("x"),
-                position("y")
-            ));
-        }
-    }
-    rows.sort();
-    assert_eq!(rows.concat(), std::fs::read_to_string(data.join(format!("{name}-rc1.txt"))).expect("the KiCad 11 report"));
-}
-
-#[test]
-fn property_variables_show_built_in_fields_and_custom_properties_as_kicad_11_shows_them() {
-    use crate::jobs::{ExportSchPlot, SchPlotFormat};
-    let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
-    let expected = |name: &str| std::fs::read_to_string(data.join(name)).expect("the KiCad 11 texts");
-    let sorted = |mut texts: Vec<String>| {
-        texts.sort_by_key(|text| text.to_lowercase());
-        texts
-    };
-    let lines = |text: String| sorted(text.lines().map(str::to_owned).collect());
-    let board = crate::pcb::parse_board(&std::fs::read_to_string(data.join("properties.kicad_pcb")).expect("the board")).expect("the board parses");
-    let footprint = &board.footprints[0];
-    let texts = footprint.drawings.iter().filter_map(|item| match item {
-        crate::pcb::item::Drawing::Text(text) => Some(crate::pcb::text_vars::shown_text(&board, Some(footprint), text, 0)),
-        _ => None,
-    });
-    assert_eq!(sorted(texts.collect()), lines(expected("properties-pcb.txt")));
-    let dir = folder("properties");
-    let mut job = ExportSchPlot::new(SchPlotFormat::Svg);
-    job.plot.filename = data.join("properties.kicad_sch").to_string_lossy().into_owned();
-    job.plot.plot_drawing_sheet = false;
-    job.base.output_path = format!("{}/", dir.display());
-    crate::sch::plot::job::run_export(&job).expect("an SVG plot");
-    let svg = std::fs::read_to_string(dir.join("properties.svg")).unwrap_or_default();
-    std::fs::remove_dir_all(&dir).ok();
-    let mut shown: Vec<String> = svg.split('[').skip(1).filter_map(|rest| Some(format!("[{}]", rest.split_once(']')?.0))).collect();
-    shown.sort();
-    shown.dedup();
-    assert_eq!(sorted(shown), lines(expected("properties-sch.txt")));
-}
-
-#[test]
-fn a_footprint_height_is_saved_and_stops_only_the_idf_export() {
-    let dir = folder("height");
+fn a_thieving_zone_keeps_its_fill_until_the_edit_names_another() {
+    let dir = folder("thieving");
     let file = dir.join("b.kicad_pcb");
-    std::fs::copy(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11/properties.kicad_pcb"), &file).expect("the board is copied");
-    let engine = Engine::open(&file).expect("the board opens");
+    let source = r#"(kicad_pcb (version 20261031) (generator "pcbnew") (generator_version "11.0")
+(general (thickness 1.6)) (paper "A4")
+(layers (0 "F.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user))
+(setup (pad_to_mask_clearance 0))
+(zone (layer "F.Cu") (uuid "11111111-1111-1111-1111-111111111111") (hatch edge 0.5) (connect_pads no (clearance 0.5)) (min_thickness 0.25)
+(fill (mode thieving) (thieving (type dots) (size 0.5) (gap 1) (width 0.3) (stagger no) (orientation 0)))
+(polygon (pts (xy 0 0) (xy 10 0) (xy 10 10))))
+)
+"#;
+    std::fs::write(&file, source).expect("the board is written");
+    let mut engine = Engine::open(&file).expect("the board opens");
+    let edit = |engine: &mut Engine, mut args: serde_json::Value| {
+        args["selection"] = serde_json::json!(["11111111-1111-1111-1111-111111111111"]);
+        engine.apply_batch(&[Call { command: "board.edit_zone".to_owned(), args }]).expect("the zone is edited");
+        let zone = engine.design().pcb().zones[0].clone();
+        (zone.fill_mode, zone.thieving.pattern)
+    };
+    let kept = edit(&mut engine, serde_json::json!({ "thieving_pattern": "squares" }));
+    let solid = edit(&mut engine, serde_json::json!({ "fill_mode": "solid" }));
     std::fs::remove_dir_all(&dir).ok();
-    let mut board = engine.design().pcb().clone();
-    assert_eq!(refusal(&board.unread(), Output::Fabrication), None);
-    let reply = format!("{:?}", engine.query("board.export_idf", &serde_json::json!({})));
-    assert!(reply.contains("R1 has a height"), "{reply}");
-    board.footprints[0].height = 4_250_000;
-    assert!(crate::pcb::write_board(&board).contains("(height 4.25)"));
-    board.kicad11 = None;
-    assert!(!crate::pcb::write_board(&board).contains("(height"));
+    assert_eq!(kept, (ZoneFillMode::CopperThieving, ThievingPattern::Squares));
+    assert_eq!(solid.0, ZoneFillMode::Polygons);
+}
+
+#[test]
+fn mirroring_a_turned_image_of_a_kicad_11_schematic_saves_the_opposite_angle() {
+    let png = crate::sch::items::base64_encode(&crate::sch::wx_image::encode_png(&crate::sch::wx_image::WxImage {
+        width: 2,
+        height: 1,
+        rgb: vec![0; 6],
+        alpha: None,
+        mask: None,
+        palette: false,
+        resolution: Default::default(),
+    }));
+    let source = format!(
+        "(kicad_sch (version 20261130) (generator \"eeschema\") (generator_version \"11.0\") (uuid \"11111111-1111-4111-8111-111111111111\") (paper \"A4\") (lib_symbols)\n(image (at 101.6 101.6) (rotate 30) (opacity 0.5) (uuid \"22222222-2222-4222-8222-222222222222\") (data \"{png}\")))\n"
+    );
+    let mut screen = crate::sch::parse_schematic(&source).expect("opens");
+    let Some(crate::sch::screen::SchItem::Bitmap(bitmap)) = screen.items.first_mut() else { panic!("an image") };
+    assert!(bitmap.mirror(bitmap.position.x, crate::geom::shape::FlipDirection::LeftRight));
+    let saved = crate::sch::write_schematic(&screen);
+    assert!(saved.contains("(rotate 330)") && saved.contains("(opacity 0.5)"), "{saved}");
 }

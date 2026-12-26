@@ -2,13 +2,11 @@ use crate::sexpr::{List, Node};
 
 use super::view::{self, Kind};
 
-const IMAGE_SCALE_VERSION: i32 = 20260623;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Gap {
     DrillTolerance,
     LinkedPlacement,
-    Image,
     PinMap,
     VariantOverride,
     Constraint,
@@ -24,7 +22,6 @@ pub enum Gap {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Output {
     Fabrication,
-    SchematicPlot,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -39,7 +36,6 @@ impl Gap {
         match self {
             Gap::DrillTolerance => "drill hole tolerances",
             Gap::LinkedPlacement => "links between placement rule areas",
-            Gap::Image => "faded images or images turned by other than quarter turns (the schematic plot cannot show them)",
             Gap::PinMap => "pin-to-pad maps (shown and used by netlists and checks; Kelvin cannot edit them)",
             Gap::VariantOverride => "symbol replacements in variants (shown and used by netlists and checks; Kelvin cannot edit them)",
             Gap::Constraint => "geometric constraints",
@@ -60,11 +56,9 @@ impl Gap {
 
 impl Unseen {
     pub fn changes(&self, output: Output) -> bool {
-        self.gap
-            == match output {
-                Output::Fabrication => Gap::DrillTolerance,
-                Output::SchematicPlot => Gap::Image,
-            }
+        match output {
+            Output::Fabrication => self.gap == Gap::DrillTolerance,
+        }
     }
 }
 
@@ -91,7 +85,7 @@ pub fn incomplete_check(unseen: &[Unseen]) -> Option<String> {
     (!relevant.is_empty()).then(|| format!("This check is incomplete: Kelvin does not read these items of the KiCad 11 file, so it did not check them: {}. Run the check in KiCad 11 too.", describe(relevant.into_iter())))
 }
 
-pub(super) fn collect(root: &List, kind: Kind, version: i32) -> Vec<Unseen> {
+pub(super) fn collect(root: &List, kind: Kind) -> Vec<Unseen> {
     let mut found = Vec::new();
     let whole = match kind {
         Kind::Board => "on the board",
@@ -99,20 +93,20 @@ pub(super) fn collect(root: &List, kind: Kind, version: i32) -> Vec<Unseen> {
         Kind::Schematic => "on the sheet",
         Kind::SymbolLib => "in the library",
     };
-    walk(root, "", kind, version, whole, &mut found);
+    walk(root, "", kind, whole, &mut found);
     found
 }
 
-fn walk(list: &List, parent: &str, kind: Kind, version: i32, place: &str, found: &mut Vec<Unseen>) {
+fn walk(list: &List, parent: &str, kind: Kind, place: &str, found: &mut Vec<Unseen>) {
     let name = list.name();
     let named = named_place(list);
     let place = named.as_deref().unwrap_or(place);
-    if let Some(gap) = gap_of(list, parent, kind, version) {
+    if let Some(gap) = gap_of(list, parent, kind) {
         add(found, gap, place);
     }
     for node in &list.items {
         match node {
-            Node::List(child) => walk(child, name, kind, version, place, found),
+            Node::List(child) => walk(child, name, kind, place, found),
             Node::Atom(_) => {}
         }
     }
@@ -137,7 +131,7 @@ fn named_place(list: &List) -> Option<String> {
     }
 }
 
-fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
+fn gap_of(list: &List, parent: &str, kind: Kind) -> Option<Gap> {
     let name = list.name();
     if view::is_hidden(kind, parent, list) {
         return Some(match name {
@@ -147,7 +141,7 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
             "grid_item" => Gap::GridItem,
             "net_chain" | "passthrough" => Gap::NetChain,
             "sim_electrical_type" => Gap::PadSimulation,
-            "instances" => return None,
+            "instances" | "start_shape" | "end_shape" | "gr_ellipse" | "gr_ellipse_arc" => return None,
             "generated" => Gap::Generator,
             "locked" => Gap::Locked,
             "pin_maps" | "associated_footprints" | "pin_map_override" => Gap::PinMap,
@@ -160,12 +154,6 @@ fn gap_of(list: &List, parent: &str, kind: Kind, version: i32) -> Option<Gap> {
     }
     match name {
         "tolerance" if parent == "drill_symbol_profile" => Some(Gap::DrillTolerance),
-        "image" if version >= IMAGE_SCALE_VERSION && kind == Kind::Schematic && !plots_as_kicad_11(list) => Some(Gap::Image),
         _ => None,
     }
-}
-
-fn plots_as_kicad_11(image: &List) -> bool {
-    let number = |name| image.child(name).and_then(|child| child.atom(0)).and_then(|atom| atom.raw.parse::<f64>().ok());
-    number("rotate").is_none_or(|angle| angle.rem_euclid(90.0) == 0.0) && number("opacity").is_none_or(|opacity| opacity >= 1.0)
 }

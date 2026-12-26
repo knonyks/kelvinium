@@ -16,6 +16,8 @@ use crate::pcb::board::Board;
 use crate::pcb::connectivity::{build_connectivity, ConnectivityData};
 use crate::pcb::drc::job::refill_warning;
 use crate::pcb::design_settings::BoardDesignSettings;
+use crate::pcb::item::Drawing;
+use crate::pcb::line_ending::LineEnding;
 use crate::pcb::zone_fill::{fill_board_zones, refused_zone_warning, MAX_REFILL_ITERATIONS};
 use crate::project::project_file::ProjectFile;
 use crate::plot::PlotFormat;
@@ -278,12 +280,30 @@ fn write_chunks(path: &Path, produce: impl FnOnce(&mut dyn FnMut(Vec<u8>))) -> s
     })
 }
 
+fn without_line_endings(mut board: Board) -> Board {
+    let ends = |drawing: &Drawing| matches!(drawing, Drawing::Shape(shape) if shape.base.has_line_endings());
+    let clear = |drawings: &mut Vec<Drawing>| {
+        for drawing in drawings {
+            if let Drawing::Shape(shape) = drawing {
+                shape.base.endings = [LineEnding::NONE; 2];
+            }
+        }
+    };
+    if board.drawings.iter().any(ends) {
+        clear(&mut board.drawings);
+    }
+    for footprint in board.footprints.iter_mut().filter(|footprint| footprint.drawings.iter().any(ends)) {
+        clear(&mut footprint.drawings);
+    }
+    board
+}
+
 fn job_export_ipc2581(job: &ExportPcbIpc2581, reporter: &mut Reporter) -> i32 {
     let Some((board, board_file)) = get_board_in(job.base.board_cache.as_ref(), &job.filename, reporter) else { return ERR_INVALID_INPUT_FILE };
     if refused(&board.unread(), Output::Fabrication, reporter) {
         return ERR_INVALID_OUTPUT_CONFLICT;
     }
-    let mut board = DropLater::new(board);
+    let mut board = DropLater::new(without_line_endings(board));
     let connectivity = DropLater::new(build_connectivity(&mut board));
     let out_path = output_file_path(&job.base, &board_file, if job.compress { "zip" } else { "xml" });
     if !ensure_path_exists(&out_path, true) {
@@ -327,7 +347,7 @@ fn job_export_odb(job: &ExportPcbOdb, reporter: &mut Reporter) -> i32 {
     if refused(&board.unread(), Output::Fabrication, reporter) {
         return ERR_INVALID_OUTPUT_CONFLICT;
     }
-    let mut board = DropLater::new(board);
+    let mut board = DropLater::new(without_line_endings(board));
     let mut connectivity = DropLater::new(build_connectivity(&mut board));
     let mut base = job.base.clone();
     if base.output_path.is_empty() {
