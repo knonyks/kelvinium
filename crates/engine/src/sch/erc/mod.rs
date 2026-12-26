@@ -21,6 +21,7 @@ pub mod report;
 pub mod screens;
 pub mod settings;
 mod sim;
+mod suffixes;
 #[cfg(test)]
 mod tests;
 mod texts;
@@ -192,6 +193,7 @@ impl Erc<'_, '_> {
         if starts(self, &[DuplicateSheetName], "Checking sheet names...")? {
             self.test_duplicate_sheet_names();
         }
+        self.test_reused_sheet_suffixes();
         let loaded = self.netlist.loaded;
         let mut libraries = Libraries::new(&loaded.project_dir, loaded.project.is_some());
         libraries.cache = cache;

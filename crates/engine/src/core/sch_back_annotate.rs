@@ -16,6 +16,7 @@ use crate::sch::annotate::{self, MultiUnitMap, Reference, SymbolFilter};
 use crate::sch::common::KiidPath;
 use crate::sch::field::{Field, FieldId};
 use crate::sch::hierarchy::Schematic;
+use crate::sch::ref_suffix::ref_suffixes;
 use crate::sch::screen::SchItem;
 use crate::sch::symbol::Symbol;
 
@@ -503,7 +504,8 @@ fn update_from_board(commit: &mut Commit, args: &Args) -> Result<(), CommandErro
     let mut changes = change_list(&pcb, &refs, &multi_unit, options.match_by_reference, &mut reporter);
     let annotated = !options.match_by_reference || {
         let mut all = super::sch_annotate::all_references(&schematic);
-        annotate::check_annotation(&mut all, &commit.design().annotation).is_empty()
+        let settings = &commit.design().annotation;
+        annotate::check_annotation(&mut all, settings, &ref_suffixes(&schematic, settings.reused_sheet_suffixes)).is_empty()
     };
     check_for_unused_symbols(&schematic, &mut refs, &mut changes, annotated, &mut reporter);
 

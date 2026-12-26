@@ -40,6 +40,10 @@ fn reuse() -> Param<bool> {
     Param::new("reuse_designators", true)
 }
 
+fn reused_sheet_suffixes() -> Param<bool> {
+    Param::new("annotation.reused_sheet_suffixes", false)
+}
+
 fn unit_notation(first_id: i32, separator: i32) -> usize {
     let first = if first_id == i32::from(b'A') { b'A' } else { b'1' };
     UNIT_NOTATIONS
@@ -56,6 +60,7 @@ pub fn read_schematic_annotation(file: &ProjectFile) -> Value {
         "method": loaded(&method(), &schematic),
         "start_number": loaded(&start_number(), &schematic),
         "reuse_designators": loaded(&reuse(), &schematic),
+        "reused_sheet_suffixes": loaded(&reused_sheet_suffixes(), &schematic),
     })
 }
 
@@ -74,6 +79,7 @@ pub const SCHEMATIC_ANNOTATION: CommandDef = CommandDef {
         ArgDef::new("method", ArgKind::Integer, "Numbering: 0 first free after start_number, 1 sheet number x 100, 2 sheet number x 1000. Omit to keep."),
         ArgDef::new("start_number", ArgKind::Integer, "Integer that first-free numbering starts after. Omit to keep."),
         ArgDef::new("reuse_designators", ArgKind::Bool, "Allow reuse of freed references. Omit to keep."),
+        ArgDef::new("reused_sheet_suffixes", ArgKind::Bool, "KiCad 11: number the parts of a sheet file used several times once, and add the Reference Suffix field of each sheet (R1_M1, R1_M2). Omit to keep."),
     ],
     kicad_actions: &[],
     run: schematic_annotation_set,
@@ -95,6 +101,7 @@ fn schematic_annotation_set(commit: &mut Commit, args: &Args) -> Result<(), Comm
         None => None,
     };
     let reuse_given = args.opt_bool("reuse_designators");
+    let suffixes_given = args.opt_bool("reused_sheet_suffixes");
     commit.edit_project(|file| {
         let mut schematic = file.get(SCHEMATIC).cloned().unwrap_or_else(|| json!({}));
         if let Some((_, id, sep)) = notation {
@@ -112,6 +119,9 @@ fn schematic_annotation_set(commit: &mut Commit, args: &Args) -> Result<(), Comm
         }
         if let Some(value) = reuse_given {
             reuse().store(&value, &mut schematic);
+        }
+        if let Some(value) = suffixes_given {
+            reused_sheet_suffixes().store(&value, &mut schematic);
         }
         file.set(SCHEMATIC, schematic);
         Ok(())

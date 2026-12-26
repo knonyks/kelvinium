@@ -1,0 +1,11 @@
+{
+  "meta": {
+    "filename": "suffix.kicad_pro",
+    "version": 3
+  },
+  "schematic": {
+    "annotation": {
+      "reused_sheet_suffixes": true
+    }
+  }
+}

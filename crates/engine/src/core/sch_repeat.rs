@@ -5,6 +5,7 @@
 
 use crate::kiid::Kiid;
 use crate::sch::lib_symbol::LibSymbol;
+use crate::sch::ref_suffix::take_off;
 use crate::sch::screen::SchItem;
 
 use super::args::{ArgDef, ArgKind, Args};
@@ -123,6 +124,7 @@ fn repeat_item(commit: &mut Commit, repeat: &Repeat, (mut item, lib): (SchItem, 
     }
     let annotated = match (&mut item, &repeat.current) {
         (SchItem::Symbol(symbol), Some(_)) if repeat.annotate => {
+            take_off(symbol, &super::sch_ref_suffix::current(commit));
             annotate::clear_annotation(symbol, None, false);
             true
         }

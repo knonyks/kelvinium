@@ -5,6 +5,7 @@ use std::path::Path;
 
 use crate::pcb::export::jobs::{ERR_INVALID_INPUT_FILE, ERR_INVALID_OUTPUT_CONFLICT, ERR_UNKNOWN, JobOutcome, OK, ensure_path_exists};
 use crate::pcb::export::{Reporter, Severity};
+use crate::sch::erc::annotation::{is_annotated, project_annotation_settings};
 use crate::sch::field::{FieldId, MANDATORY_FIELDS, is_generated_field};
 use crate::sch::netlist::{self, Netlist};
 use crate::settings::bom_settings::{BomField, BomFmtPreset, BomPreset};
@@ -106,7 +107,8 @@ fn build_bom(job: &ExportSchBom, netlist: &Netlist, reporter: &mut Reporter) -> 
             references.push(Reference::new(design, sheet, screen, symbol));
         }
     }
-    if !references.is_empty() && check_annotation(&references) > 0 {
+    let shared = project_annotation_settings(netlist).reused_sheet_suffixes;
+    if !references.is_empty() && if shared { !is_annotated(netlist) } else { check_annotation(&references) > 0 } {
         reporter.report("Warning: schematic has annotation errors, please use the schematic editor to fix them\n", Severity::Warning);
     }
     if duplicate_sheet_names(netlist) > 0 {

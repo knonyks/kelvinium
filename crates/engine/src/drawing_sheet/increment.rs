@@ -23,7 +23,7 @@ fn trailing_run(text: &[u8]) -> (usize, Part) {
 
 const ALPHABET: &[u8; 26] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-fn index_from_alphabetic(text: &str) -> i64 {
+pub(crate) fn index_from_alphabetic(text: &str) -> i64 {
     let last = text.len() - 1;
     text.bytes()
         .enumerate()
@@ -34,7 +34,7 @@ fn index_from_alphabetic(text: &str) -> i64 {
         .sum()
 }
 
-fn alphabetic_from_index(mut n: i64) -> Option<String> {
+pub(crate) fn alphabetic_from_index(mut n: i64) -> Option<String> {
     let mut digits = Vec::new();
     let mut first_round = true;
     loop {

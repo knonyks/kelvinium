@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use crate::sch::annotate::{SymbolFilter, check_annotation, sheet_symbols};
 use crate::sch::erc::annotation::has_duplicate_sheet_names;
 use crate::sch::bom_plugins::{BomGenerator, stock_plugins_path, user_plugins_path};
+use crate::sch::ref_suffix::ref_suffixes;
 use crate::sch::netlist::{python_bom, with_loaded};
 
 use super::args::{ArgDef, ArgKind, Args};
@@ -68,7 +69,7 @@ fn bom_netlist(engine: &Engine, _: &Args) -> Result<Value, CommandError> {
     for path in &schematic.hierarchy {
         sheet_symbols(&mut references, schematic, path, SymbolFilter::NonPower, false);
     }
-    if !references.is_empty() && !check_annotation(&mut references, &design.annotation).is_empty() {
+    if !references.is_empty() && !check_annotation(&mut references, &design.annotation, &ref_suffixes(schematic, design.annotation.reused_sheet_suffixes)).is_empty() {
         return Err(CommandError::Refused("Generating BOM requires a fully annotated schematic.".to_owned()));
     }
     let loaded = loaded_schematic(design, engine.project.as_ref())?;

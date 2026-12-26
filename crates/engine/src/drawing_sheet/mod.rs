@@ -2,7 +2,7 @@
 
 mod build;
 mod draw_item;
-mod increment;
+pub(crate) mod increment;
 mod page_info;
 mod png;
 #[cfg(test)]

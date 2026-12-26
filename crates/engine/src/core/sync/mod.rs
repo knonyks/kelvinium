@@ -106,7 +106,7 @@ pub(super) fn schematic_netlist(design: &Design, project: Option<&Project>) -> R
         return Err(CommandError::Refused("the project has no schematic".to_string()));
     };
     let mut references = all_references(schematic);
-    if !annotate::check_annotation(&mut references, &design.annotation).is_empty() {
+    if !annotate::check_annotation(&mut references, &design.annotation, &crate::sch::ref_suffix::ref_suffixes(schematic, design.annotation.reused_sheet_suffixes)).is_empty() {
         return Err(CommandError::Refused("Updating PCB requires a fully annotated schematic.".to_string()));
     }
     netlist_of_schematic(design, project)

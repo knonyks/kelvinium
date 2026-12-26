@@ -8,6 +8,7 @@ use crate::sch::common::KiidPath;
 
 fn part(prefix: &str, value: &str, lib_name: &str, unit: i32) -> Reference {
     Reference {
+        suffix: String::new(),
         screen: 0,
         symbol: Kiid::default(),
         sheet_path: KiidPath::default(),

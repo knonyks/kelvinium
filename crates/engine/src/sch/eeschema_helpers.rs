@@ -166,6 +166,8 @@ pub fn loaded_from(
             repair_page_numbers(&mut schematic);
         }
     }
+    let on = project.as_ref().is_some_and(|project| super::annotate::AnnotationSettings::of_project(project).reused_sheet_suffixes);
+    super::ref_suffix::repair_prefixes(&mut schematic, on);
     let mut hierarchy: Vec<usize> = (0..schematic.hierarchy.len()).collect();
     hierarchy.sort_by(|&a, &b| compare_page_num(&schematic.hierarchy[a].page_number, &schematic.hierarchy[b].page_number));
     LoadedSchematic { schematic, top_names, hierarchy, project, project_dir, parsed_symbols: None }

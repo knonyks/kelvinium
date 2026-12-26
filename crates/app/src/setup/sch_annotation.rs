@@ -14,12 +14,15 @@ const LABEL_W: f32 = 170.0;
 const START_W: f32 = 72.0;
 const METHODS: [&str; 3] = ["Use first free number after:", "First free after sheet number X 100", "First free after sheet number X 1000"];
 
+const SUFFIXES: [&str; 2] = ["Number each sheet instance separately (R1, R2 ...)", "Number each file once and add the sheet's reference suffix (R1_M1, R1_M2 ...)"];
+
 pub struct Draft {
     notation: usize,
     sort_by_y: bool,
     method: usize,
     start: Ratio,
     reuse: bool,
+    suffixes: bool,
 }
 
 fn draft(s: &mut State) -> &mut Draft {
@@ -32,7 +35,7 @@ fn draft(s: &mut State) -> &mut Draft {
 impl Draft {
     pub(super) fn labels(&self) -> Vec<&str> {
         let mut labels = METHODS.to_vec();
-        labels.extend(["Units", "Symbol unit notation", "Order", "Sort symbols by X position", "Sort symbols by Y position", "Numbering", "Allow reference reuse"]);
+        labels.extend(["Units", "Symbol unit notation", "Order", "Sort symbols by X position", "Sort symbols by Y position", "Numbering", "Allow reference reuse", "Reused Sheets", SUFFIXES[0], SUFFIXES[1]]);
         labels
     }
 
@@ -43,6 +46,7 @@ impl Draft {
             method: value["method"].as_u64().unwrap_or(0) as usize,
             start: Ratio::new(value["start_number"].as_f64().unwrap_or(0.0)),
             reuse: value["reuse_designators"].as_bool().unwrap_or(true),
+            suffixes: value["reused_sheet_suffixes"].as_bool().unwrap_or(false),
         }
     }
 
@@ -53,6 +57,7 @@ impl Draft {
             "method": self.method,
             "start_number": ratio(&self.start, "start_number")?.round() as i64,
             "reuse_designators": self.reuse,
+            "reused_sheet_suffixes": self.suffixes,
         }))
     }
 
@@ -84,6 +89,9 @@ impl Draft {
         let numbering = METHODS.into_iter().enumerate().fold(RadioGroup::new(), |group, (i, label)| {
             group.item(RadioItem::new(label, self.method == i).on_select(move |s: &mut State| draft(s).method = i))
         });
+        let reused = SUFFIXES.into_iter().zip([false, true]).fold(RadioGroup::new(), |group, (label, on)| {
+            group.item(RadioItem::new(label, self.suffixes == on).on_select(move |s: &mut State| draft(s).suffixes = on))
+        });
         col()
             .gap(8.0)
             .child(section("Units"))
@@ -96,5 +104,7 @@ impl Draft {
                 let d = draft(s);
                 d.reuse = !d.reuse;
             }).build(k))
+            .child(section("Reused Sheets"))
+            .child(reused.build(k))
     }
 }

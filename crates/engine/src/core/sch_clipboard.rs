@@ -17,6 +17,7 @@ use crate::sch::common::{KiidPath, unescape_string};
 use crate::sch::field::FieldId;
 use crate::sch::hierarchy::{SheetPath, normalize, sort_by_page_numbers};
 use crate::sch::lib_symbol::{LibSymbol, str_num_cmp};
+use crate::sch::ref_suffix::{UsedSuffixes, base, take_off};
 use crate::sch::screen::SchItem;
 use crate::sch::shape::ShapeKind;
 use crate::sch::sheet::SheetInstance;
@@ -402,9 +403,14 @@ pub(super) fn paste(
     let mut paths_for_screen: Vec<SheetPath> = hierarchy.iter().filter(|path| path.screen == screen).cloned().collect();
     sort_by_page_numbers(&mut paths_for_screen);
     let mut existing_sheet_names: BTreeSet<String> = design.screen(doc).sheets().map(|sheet| sheet.name().to_string()).collect();
+    let suffixes = super::sch_ref_suffix::current(commit);
     let mut existing_refs = sch_annotate::all_references(schematic);
+    annotate::take_suffixes(&mut existing_refs, &suffixes);
     annotate::sort_by_reference_only(&mut existing_refs);
     let existing_refs_set: BTreeSet<String> = existing_refs.iter().map(|reference| reference.reference.clone()).collect();
+    let parents: Vec<KiidPath> = paths_for_screen.iter().map(|path| path.path.clone()).collect();
+    let mut used_suffixes = UsedSuffixes::on(schematic, &parents, screen);
+    let next_suffix = commit.project_file().ok().and_then(|file| file.get("schematic.annotation.increment_pasted_suffix")?.as_bool()).unwrap_or(true);
     let mut group_names = design_block::sch::group_names(design, doc);
 
     let (sheets, mut loaded): (Vec<SchItem>, Vec<SchItem>) = items.into_iter().partition(|item| matches!(item, SchItem::Sheet(_)));
@@ -435,6 +441,7 @@ pub(super) fn paste(
         let old_id = loaded[index].uuid();
         match &mut loaded[index] {
             SchItem::Symbol(symbol) => {
+                take_off(symbol, &suffixes);
                 let name = symbol.sch_symbol_library_name();
                 let source = clip_libs.get(&name).or_else(|| commit.design().screen(doc).lib_symbols.get(&name)).cloned();
                 if let Some(source) = &source {
@@ -468,6 +475,7 @@ pub(super) fn paste(
                     field.set_text(&candidate);
                 }
                 existing_sheet_names.insert(candidate);
+                used_suffixes.give_next(commit.design().schematic(), &parents, sheet, next_suffix);
                 let absolute = normalize(&destination_dir.join(sheet.file_name()));
                 let sheet_screen = sch_create::sheet_file_screen(commit, absolute)?;
                 sheets_pasted = true;
@@ -614,10 +622,12 @@ fn annotate_pasted(
     mut existing: Vec<Reference>,
 ) -> Result<(), CommandError> {
     let mut annotated: BTreeMap<KiidPath, Vec<Reference>> = BTreeMap::new();
+    let suffixes = super::sch_ref_suffix::current(commit);
+    let mut numbered: BTreeSet<Kiid> = existing.iter().map(|reference| reference.symbol).collect();
     let mut collect = |path: &KiidPath| {
-        for reference in pasted_symbols.get(path).into_iter().flatten() {
+        for reference in pasted_symbols.get(path).into_iter().flatten().filter(|reference| suffixes.is_empty() || numbered.insert(reference.symbol)) {
             if mode == PasteMode::Unique || reference.always_annotate() {
-                annotated.entry(path.clone()).or_default().push(reference.clone());
+                annotated.entry(path.clone()).or_default().push(Reference { reference: base(&reference.reference, &suffixes).to_owned(), ..reference.clone() });
             }
         }
     };
@@ -642,7 +652,7 @@ fn annotate_pasted(
             let design = commit.design();
             let symbol_refs = |reference: &Reference| {
                 placed_symbol(design.screen(DocId::Screen(reference.screen)), reference.symbol)
-                    .map(|symbol| annotate::symbol_ref(symbol, &reference.sheet_path))
+                    .map(|symbol| base(&annotate::symbol_ref(symbol, &reference.sheet_path), &suffixes).to_owned())
                     .unwrap_or_default()
             };
             let hierarchy = &design.schematic().hierarchy;
@@ -669,6 +679,9 @@ fn annotate_pasted(
             commit.modify(DocId::Screen(reference.screen), reference.symbol, |item| {
                 if let Item::Sch(SchItem::Symbol(symbol)) = item {
                     reference.apply(symbol, is_current);
+                    if !suffixes.is_empty() {
+                        symbol.instances.iter_mut().for_each(|instance| instance.reference.clone_from(&reference.reference));
+                    }
                 }
             })?;
         }

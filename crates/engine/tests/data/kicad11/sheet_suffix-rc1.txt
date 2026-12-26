@@ -1,0 +1,10 @@
+[ref_suffix_mismatch]: Reference R3_R does not share the base of R2_L
+    ; warning
+    @(127.00 mm, 101.60 mm): Symbol R3_R [R]
+[ref_suffix_mismatch]: Reference R4 was saved without the suffix _L
+    ; warning
+    @(152.40 mm, 101.60 mm): Symbol R4_L [R]
+[duplicate_sheet_suffix]: Reused sheets have the same reference suffix
+    ; error
+    @(50.80 mm, 101.60 mm): Hierarchical Sheet 'Right'
+    @(50.80 mm, 50.80 mm): Hierarchical Sheet 'Left'

@@ -284,7 +284,7 @@ fn read_drawing_sheet(design: &mut Design, project: &Project) -> Option<String> 
 
 pub(super) fn read_project_settings(design: &mut Design, file: &crate::project::project_file::ProjectFile) {
     design.net_settings = Some(file.net_settings());
-    design.annotation = sch::annotate::AnnotationSettings::from_project(|key| file.get(key).and_then(|value| value.as_i64()));
+    design.annotation = sch::annotate::AnnotationSettings::of_project(file);
     let globals = std::mem::take(&mut design.drawing.global_template_fields);
     design.drawing = sch::bounding_box::DrawingSettings::from_project(|key| file.get(key).and_then(|value| value.as_f64()));
     design.drawing.intersheets_ref_show = file.get("schematic.drawing.intersheets_ref_show").and_then(|value| value.as_bool()).unwrap_or(false);

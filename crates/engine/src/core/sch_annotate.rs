@@ -4,19 +4,20 @@
 // symbols, and SCH_EDITOR_CONTROL::IncrementAnnotations (eeschema/tools/sch_editor_control.cpp).
 
 use crate::core::ReadScope;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::{Value, json};
 
 use crate::kiid::Kiid;
 use crate::sch::annotate::{
     self, AnnotateAlgo, AnnotateOrder, AnnotateScope, AnnotationError, AnnotationSettings, MultiUnitMap, Reference, SymbolFilter,
-    page_number_as_int, sub_reference, symbol_ref,
+    page_number_as_int, set_ref, sub_reference, symbol_ref, take_suffixes,
 };
 use crate::sch::common::KiidPath;
 use crate::sch::connectivity::design::Design as TextResolver;
 use crate::sch::field::FieldId;
 use crate::sch::hierarchy::{Schematic, SheetPath};
+use crate::sch::ref_suffix::{collisions, ref_suffixes, strip};
 use crate::sch::refdes_tracker::RefDesTracker;
 use crate::sch::screen::SchItem;
 use crate::sch::symbol::Symbol;
@@ -319,6 +320,23 @@ pub(super) fn annotate_symbols(
     let selected_paths = sub_sheets(schematic, &current, Some(selected_sheets));
     let subs = sub_sheets(schematic, &current, None);
 
+    let shared = settings.reused_sheet_suffixes;
+    let suffixes = ref_suffixes(schematic, shared);
+    if let Some((path, first)) = collisions(schematic, &suffixes).first() {
+        let page = |sheet: usize| &schematic.hierarchy[sheet].page_number;
+        return Err(CommandError::Refused(format!("The sheets of pages {} and {} use one file with the same reference suffix. Give each sheet its own Reference Suffix field first.", page(*first), page(*path))));
+    }
+    let one_number = |reference: &Reference| {
+        let copies = schematic.hierarchy.iter().filter(|path| path.screen == reference.screen);
+        shared && symbol_on(schematic, reference.screen, reference.symbol).is_some_and(|symbol| copies.filter_map(|path| symbol.instance(&path.path)).all(|copy| copy.unit == reference.unit))
+    };
+    let one_of_each = |list: &mut Vec<Reference>| {
+        take_suffixes(list, &suffixes);
+        let known: HashSet<Kiid> = list.iter().filter(|reference| !reference.reference.ends_with('?')).map(|reference| reference.symbol).collect();
+        let mut seen = HashSet::new();
+        list.retain(|reference| !one_number(reference) || ((!reference.reference.ends_with('?') || !known.contains(&reference.symbol)) && seen.insert(reference.symbol)));
+    };
+
     let mut locked = MultiUnitMap::new();
     if !regroup {
         match scope {
@@ -347,7 +365,14 @@ pub(super) fn annotate_symbols(
                 }
             }
         }
-        if reset {
+        if shared {
+            let mut all: Vec<Reference> = std::mem::take(&mut locked).into_values().flatten().collect();
+            one_of_each(&mut all);
+            for reference in all {
+                locked.entry(reference.reference.clone()).or_default().push(reference);
+            }
+        }
+        if reset || shared {
             locked.retain(|_, list| {
                 let mut seen = std::collections::BTreeSet::new();
                 list.iter().all(|reference| seen.insert(reference.unit))
@@ -379,21 +404,34 @@ pub(super) fn annotate_symbols(
             }
         }
     }
+    one_of_each(&mut references);
     if reset {
         annotate::remove_annotation(&mut references);
     }
-    let additional: Vec<Reference> = if scope == AnnotateScope::All {
+    let mut additional: Vec<Reference> = if scope == AnnotateScope::All {
         Vec::new()
     } else {
-        all_references(schematic).into_iter().filter(|candidate| !references.iter().any(|r| r.is_same_instance(candidate))).collect()
+        all_references(schematic).into_iter().filter(|candidate| !references.iter().any(|r| r.is_same_instance(candidate) || (r.symbol == candidate.symbol && one_number(r)))).collect()
     };
+    take_suffixes(&mut additional, &suffixes);
+    if shared {
+        renumber_shared_bases(&mut references, &additional);
+    }
     annotate::split_references(&mut references);
     let mut tracker = design.refdes_tracker.clone();
     annotate::annotate_by_options(&mut references, order, method, start_number, &locked, &additional, false, &mut tracker);
+    annotate::update_annotation(&mut references);
+    let copies = |reference: Reference| -> Vec<Reference> {
+        if !one_number(&reference) {
+            return vec![reference];
+        }
+        let paths = schematic.hierarchy.iter().filter(|path| path.screen == reference.screen);
+        paths.map(|path| Reference { sheet_path: path.path.clone(), suffix: suffixes.get(&path.path).cloned().unwrap_or_default(), ..reference.clone() }).collect()
+    };
+    let references: Vec<Reference> = references.into_iter().flat_map(copies).collect();
     commit.set_refdes_tracker(tracker);
     let mut changes: Vec<(Reference, Option<String>, String)> = Vec::new();
-    for reference in &mut references {
-        reference.annotate();
+    for reference in &references {
         let is_current = reference.sheet_path == current.path;
         let applied = reference.clone();
         modify_symbol(commit, reference.screen, reference.symbol, |symbol| applied.apply(symbol, is_current))?;
@@ -426,6 +464,22 @@ pub(super) fn annotate_symbols(
         messages.push(report("action", "Annotation complete.".to_string()));
     }
     Ok(messages)
+}
+
+fn renumber_shared_bases(references: &mut [Reference], others: &[Reference]) {
+    let mut holders: HashMap<String, Vec<Reference>> = HashMap::new();
+    for other in others {
+        holders.entry(other.reference.clone()).or_default().push(other.clone());
+    }
+    for reference in references.iter_mut().filter(|reference| !reference.reference.ends_with('?')) {
+        let held = holders.entry(reference.reference.clone()).or_default();
+        let joins = |other: &Reference| other.unit != reference.unit && other.compare_lib_name(reference) == 0 && other.compare_value(reference) == 0;
+        if held.iter().all(joins) {
+            held.push(reference.clone());
+        } else {
+            reference.is_new = true;
+        }
+    }
 }
 
 fn report(severity: &str, message: String) -> Value {
@@ -546,7 +600,7 @@ fn check_annotate(
     if references.is_empty() {
         return Vec::new();
     }
-    annotate::check_annotation(&mut references, &design.annotation)
+    annotate::check_annotation(&mut references, &design.annotation, &ref_suffixes(design.schematic(), design.annotation.reused_sheet_suffixes))
 }
 
 fn is_annotated(symbol: &Symbol, path: &KiidPath) -> bool {
@@ -588,6 +642,7 @@ fn annotation_clear(commit: &mut Commit, args: &Args) -> Result<(), CommandError
             selected_sheets.iter().for_each(|path| whole_sheet(&mut targets, path));
         }
     }
+    let suffixes = ref_suffixes(schematic, design.annotation.reused_sheet_suffixes);
     let before = symbol_references(design);
     let texts = TextResolver::new(schematic, Vec::new(), design.text_vars.clone());
     let mut messages = Vec::new();
@@ -607,6 +662,10 @@ fn annotation_clear(commit: &mut Commit, args: &Args) -> Result<(), CommandError
     for (screen, id, path, annotated) in visited {
         modify_symbol(commit, screen, id, |symbol| {
             if annotated {
+                let reference = symbol_ref(symbol, &path);
+                if let Some(base) = suffixes.get(&path).and_then(|suffix| strip(&reference, suffix)) {
+                    set_ref(symbol, &path, base, false);
+                }
                 annotate::clear_annotation(symbol, Some(&path), false);
             }
         })?;
@@ -649,7 +708,7 @@ fn annotation_check(engine: &Engine, _: &Args) -> Result<Value, CommandError> {
         return Ok(json!([]));
     }
     let mut references = all_references(design.schematic());
-    let errors = annotate::check_annotation(&mut references, &design.annotation);
+    let errors = annotate::check_annotation(&mut references, &design.annotation, &ref_suffixes(design.schematic(), design.annotation.reused_sheet_suffixes));
     let describe = |reference: &Reference| {
         json!({
             "symbol": reference.symbol.to_string(),
@@ -679,11 +738,14 @@ pub(super) fn annotate_placed(design: &Design, doc: DocId, symbol: &mut Symbol, 
     let DocId::Screen(screen) = doc else { return tracker };
     let schematic = design.schematic();
     let settings = design.annotation;
+    let shared = settings.reused_sheet_suffixes;
+    let suffixes = ref_suffixes(schematic, shared);
     let mut existing = all_references(schematic);
+    take_suffixes(&mut existing, &suffixes);
     let instances: Vec<&SheetPath> = schematic.hierarchy.iter().filter(|path| path.screen == screen).collect();
     let current = instances.first().map(|path| path.path.clone());
     let sheet_numbers = |path: &KiidPath| schematic.hierarchy.iter().find(|candidate| &candidate.path == path).map(page_number_as_int);
-    for sheet in instances {
+    for (at, sheet) in instances.iter().enumerate().take(if shared { 1 } else { usize::MAX }) {
         let mut references = vec![Reference::new(screen, symbol, Some(lib), &sheet.path, page_number_as_int(sheet))];
         let placed: &Symbol = symbol;
         annotate::reannotate_by_options(
@@ -699,7 +761,10 @@ pub(super) fn annotate_placed(design: &Design, doc: DocId, symbol: &mut Symbol, 
         );
         annotate::update_annotation(&mut references);
         for reference in &references {
-            reference.apply(symbol, current.as_ref() == Some(&reference.sheet_path));
+            for path in if shared { &instances[..] } else { &instances[at..=at] } {
+                let copy = Reference { sheet_path: path.path.clone(), suffix: suffixes.get(&path.path).cloned().unwrap_or_default(), ..reference.clone() };
+                copy.apply(symbol, current.as_ref() == Some(&copy.sheet_path));
+            }
         }
         existing.extend(references);
     }

@@ -23,7 +23,7 @@ fn load(name: &str) -> LoadedSchematic {
 }
 
 fn settings(loaded: &LoadedSchematic) -> AnnotationSettings {
-    AnnotationSettings::from_project(|key| loaded.project.as_ref().and_then(|project| project.get(key)).and_then(|value| value.as_i64()))
+    loaded.project.as_ref().map(AnnotationSettings::of_project).unwrap_or_default()
 }
 
 fn find(schematic: &Schematic, kiid: &str) -> (SheetPath, Symbol) {
@@ -205,7 +205,7 @@ fn check_annotation_reports_extra_units_and_different_unit_values() {
         }
         references
     };
-    let kinds = |references: &mut Vec<Reference>| check_annotation(references, &settings).into_iter().map(|error| error.kind).collect::<Vec<_>>();
+    let kinds = |references: &mut Vec<Reference>| check_annotation(references, &settings, &Default::default()).into_iter().map(|error| error.kind).collect::<Vec<_>>();
     assert_eq!(kinds(&mut references()), vec![]);
     let mut other_value = references();
     other_value[1].value = "another value".to_string();

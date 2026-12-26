@@ -8,12 +8,14 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::geom::V2;
 use crate::kiid::Kiid;
+use crate::project::project_file::ProjectFile;
 use crate::sch::common::KiidPath;
 use crate::sch::connectivity::design::{ref_des_prefix, unit_sub_reference};
 use crate::sch::field::FieldId;
 use crate::sch::hierarchy::{Schematic, SheetPath, to_long};
 use crate::sch::lib_symbol::{LibSymbol, PowerKind};
 use crate::sch::screen::SchItem;
+use crate::sch::ref_suffix::{RefSuffixes, strip};
 use crate::sch::refdes_tracker::RefDesTracker;
 use crate::sch::std_sort;
 use crate::sch::symbol::{Symbol, SymbolInstance};
@@ -53,6 +55,7 @@ pub struct AnnotationSettings {
     pub start_number: i32,
     pub sort_order: AnnotateOrder,
     pub method: AnnotateAlgo,
+    pub reused_sheet_suffixes: bool,
 }
 
 impl Default for AnnotationSettings {
@@ -63,12 +66,14 @@ impl Default for AnnotationSettings {
             start_number: 0,
             sort_order: AnnotateOrder::XPosition,
             method: AnnotateAlgo::IncrementalByRef,
+            reused_sheet_suffixes: false,
         }
     }
 }
 
 impl AnnotationSettings {
-    pub fn from_project(get: impl Fn(&str) -> Option<i64>) -> AnnotationSettings {
+    pub fn of_project(file: &ProjectFile) -> AnnotationSettings {
+        let get = |key: &str| file.get(key).and_then(|value| value.as_i64());
         let ranged = |key: &str, default: i64, min: i64, max: i64| {
             get(key).filter(|value| (min..=max).contains(value)).unwrap_or(default)
         };
@@ -86,6 +91,7 @@ impl AnnotationSettings {
                 2 => AnnotateAlgo::SheetNumberX1000,
                 _ => AnnotateAlgo::IncrementalByRef,
             },
+            reused_sheet_suffixes: file.get("schematic.annotation.reused_sheet_suffixes").and_then(|value| value.as_bool()).unwrap_or(false),
         }
     }
 }
@@ -115,6 +121,7 @@ pub struct Reference {
     pub symbol: Kiid,
     pub sheet_path: KiidPath,
     pub reference: String,
+    pub suffix: String,
     pub position: V2,
     pub unit: i32,
     pub value: String,
@@ -151,6 +158,17 @@ pub fn set_ref(symbol: &mut Symbol, path: &KiidPath, reference: &str, current: b
     }
     let prefix = ref_des_prefix(reference);
     symbol.prefix = if prefix.is_empty() { "U".to_string() } else { prefix.to_string() };
+}
+
+pub fn set_suffixed_ref(symbol: &mut Symbol, path: &KiidPath, base: &str, suffix: &str, current: bool) {
+    if base.ends_with('?') || suffix.is_empty() {
+        return set_ref(symbol, path, base, current);
+    }
+    set_ref(symbol, path, &format!("{base}{suffix}"), current);
+    let prefix = ref_des_prefix(base);
+    if !prefix.is_empty() {
+        symbol.prefix = prefix.to_string();
+    }
 }
 
 fn add_hierarchical_reference(symbol: &mut Symbol, path: &KiidPath, reference: &str, unit: i32) {
@@ -210,6 +228,7 @@ impl Reference {
             symbol: symbol.uuid,
             sheet_path: path.clone(),
             reference: symbol_ref(symbol, path),
+            suffix: String::new(),
             position: symbol.position,
             unit: symbol.instance(path).map_or(symbol.unit, |instance| instance.unit),
             value: if value.is_empty() { "~".to_string() } else { value },
@@ -250,9 +269,9 @@ impl Reference {
     pub fn full_ref(&self, include_unit: bool, settings: &AnnotationSettings) -> String {
         let number = if self.num_ref_str.is_empty() { self.num_ref.to_string() } else { self.num_ref_str.clone() };
         if include_unit && self.unit_count() > 1 {
-            format!("{}{number}{}", self.reference, sub_reference(self.lib.as_ref(), self.unit, true, settings))
+            format!("{}{number}{}{}", self.reference, sub_reference(self.lib.as_ref(), self.unit, true, settings), self.suffix)
         } else {
-            format!("{}{number}", self.reference)
+            format!("{}{number}{}", self.reference, self.suffix)
         }
     }
 
@@ -308,7 +327,7 @@ impl Reference {
     }
 
     pub fn apply(&self, symbol: &mut Symbol, current: bool) {
-        set_ref(symbol, &self.sheet_path, &self.reference, current);
+        set_suffixed_ref(symbol, &self.sheet_path, &self.reference, &self.suffix, current);
         symbol.unit = self.unit;
         set_unit_selection(symbol, &self.sheet_path, self.unit);
     }
@@ -407,6 +426,9 @@ fn by_y_position(a: &Reference, b: &Reference) -> bool {
 fn by_ref_and_value(a: &Reference, b: &Reference) -> bool {
     let mut ii = a.compare_ref(b);
     if ii == 0 {
+        ii = sign(a.suffix.cmp(&b.suffix));
+    }
+    if ii == 0 {
         ii = a.compare_value(b);
     }
     if ii == 0 {
@@ -429,6 +451,15 @@ pub fn sort_by_reference_only(list: &mut [Reference]) {
         Ordering::Equal => a.symbol < b.symbol,
         other => other.is_lt(),
     });
+}
+
+pub fn take_suffixes(list: &mut [Reference], suffixes: &RefSuffixes) {
+    for reference in list {
+        if let Some(suffix) = suffixes.get(&reference.sheet_path) {
+            reference.reference = strip(&reference.reference, suffix).unwrap_or(&reference.reference).to_owned();
+            reference.suffix = suffix.clone();
+        }
+    }
 }
 
 pub fn split_references(list: &mut [Reference]) {
@@ -691,7 +722,8 @@ pub struct AnnotationError {
     pub second: Option<Reference>,
 }
 
-pub fn check_annotation(list: &mut [Reference], settings: &AnnotationSettings) -> Vec<AnnotationError> {
+pub fn check_annotation(list: &mut [Reference], settings: &AnnotationSettings, suffixes: &RefSuffixes) -> Vec<AnnotationError> {
+    take_suffixes(list, suffixes);
     let mut errors = Vec::new();
     std_sort::sort_by(list, by_ref_and_value);
     split_references(list);
@@ -722,14 +754,14 @@ pub fn check_annotation(list: &mut [Reference], settings: &AnnotationSettings) -
     }
     for ii in 0..list.len().saturating_sub(1) {
         let (first, second) = (&list[ii], &list[ii + 1]);
-        if first.compare_ref(second) != 0 || first.num_ref != second.num_ref {
+        if first.compare_ref(second) != 0 || first.num_ref != second.num_ref || first.suffix != second.suffix {
             continue;
         }
         let sub = |reference: &Reference, unit: i32| sub_reference(reference.lib.as_ref(), unit, true, settings);
         let pair = |kind, message| AnnotationError { kind, message, first: first.clone(), second: Some(second.clone()) };
         if first.unit == second.unit {
             let suffix = if first.unit_count() > 1 { sub(first, first.unit) } else { String::new() };
-            let message = format!("Duplicate items {}{}{suffix}\n", first.reference, number_or_mark(first));
+            let message = format!("Duplicate items {}{}{suffix}{}\n", first.reference, number_or_mark(first), first.suffix);
             errors.push(pair(AnnotationErrorKind::DuplicateReference, message));
             continue;
         }

@@ -38,6 +38,7 @@ pub mod pin_numbers;
 #[cfg(test)]
 mod image_load_tests;
 pub mod operating_point;
+pub mod ref_suffix;
 pub mod refdes_tracker;
 mod read;
 mod sch_read;

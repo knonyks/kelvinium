@@ -14,7 +14,7 @@ macro_rules! erc_codes {
         }
 
         impl ErcCode {
-    pub const KICAD11: [ErcCode; 3] = [ErcCode::EmptyLabelName, ErcCode::EmptyPowerValue, ErcCode::WiredImplicitPower];
+    pub const KICAD11: [ErcCode; 5] = [ErcCode::EmptyLabelName, ErcCode::EmptyPowerValue, ErcCode::WiredImplicitPower, ErcCode::DuplicateSheetSuffix, ErcCode::RefSuffixMismatch];
 
             pub const ALL: &'static [ErcCode] = &[$(ErcCode::$code,)*];
 
@@ -94,6 +94,8 @@ erc_codes! {
     VariantSymbolIncompatible = 59, "Variant symbol is not pin-compatible", "variant_symbol_incompatible";
     WiredImplicitPower = 60, "Wired hidden power input pin also connects globally by name", "wired_implicit_power";
     EmptyPowerValue = 61, "Power symbol has an empty value", "empty_power_value";
+    DuplicateSheetSuffix = 62, "Reused sheets have the same reference suffix", "duplicate_sheet_suffix";
+    RefSuffixMismatch = 63, "Reference does not match its reused sheet", "ref_suffix_mismatch";
 }
 
 impl ErcCode {
@@ -157,7 +159,7 @@ impl ErcCode {
             | SameLocalGlobalPower | GroundPinNotGround | LabelSinglePin | DriverConflict | BusEntryConflict | LibSymbolIssues
             | LibSymbolMismatch | FootprintLinkIssues | NoconnectConnected | NoconnectNotConnected | MissingUnit | MissingInputPin
             | MissingBidiPin | LabelMultipleWires | UnconnectedWireEndpoint | StackedPinSyntax | FieldNameWhitespace | PinMapUnmappedPin
-            | PinMapStalePin | VariantSymbolIncompatible | WiredImplicitPower => {
+            | PinMapStalePin | VariantSymbolIncompatible | WiredImplicitPower | RefSuffixMismatch => {
                 RPT_SEVERITY_WARNING
             }
             SingleGlobalLabel | FootprintFilters | SimulationModel | FourWayJunction => RPT_SEVERITY_IGNORE,

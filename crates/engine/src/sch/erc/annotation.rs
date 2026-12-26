@@ -7,13 +7,14 @@ use std::collections::HashSet;
 use crate::sch::annotate::{AnnotationErrorKind, AnnotationSettings, Reference, SymbolFilter, check_annotation, sheet_symbols};
 use crate::sch::field::FieldId;
 use crate::sch::netlist::Netlist;
+use crate::sch::ref_suffix::ref_suffixes;
 use crate::sch::screen::SchItem;
 
 use super::describe::shown_text;
 use super::item::{ErcCode, ErcItem, ItemRef, Marker};
 
 pub fn project_annotation_settings(netlist: &Netlist) -> AnnotationSettings {
-    AnnotationSettings::from_project(|key| netlist.loaded.project.as_ref().and_then(|project| project.get(key)).and_then(|value| value.as_i64()))
+    netlist.loaded.project.as_ref().map(AnnotationSettings::of_project).unwrap_or_default()
 }
 
 pub fn annotation_markers(netlist: &Netlist, settings: &AnnotationSettings) -> Vec<Marker> {
@@ -26,7 +27,7 @@ pub fn annotation_markers(netlist: &Netlist, settings: &AnnotationSettings) -> V
         let index = items.iter().position(|item| item.uuid() == reference.symbol).expect("a reference names a symbol of its screen");
         ItemRef::whole(reference.screen, index)
     };
-    check_annotation(&mut references, settings)
+    check_annotation(&mut references, settings, &ref_suffixes(&netlist.loaded.schematic, settings.reused_sheet_suffixes))
         .into_iter()
         .map(|error| {
             let code = match error.kind {
@@ -50,10 +51,14 @@ fn hierarchy_symbols(netlist: &Netlist) -> Vec<Reference> {
     references
 }
 
+pub fn is_annotated(netlist: &Netlist) -> bool {
+    let settings = project_annotation_settings(netlist);
+    check_annotation(&mut hierarchy_symbols(netlist), &settings, &ref_suffixes(&netlist.loaded.schematic, settings.reused_sheet_suffixes)).is_empty()
+}
+
 pub fn export_job_warnings(netlist: &mut Netlist) -> Vec<&'static str> {
     let mut warnings = Vec::new();
-    let mut references = hierarchy_symbols(netlist);
-    if !references.is_empty() && !check_annotation(&mut references, &project_annotation_settings(netlist)).is_empty() {
+    if !is_annotated(netlist) {
         warnings.push("Warning: schematic has annotation errors, please use the schematic editor to fix them");
     }
     if has_duplicate_sheet_names(netlist) {
