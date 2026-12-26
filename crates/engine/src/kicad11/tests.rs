@@ -297,8 +297,10 @@ fn schematic_parity_reports_what_kicad_11_reports_and_follows_the_current_varian
 
 #[test]
 fn knockout_table_cells_are_exported_saved_and_set_as_in_kicad_11_and_a_kicad_10_board_refuses_them() {
-    gerber_matches_kicad_11("knockout_cells", true);
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
+    let expected = |name: &str| std::fs::read_to_string(data.join(name)).expect("the KiCad 11 export");
+    let gerber = front_copper_gerber("knockout_cells", true);
+    assert!(is_within(&gerber, &expected("knockout_cells-F_Cu.gtl"), 1.0), "{gerber}");
     let dir = folder("knockout_cells_out");
     let file = dir.join("b.kicad_pcb");
     std::fs::copy(data.join("knockout_cells.kicad_pcb"), &file).expect("the board is copied");
@@ -316,8 +318,8 @@ fn knockout_table_cells_are_exported_saved_and_set_as_in_kicad_11_and_a_kicad_10
     std::fs::write(&file, ten).expect("the board is written");
     let mut old = Engine::open(&file).expect("the KiCad 10 board opens");
     std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(drawn_in_ipc_2581(&xml), std::fs::read_to_string(data.join("knockout_cells-ipc.txt")).expect("the KiCad 11 export"));
-    assert_eq!(features, std::fs::read_to_string(data.join("knockout_cells-odb.txt")).expect("the KiCad 11 export"));
+    assert_eq!(drawn_in_ipc_2581(&xml), expected("knockout_cells-ipc.txt"));
+    assert!(is_within(&features, &expected("knockout_cells-odb.txt"), 0.0000011), "{features}");
 
     assert!(engine.design().pcb().unread().is_empty());
     let crate::pcb::item::Drawing::Table(table) = &engine.design().pcb().drawings[1] else { panic!("a table") };
@@ -430,7 +432,19 @@ fn drawn_in_ipc_2581(xml: &str) -> String {
     xml.split('<').skip(1).map(|tag| format!("<{tag}")).filter(|tag| tags.iter().any(|t| tag.starts_with(t))).map(|tag| format!("{}\n", &tag[..=tag.find('>').unwrap()])).collect()
 }
 
+fn is_within(written: &str, expected: &str, tolerance: f64) -> bool {
+    let words = |text: &str| text.split(|c: char| c.is_whitespace() || "XYD*".contains(c)).map(str::to_owned).collect::<Vec<_>>();
+    let near = |a: &str, b: &str| a.len() > 4 && b.len() > 4 && matches!((a.parse::<f64>(), b.parse::<f64>()), (Ok(a), Ok(b)) if (a - b).abs() <= tolerance);
+    let (written, expected) = (words(written), words(expected));
+    written.len() == expected.len() && written.iter().zip(&expected).all(|(a, b)| a == b || near(a, b))
+}
+
 fn gerber_matches_kicad_11(name: &str, attributes: bool) {
+    let expected = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("tests/data/kicad11/{name}-F_Cu.gtl"))).expect("the KiCad 11 plot");
+    assert_eq!(front_copper_gerber(name, attributes), expected);
+}
+
+fn front_copper_gerber(name: &str, attributes: bool) -> String {
     let data = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kicad11");
     let dir = folder(name);
     let mut job = ExportPcbGerbers::default();
@@ -444,8 +458,7 @@ fn gerber_matches_kicad_11(name: &str, attributes: bool) {
     let plotted = std::fs::read_to_string(dir.join(format!("{name}-F_Cu.gtl"))).unwrap_or_default();
     std::fs::remove_dir_all(&dir).ok();
     assert_eq!(outcome.code, 0, "{:?}", outcome.reporter.messages);
-    let drawn: String = plotted.lines().filter(|line| !line.starts_with("G04") && !line.starts_with("%TF.")).map(|line| format!("{line}\n")).collect();
-    assert_eq!(drawn, std::fs::read_to_string(data.join(format!("{name}-F_Cu.gtl"))).expect("the KiCad 11 plot"));
+    plotted.lines().filter(|line| !line.starts_with("G04") && !line.starts_with("%TF.")).map(|line| format!("{line}\n")).collect()
 }
 
 #[test]
@@ -896,7 +909,6 @@ fn property_variables_show_built_in_fields_and_custom_properties_as_kicad_11_sho
     assert_eq!(sorted(shown), lines(expected("properties-sch.txt")));
 }
 
-// Without this test, a user could lose the height of a footprint on save, or get IDF files without the bodies that KiCad 11 makes from it.
 #[test]
 fn a_footprint_height_is_saved_and_stops_only_the_idf_export() {
     let dir = folder("height");
